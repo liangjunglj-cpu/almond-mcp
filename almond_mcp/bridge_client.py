@@ -2,7 +2,8 @@
 
 Framing: 4-byte big-endian length + UTF-8 JSON, one request per connection. The bridge executes C#
 for its clients, so every request carries this Rhino session's token: almondbridge writes a fresh one
-to ``%LOCALAPPDATA%\\Almond\\bridge.token`` each time Rhino starts (ALMOND_BRIDGE_TOKEN overrides it,
+to ``paths.user_data_dir() / "bridge.token"`` (``%LOCALAPPDATA%\\Almond`` on Windows,
+``~/Library/Application Support/Almond`` on macOS) each time Rhino starts (ALMOND_BRIDGE_TOKEN overrides it,
 e.g. for a bridge on another account). The token is read per request, so restarting Rhino needs no
 restart here. Bridges before protocol 2 ignore the field.
 """
@@ -50,6 +51,10 @@ def with_token(payload: bytes) -> bytes:
     return json.dumps(message).encode("utf-8")
 
 
+class NotBridgeError(ConnectionError):
+    """The port answered, but not in the bridge's framing (another program is listening on it)."""
+
+
 def _recv_exact(s: socket.socket, n: int, what: str) -> bytes:
     data = b""
     while len(data) < n:
@@ -66,7 +71,13 @@ def send(payload: bytes, timeout: float = 60.0, host: str | None = None, port: i
     with socket.create_connection((host or HOST, port or PORT), timeout=timeout) as s:
         s.settimeout(timeout)
         s.sendall(len(payload).to_bytes(4, "big") + payload)
-        length = int.from_bytes(_recv_exact(s, 4, "header"), "big")
+        header = _recv_exact(s, 4, "header")
+        if header == b"HTTP":
+            # Something else owns the port and answered in HTTP; read as a length this would be a 1.2 GB body.
+            raise NotBridgeError(
+                f"{host or HOST}:{port or PORT} answered with HTTP, so it is not almondbridge"
+                " (on macOS this is usually AirPlay Receiver, which listens on port 5000)")
+        length = int.from_bytes(header, "big")
         return _recv_exact(s, length, "body").decode("utf-8")
 
 
@@ -74,6 +85,8 @@ def ping(timeout: float = 5.0) -> dict:
     """The bridge's ping reply ({"status": "ok", "version": ..., "protocol": 2, ...}) or an error dict."""
     try:
         reply = json.loads(send(json.dumps({"type": "ping"}).encode("utf-8"), timeout=timeout))
+    except NotBridgeError as exc:
+        return {"status": "error", "code": "not_bridge", "message": str(exc)}
     except OSError as exc:
         return {"status": "error", "code": "unreachable", "message": str(exc)}
     except ValueError as exc:

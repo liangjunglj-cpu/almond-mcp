@@ -835,7 +835,7 @@
           "input": "definitions/structure-shell-roof-ribs.ghx",
           "input_sha256": "04b307a37d24ed2b8c7c6f93758c8c4fba225affd90d5decf323349e940317a3",
           "output_sha256": "59933ada2f0a169943ca1d75fefbb614215f484b16940447dd50720397f0d7b8",
-          "manifest_sha256": "46ff99bd3b4a59432e19efebb4fc762066761ab004e727c89111bbaace022c49",
+          "manifest_sha256": "72a7398da5046b152220ae4f9d1a99490471f50a4c9581fb1d04e62dcd75db23",
           "changes": "ALMOND_IN_*/ALMOND_OUT_* params, a group, titles and a note added; every wire leaving a replaced input moved to its ALMOND_IN_* param; replaced sliders and params left in place, disconnected; no component, value or script changed",
           "replaced": [
             {

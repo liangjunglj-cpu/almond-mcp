@@ -45,7 +45,7 @@ namespace RhinoAlmondBridge
             {
                 var psi = new ProcessStartInfo
                 {
-                    FileName = "uv",
+                    FileName = AlmondPlatform.FindUvTool("uv") ?? "uv", // a Dock-launched Rhino on macOS has no Homebrew PATH
                     Arguments = "run server.py",
                     WorkingDirectory = serverDir,
                     UseShellExecute = false,
