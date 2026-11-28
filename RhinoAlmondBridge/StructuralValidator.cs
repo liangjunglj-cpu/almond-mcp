@@ -43,7 +43,7 @@ namespace RhinoAlmondBridge
                 directory = Path.GetDirectoryName(directory);
             }
             return Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                AlmondPlatform.DocumentsDir,
                 "Almond", "mcp-rhino-plugin", "capsules");
         }
 

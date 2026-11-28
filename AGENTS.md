@@ -75,9 +75,12 @@ Do not substitute another product, and do not upgrade Rhino.
    - Claude Code / Codex CLI: same commands as on Windows.
 5. **Start (or restart) Rhino 8.** `AlmondMCPStatus` confirms the bridge. The
    session token is `~/Library/Application Support/Almond/bridge.token`.
-6. **Verify:** `uvx almond-mcp doctor`. If the bridge is not listening on
-   5000, ask the user to turn off AirPlay Receiver (System Settings → General
-   → AirDrop & Handoff), which uses port 5000 on macOS 12+.
+6. **Verify:** `uvx almond-mcp doctor`. Its *Rhino 8* section shows where it
+   found Rhino, the installed almondbridge versions and Claude Desktop's
+   `command` (with the full `uvx` path to use if a Dock-launched Claude would
+   not find it). If the bridge port answers with HTTP or `doctor` names
+   ControlCenter, ask the user to turn off AirPlay Receiver (System Settings →
+   General → AirDrop & Handoff), which uses port 5000 on macOS 12+.
 7. Same asset hand-over as step 7 above. Karamba3D is Windows only; on macOS
    `validate_structure` solves line models with the native solver and falls
    back to the template or rule-based estimate for shells.
@@ -88,11 +91,14 @@ Do not substitute another product, and do not upgrade Rhino.
 | --- | --- |
 | Package Manager / `yak install` finds nothing | Not Rhino 8, or stale index — retry; never upgrade Rhino to fix this |
 | `doctor`: bridge not listening on 5000 | Rhino isn't running, or the plugin didn't load — restart Rhino, run `AlmondMCPStatus` |
-| Bridge replies `unauthorized` / `doctor`: token not accepted | The bridge only accepts requests carrying this Rhino session's token (written to `%LOCALAPPDATA%\Almond\bridge.token` at Rhino start). Update `almond-mcp` to the version matching almondbridge and restart the MCP client; after a Rhino restart nothing else is needed. Never disable or bypass the check |
+| Bridge replies `unauthorized` / `doctor`: token not accepted | The bridge only accepts requests carrying this Rhino session's token (written to `%LOCALAPPDATA%\Almond\bridge.token` on Windows, `~/Library/Application Support/Almond/bridge.token` on macOS, at Rhino start). Update `almond-mcp` to the version matching almondbridge and restart the MCP client; after a Rhino restart nothing else is needed. Never disable or bypass the check |
 | "file is outside its configured library" on placement | bridge older than 0.2.4 — `yak install almondbridge` again and restart Rhino |
 | Ctrl+Z says nothing to undo after a script error (Delete still works) | bridge older than 0.7.1 leaked an Undo record after rolling back a failed script - update almondbridge; restart Rhino to clear the stuck state |
 | `validate_structure` says rule_based / low confidence | Karamba3D 3.1 not installed — optional; install only if the user wants FEA |
-| Claude/Codex doesn't show the tools | MCP client wasn't fully restarted (Claude Desktop: quit from the system tray, not just the window) |
+| Claude/Codex doesn't show the tools | MCP client wasn't fully restarted (Claude Desktop: quit from the system tray on Windows, ⌘Q on macOS, not just the window) |
+| macOS: `doctor` says the port answered with HTTP / names ControlCenter | AirPlay Receiver holds port 5000 — ask the user to turn it off (System Settings → General → AirDrop & Handoff) and restart Rhino |
+| macOS: Claude Desktop reports `spawn uvx ENOENT` | Apps started from the Dock get launchd's minimal PATH — set `"command"` to the full path from `which uvx` (`doctor` prints it) |
+| macOS: `validate_structure` engine Karamba falls back | Expected: the Karamba3D path is Windows only; the native solver handles line models |
 
 ## For agents working in this repo (development)
 

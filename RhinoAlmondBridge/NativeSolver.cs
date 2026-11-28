@@ -73,39 +73,7 @@ namespace RhinoAlmondBridge
             return "almond-mcp@" + m.Groups[1].Value + tag + m.Groups[3].Value;
         }
 
-        private static string FindUvx()
-        {
-            var dirs = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator).ToList();
-            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            dirs.Add(Path.Combine(home, ".local", "bin"));
-            dirs.Add(Path.Combine(home, ".cargo", "bin"));
-            string executable;
-            if (AlmondPlatform.IsWindows)
-            {
-                string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                dirs.Add(Path.Combine(local, "Microsoft", "WinGet", "Links"));
-                executable = "uvx.exe";
-            }
-            else
-            {
-                // A Rhino started from the Dock or Finder inherits launchd's minimal PATH (/usr/bin:/bin:...), so
-                // look where Homebrew (Apple silicon, then Intel) and the standalone uv installer put uvx.
-                dirs.Add("/opt/homebrew/bin");
-                dirs.Add("/usr/local/bin");
-                executable = "uvx";
-            }
-            foreach (var d in dirs)
-            {
-                if (string.IsNullOrWhiteSpace(d)) continue;
-                try
-                {
-                    string candidate = Path.Combine(d.Trim().Trim('"'), executable);
-                    if (File.Exists(candidate)) return candidate;
-                }
-                catch (ArgumentException) { }
-            }
-            return null;
-        }
+        private static string FindUvx() => AlmondPlatform.FindUvTool("uvx");
 
         private static void Split(string commandLine, out string file, out string rest)
         {

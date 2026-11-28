@@ -97,7 +97,7 @@ namespace RhinoAlmondBridge
             if (Directory.Exists(userData)) return userData;
 
             return Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                AlmondPlatform.DocumentsDir,
                 "Almond",
                 legacySubdir,
                 name

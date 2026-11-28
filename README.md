@@ -260,9 +260,12 @@ thumbnail into a viewport becomes a click to pick the insertion point.
 4. **Quit Claude completely (⌘Q) and reopen it.** The data folder is
    `~/Library/Application Support/Almond` (for example the session token
    `bridge.token`, the scene database and the library manifests).
-5. **Check:** `uvx almond-mcp doctor` with Rhino open. If the bridge is not
-   listening, turn off *AirPlay Receiver* in *System Settings → General →
-   AirDrop & Handoff*: it uses port 5000 on macOS 12 and later.
+5. **Check:** `uvx almond-mcp doctor` with Rhino open. It also lists where it
+   found Rhino 8 and almondbridge, and the full `uvx` path to use if Claude
+   Desktop would not find a bare `uvx`. If it says port 5000 answered with
+   HTTP (or names ControlCenter), turn off *AirPlay Receiver* in *System
+   Settings → General → AirDrop & Handoff*: it uses port 5000 on macOS 12 and
+   later. Then restart Rhino.
 
 You never need the large `almond_mcp-<version>.tar.gz` on the GitHub release page:
 the steps above install from the Rhino Package Manager and PyPI. It is the source

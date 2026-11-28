@@ -32,8 +32,10 @@ def test_windows_only_calls_are_guarded():
     karamba = (BRIDGE / "KarambaAdapter.cs").read_text(encoding="utf-8")
     guard = karamba.index("if (!AlmondPlatform.IsWindows)")
     assert guard < karamba.index("SetDllDirectory(dllDir);")
-    solver = (BRIDGE / "NativeSolver.cs").read_text(encoding="utf-8")
-    assert '"/opt/homebrew/bin"' in solver and '"/usr/local/bin"' in solver
+    platform_cs = (BRIDGE / "AlmondPlatform.cs").read_text(encoding="utf-8")
+    assert '"/opt/homebrew/bin"' in platform_cs and '"/usr/local/bin"' in platform_cs
+    assert 'AlmondPlatform.FindUvTool("uvx")' in (BRIDGE / "NativeSolver.cs").read_text(encoding="utf-8")
+    assert 'AlmondPlatform.FindUvTool("uv")' in (BRIDGE / "Commands.cs").read_text(encoding="utf-8")
     assert "explorer.exe" not in (BRIDGE / "EnvironmentWorkspace.cs").read_text(encoding="utf-8")
 
 
@@ -59,3 +61,26 @@ def test_ffmpeg_homebrew_paths_ignored_on_windows(monkeypatch):
     monkeypatch.setattr(conditioning.shutil, "which", lambda name: None)
     monkeypatch.setattr(conditioning.os.path, "isfile", lambda p: p.startswith("/opt/homebrew"))
     assert conditioning.find_ffmpeg() is None
+
+
+def test_bridge_text_and_folders_have_macos_fallbacks():
+    # Consolas ships with Windows only; .NET 7's MyDocuments is $HOME on macOS. Both go through AlmondPlatform.
+    for path in BRIDGE.glob("*.cs"):
+        if path.name == "AlmondPlatform.cs":
+            continue
+        text = path.read_text(encoding="utf-8")
+        assert '"Consolas"' not in text, path.name
+        assert "SpecialFolder.MyDocuments" not in text, path.name
+    platform_cs = (BRIDGE / "AlmondPlatform.cs").read_text(encoding="utf-8")
+    assert 'IsWindows ? "Consolas" : "Menlo"' in platform_cs
+    assert '"Documents")' in platform_cs
+
+
+def test_panel_css_falls_back_to_the_macos_system_font():
+    ui = ROOT / "almond_mcp" / "library_ui"
+    for name in ("panel.css", "environment.css", "style.css"):
+        css = (ui / name).read_text(encoding="utf-8")
+        assert 'var(--ui-font,"Segoe UI"),Arial' not in css, name
+        if 'var(--ui-font,"Segoe UI")' in css:
+            # Segoe UI stays first, so Windows renders exactly as before.
+            assert 'var(--ui-font,"Segoe UI"),-apple-system,' in css, name

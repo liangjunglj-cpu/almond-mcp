@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -45,6 +46,57 @@ namespace RhinoAlmondBridge
 #endif
                 Process.Start(info)?.Dispose();
             }
+        }
+
+        /// <summary>
+        /// The user's Documents folder, for the legacy library fallbacks. .NET 7 on macOS and Linux returns $HOME for
+        /// SpecialFolder.MyDocuments (~/Documents only from .NET 8), so spell it out there.
+        /// </summary>
+        internal static string DocumentsDir => IsWindows
+            ? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Documents");
+
+        /// <summary>
+        /// Monospace font for viewport text. Consolas ships with Windows; on macOS it comes only with Microsoft Office,
+        /// so use Menlo, which every macOS has.
+        /// </summary>
+        internal static string MonoFont => IsWindows ? "Consolas" : "Menlo";
+
+        /// <summary>
+        /// Full path of a uv tool ("uv" or "uvx"), or null. Looks on PATH, then where uv's installers put it. A Rhino
+        /// started from the Dock or Finder inherits launchd's minimal PATH (/usr/bin:/bin:...), so on macOS this also
+        /// looks where Homebrew (Apple silicon, then Intel) installs.
+        /// </summary>
+        internal static string FindUvTool(string name)
+        {
+            var dirs = new List<string>((Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator));
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            dirs.Add(Path.Combine(home, ".local", "bin"));
+            dirs.Add(Path.Combine(home, ".cargo", "bin"));
+            string executable;
+            if (IsWindows)
+            {
+                string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                dirs.Add(Path.Combine(local, "Microsoft", "WinGet", "Links"));
+                executable = name + ".exe";
+            }
+            else
+            {
+                dirs.Add("/opt/homebrew/bin");
+                dirs.Add("/usr/local/bin");
+                executable = name;
+            }
+            foreach (var d in dirs)
+            {
+                if (string.IsNullOrWhiteSpace(d)) continue;
+                try
+                {
+                    string candidate = Path.Combine(d.Trim().Trim('"'), executable);
+                    if (File.Exists(candidate)) return candidate;
+                }
+                catch (ArgumentException) { }
+            }
+            return null;
         }
 
         /// <summary>One-line install hint for uv on this platform.</summary>
