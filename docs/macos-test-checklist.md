@@ -29,7 +29,21 @@ Done and covered by tests that run on any OS (`tests/test_macos_support.py`, `te
   Receiver, instead of timing out or reading an HTTP reply as a 1.2 GB message.
 - macOS install steps and troubleshooting rows in `README.md` and `AGENTS.md`.
 
-Still needs a real Mac (each is a step below):
+Checked on a real Mac by CI (the `macos-bridge` job in `.github/workflows/release-candidate.yml`, on every PR):
+
+- the `net7.0` bridge compiles on macOS;
+- the bridge's own `AlmondPlatform.cs` and `BridgeAuth.cs`, compiled into the .NET test host and run on .NET 7:
+  the data folder matches the server's, the token is mode 0600 and survives being replaced, the server reads it,
+  and revoking removes it;
+- `uv`/`uvx` found in `~/.local/bin` with launchd's minimal PATH, and the `brew install uv` hint when missing;
+- *Open folder* via `open`; the Library browser's archive server and the solver's process boundary on macOS;
+- the full Python suite and `doctor` on macOS. The job's log also records whether anything (AirPlay Receiver)
+  listens on port 5000 on the runner.
+
+So steps 2.1–2.2 below are covered in part, and the token, `uvx` and folder rows of the table are lower risk. CI
+cannot load the plug-in in Rhino, so a person still runs every step.
+
+Still needs a real Mac with Rhino 8 (each is a step below):
 
 | Risk | Why it cannot be checked on Windows | Step |
 | --- | --- | --- |

@@ -27,6 +27,54 @@ class Program
             Console.WriteLine(reply.ToString(Formatting.None));
             return;
         }
+        if (args[0] == "--platform")
+        {
+            // The bridge's OS-dependent answers, for tests/test_macos_runtime.py on a real Mac.
+            var info = new Newtonsoft.Json.Linq.JObject
+            {
+                ["is_windows"] = AlmondPlatform.IsWindows,
+                ["is_mac"] = AlmondPlatform.IsMac,
+                ["user_data_dir"] = AlmondPlatform.UserDataDir,
+                ["token_path"] = BridgeAuth.TokenPath,
+                ["documents_dir"] = AlmondPlatform.DocumentsDir,
+                ["mono_font"] = AlmondPlatform.MonoFont,
+                ["uvx"] = AlmondPlatform.FindUvTool("uvx"),
+                ["uv"] = AlmondPlatform.FindUvTool("uv"),
+                ["install_uv_hint"] = AlmondPlatform.InstallUvHint,
+                ["framework"] = System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription,
+            };
+            Console.WriteLine(info.ToString(Formatting.None));
+            return;
+        }
+        if (args[0] == "--token")
+        {
+            // A Rhino session's token lifecycle: issue, re-issue (replaces the file), then revoke on a stdin line.
+            // Writes to the real per-user folder, so tests run it only with HOME pointed at a scratch folder.
+            BridgeAuth.Issue();
+            string first = File.ReadAllText(BridgeAuth.TokenPath).Trim();
+            BridgeAuth.Issue();
+            string second = File.ReadAllText(BridgeAuth.TokenPath).Trim();
+            var issued = new Newtonsoft.Json.Linq.JObject
+            {
+                ["path"] = BridgeAuth.TokenPath,
+                ["replaced"] = first != second,
+                ["verifies"] = BridgeAuth.Verify(second),
+                ["old_rejected"] = !BridgeAuth.Verify(first),
+                ["temp_left"] = File.Exists(BridgeAuth.TokenPath + ".tmp"),
+            };
+            Console.WriteLine(issued.ToString(Formatting.None));
+            Console.Out.Flush();
+            Console.ReadLine();
+            BridgeAuth.Revoke();
+            Console.WriteLine(File.Exists(BridgeAuth.TokenPath) ? "still-present" : "revoked");
+            return;
+        }
+        if (args[0] == "--open-folder")
+        {
+            try { AlmondPlatform.OpenFolder(args[1]); Console.WriteLine("opened"); }
+            catch (Exception ex) { Console.Error.WriteLine(ex.Message); Environment.ExitCode = 1; }
+            return;
+        }
         if (args[0] == "--mesh")
         {
             try
