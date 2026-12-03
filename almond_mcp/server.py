@@ -24,7 +24,7 @@ from fastmcp import FastMCP
 from fastmcp.resources import ResourceContent, ResourceResult
 from almond_mcp.ghx_parser import GHParser, validate_capsule_manifest
 from almond_mcp.retrieval_store import AlmondStore
-from almond_mcp import asset_passport, asset_loads, bridge_client, conditioning, exchange, paths, drafting, native_structure, structure_study, design_codes, model_store, structural_references, parametric_library, scene_audit
+from almond_mcp import asset_passport, asset_loads, bridge_client, conditioning, exchange, laser_cut, paths, drafting, native_structure, structure_study, design_codes, model_store, structural_references, parametric_library, scene_audit
 
 # ── Constants ────────────────────────────────────────────────────────────────
 
@@ -4052,6 +4052,96 @@ def place_generated_asset(
                          "so validate_scene_layout can see this placement.",
         })
     return json.dumps(result)
+
+
+@mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False})
+def prepare_laser_cut(
+    guids: list[str] | None = None,
+    thickness_mm: float = 3.0,
+    scale: float = 1.0,
+    sheet_width_mm: float = 600.0,
+    sheet_height_mm: float = 300.0,
+    spacing_mm: float = 2.0,
+    kerf_mm: float = 0.0,
+    materials: list[dict] | None = None,
+    max_layers: int = 4,
+    living_hinges: bool = True,
+    engrave_marks: bool = True,
+    assembly_preview: bool = True,
+    add_to_rhino: bool = True,
+    replace: bool = True,
+    output_dir: str = "",
+) -> str:
+    """
+    Turns the selected Rhino solids into laser-cut sheets, with no layer setup
+    and no cleaned-up model: walls and slabs become flat parts in the real
+    sheet thickness, labelled and nested, as DXF and SVG files in millimetres
+    and as curves in the Rhino document.
+
+    What it decides, and reports line by line in "decisions":
+      - every pair of opposite parallel faces of a solid is a board, so a box
+        is one part and a building joined into one polysurface is its walls
+        and slabs;
+      - a board several sheets thick is laminated from that many layers;
+      - where boards meet, the one modelled running through keeps the joint
+        and the other is trimmed or extended to the real sheet thickness, so
+        the parts fit (butt joints; when both run through, slabs win over
+        walls, then the larger board);
+      - the board that runs through is engraved with where the others land;
+      - an evenly thick curved wall is unrolled flat with living-hinge cuts,
+        closer together where the bend is tighter (a rule of thumb: try it on
+        an offcut);
+      - parts are labelled S (slab), W (wall), R (roof/ramp), C (curved).
+    Whatever cannot be made into a part is listed in "flags" with what to
+    change in the model (meshes, open surfaces, double curvature, blocks too
+    thick, parts larger than the sheet). Read the flags to the user.
+
+    In Rhino the result is on ALMOND-LASER::<material>::CUT (red), ENGRAVE
+    (blue), LABEL (green) and SHEET layers, laid out in front of the model at
+    cut size, one group per part, plus a 3D copy of the cut boards beside the
+    model on ::ASSEMBLY to check how they go together. The model itself is
+    not changed.
+
+    Args:
+        guids: solids to prepare; default: the current selection in Rhino.
+        thickness_mm: sheet thickness of the default material.
+        scale: the model's scale denominator: 100 turns a building drawn at
+            full size into a 1:100 model. 1 cuts the model at the size drawn.
+        sheet_width_mm, sheet_height_mm: sheet size (the laser bed).
+        spacing_mm: gap between parts on a sheet.
+        kerf_mm: laser kerf; outlines grow and openings shrink by half of it.
+        materials: other materials in the same run, each on its own sheets
+            and layers: [{"name": "1mm card", "thickness_mm": 1,
+            "layers": ["Roof"], "guids": [...], "sheet_width_mm": 500,
+            "sheet_height_mm": 300}]. A solid takes the material naming its
+            guid or its layer (full path, a parent layer or the layer name).
+        max_layers: thickest board to laminate, in sheets. Thicker solids
+            are flagged.
+        living_hinges: add the hinge cuts to unrolled curved walls.
+        engrave_marks: engrave where other boards land.
+        assembly_preview: add the 3D copy of the cut boards.
+        add_to_rhino: false writes the files and the report only.
+        replace: delete the earlier laser output in the document first.
+        output_dir: folder for the DXF, SVG and laser_report.json files;
+            default: a new folder in the Almond data directory.
+    """
+    def execute(script: str, _what: str) -> dict:
+        try:
+            return json.loads(_send_and_receive(json.dumps(
+                {"type": "execute", "script": script, "timeout_s": 300}).encode("utf-8"), timeout=330.0))
+        except ConnectionRefusedError:
+            return {"status": "error", "message": "Rhino bridge is unavailable."}
+
+    reply = laser_cut.run(
+        execute, guids=guids, thickness_mm=thickness_mm, scale=scale, sheet_width_mm=sheet_width_mm,
+        sheet_height_mm=sheet_height_mm, spacing_mm=spacing_mm, kerf_mm=kerf_mm, materials=materials,
+        max_layers=max_layers, living_hinges=living_hinges, engrave_marks=engrave_marks,
+        assembly_preview=assembly_preview, add_to_rhino=add_to_rhino, replace=replace, output_dir=output_dir)
+    if reply["status"] == "success":
+        reply["next_step"] = ("Tell the user every flag and what to change. The DXF/SVG files are in millimetres: "
+                              "CUT is cut through, ENGRAVE and LABEL are scored. Living hinges are a rule of thumb; "
+                              "cut one on an offcut first.")
+    return json.dumps(reply)
 
 
 @mcp.tool()

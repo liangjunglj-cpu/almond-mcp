@@ -281,6 +281,14 @@ def cmd_environment(args: argparse.Namespace) -> int:
                        io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8"))
 
 
+def cmd_laser(args: argparse.Namespace) -> int:
+    import io
+    from almond_mcp.laser_cut import main as laser
+    # a conversation in JSON lines with the Rhino command (see laser_cut.main); utf-8-sig as in cmd_solve
+    return laser(io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8-sig"),
+                 io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", newline="\n"))
+
+
 def cmd_library(args: argparse.Namespace) -> int:
     from almond_mcp.asset_repository import serve_library
     return serve_library(args.port, args.open)
@@ -316,6 +324,7 @@ def main(argv: list[str] | None = None) -> int:
                        help="fail for models not downloaded yet (default: list them)")
 
     sub.add_parser("solve", help="native structural study: JSON on stdin, JSON on stdout")
+    sub.add_parser("laser", help="laser-cut engine of the AlmondLaserCut command: JSON lines on stdin and stdout")
     sub.add_parser("environment", help="environment workspace engine (rooms, constructions, studies): JSON on stdin, JSON on stdout")
     codes = sub.add_parser("design-codes", help="list and validate design code profiles")
     codes.add_argument("--json", action="store_true", help="machine-readable listing")
@@ -334,6 +343,7 @@ def main(argv: list[str] | None = None) -> int:
         "library": cmd_library,
         "audit-assets": cmd_audit_assets,
         "solve": cmd_solve,
+        "laser": cmd_laser,
         "environment": cmd_environment,
         "design-codes": cmd_design_codes,
     }

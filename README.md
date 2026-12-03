@@ -450,6 +450,22 @@ saved with PNG plans and can be drawn in Rhino as coloured meshes (`show_environ
 Install the `fast` extra for compiled ray casting: `uvx --from "almond-mcp[fast]" almond-mcp`.
 Methods, validation and limits: `docs/environmental-analysis.md`.
 
+## Laser-cut preparation
+
+Select the solids of a model in Rhino and type **AlmondLaserCut**, or ask the assistant for cut
+sheets (`prepare_laser_cut`): no layer setup and no cleaned-up model needed.
+
+* Walls and slabs become flat parts in the real sheet thickness, also when the whole building is
+  one polysurface; thick ones are laminated from several layers.
+* Butt joints are trimmed or extended to the sheet thickness so the parts fit, and the board that
+  runs through is engraved with where the others land.
+* Evenly thick curved walls are unrolled flat with living-hinge cuts sized to each bend.
+* Parts are labelled, nested on sheets per material, written as DXF and SVG in millimetres and
+  added to Rhino on `ALMOND-LASER::*` layers with a 3D copy of the cut boards.
+* Every decision is reported, and what cannot be cut from sheet is flagged with what to change.
+
+Rules and limits: `docs/laser-cut.md`.
+
 ## Materials and cross-application exchange
 
 Almond carries a curated PBR material library (`list_materials`) and stamps

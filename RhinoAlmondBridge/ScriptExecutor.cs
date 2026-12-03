@@ -217,7 +217,7 @@ using Rhino.Commands;
         /// Compiles a C# source string into an in-memory assembly using Roslyn.
         /// References RhinoCommon and standard .NET assemblies.
         /// </summary>
-        private Assembly CompileScript(string source)
+        internal Assembly CompileScript(string source)
         {
             var syntaxTree = CSharpSyntaxTree.ParseText(source);
 
