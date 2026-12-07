@@ -1695,6 +1695,18 @@ public class Script
                 }
             }
         }
+        if (@@REPLACE@@)
+        {
+            // an earlier run in another material leaves its layers empty: remove those, deepest first
+            foreach (var layer in doc.Layers.Where(l => !l.IsDeleted && (l.FullPath == "@@ROOT@@" || l.FullPath.StartsWith("@@ROOT@@::")))
+                                            .OrderByDescending(l => l.FullPath.Length).ToList())
+            {
+                var on = doc.Objects.FindByLayer(layer);
+                if (on != null && on.Length > 0) continue;
+                if (doc.Layers.Any(l => !l.IsDeleted && l.ParentLayerId == layer.Id)) continue;
+                doc.Layers.Delete(layer.Index, true);
+            }
+        }
         string bb = box.IsValid
             ? "[" + string.Join(",", new[] { box.Min.X, box.Min.Y, box.Min.Z, box.Max.X, box.Max.Y, box.Max.Z }.Select(v => v.ToString("0.####", inv))) + "]"
             : "null";

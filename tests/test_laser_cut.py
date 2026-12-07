@@ -352,6 +352,10 @@ def test_scripts_are_filled_in_and_refuse_bad_input(tmp_path):
     assert all(len(r.split("\t")) == (7 if r[0] == "C" else 10) for r in rows)
     bake = lc.bake_script(str(tmp_path / "bake.txt"), str(tmp_path / "report.json"), "run-1", z_mm=0.0)
     assert "@@" not in bake and '{ "CUT", new int[] { 255, 0, 0 } }' in bake
+    # replacing also removes layers an earlier run in another material left empty; keeping does not
+    assert bake.count("if (true)") == 2 and "doc.Layers.Delete(layer.Index, true)" in bake
+    kept = lc.bake_script(str(tmp_path / "bake.txt"), str(tmp_path / "report.json"), "run-1", replace=False)
+    assert kept.count("if (false)") == 2 and "if (true)" not in kept
     with pytest.raises(ValueError):
         lc.bake_script("a", "b", 'bad"id')
 

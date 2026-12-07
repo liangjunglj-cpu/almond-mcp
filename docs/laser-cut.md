@@ -67,7 +67,8 @@ Layers, per material:
 
 The sheets are laid out in front of the model at cut size, one group per part. The assembly is a
 copy of the cut boards at model size beside the model, each named after its part, to check how
-they go together. `replace` (default) deletes the earlier laser output first; objects carry
+they go together. `replace` (default) deletes the earlier laser output first, and the layers of a
+material that is no longer used with it; objects carry
 `almond:laser` (the run), `almond:laser_material` and `almond:laser_part`, and the assembly
 solids `almond:laser_source` (the solid they were cut from).
 
@@ -112,20 +113,31 @@ Checked by:
   with a window, a pitched board, and a sphere, mesh, massing block and open surface that are flagged;
 * a run of the command's job (`AlmondLaserCutCommand.Prepare`) inside Rhino 8 without a window
   (Rhino.Inside) on 2026-12-03: a slab and four walls drawn in metres at 1:50, a flagged mesh, the
-  scale hint at 1:1, and a second run replacing the first. The command-line prompts themselves
-  (selection, options, Esc, Undo) have not been exercised in a Rhino window yet.
+  scale hint at 1:1, and a second run replacing the first;
+* the command typed in a Rhino 8 window on 2026-12-03, with a development build of the plug-in and
+  the engine from this checkout (`ALMOND_SOLVER_COMMAND`): steps 1 to 4 below. Solids selected
+  first, then the command and Enter: nine parts on one 600 x 300 sheet in about ten seconds. One
+  Undo removed the sheets and the assembly and Redo brought them back. With nothing selected it
+  asked for the solids and `SelAll` picked only the model. A run at another thickness replaced the
+  sheets and their layers, Undo brought the earlier ones back, and the next run offered the new
+  values. Steps 5 and 6 (Esc, and the first download of the engine) have not been tried in a window.
 
 To check in a Rhino window with a build of this plug-in, before a release:
 
 1. Select a few solids, run `AlmondLaserCut`, press Enter: sheets appear in front of the model and
    the history ends with the part count and the files' folder.
 2. Run it with nothing selected: it asks for the solids; the sheets of step 1 cannot be picked.
-3. Change `Thickness` and `Scale`, run again: the earlier sheets are replaced, and the next run
-   offers the new values.
+3. Change `Thickness` and `Scale`, run again: the earlier sheets and their layers are replaced, and
+   the next run offers the new values.
 4. Ctrl+Z once: the sheets and the assembly are gone, the model is as it was.
 5. Press Esc while it prepares: "cancelled", nothing added.
 6. On a profile where `uvx` has never fetched this version: the "Starting Almond's engine" line
    appears and Rhino stays responsive while it downloads.
+
+A development build needs the engine from the same checkout: start Rhino with
+`ALMOND_SOLVER_COMMAND` set to `"<venv>\Scripts\python.exe" -P -m almond_mcp`. `-P` matters: Rhino
+inherits the folder it was started from, and without it Python would import an `almond_mcp` found
+there instead of the one installed in that environment.
 
 ## Background
 
