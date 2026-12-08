@@ -332,14 +332,22 @@ place_drawing_asset(
 )
 ```
 
-Audited drawing recipes are stored separately in `DrawingRecipes`. The first
-recipe creates a technical-axon layer hierarchy with plot weights and custom
-hidden/overhead linetypes:
+Audited drawing recipes are stored separately in `DrawingRecipes`. Applying one
+creates its Rhino layers with plot weights, linetypes and hatch patterns:
+
+| Recipe | For | Look |
+| --- | --- | --- |
+| `technical_axon_v1` | Axonometrics | Heavier outlines, hidden and overhead lines |
+| `light_section_v1` | Sections, section perspectives | Light pens by distance, solid black only in the cut |
+
+Both use the `ALMOND-DRAW` layers, so applying one restyles what the other drew.
+The Claude skill in [skills/light-section-drawing](skills/light-section-drawing/SKILL.md)
+explains how to make a whole section drawing in the light style.
 
 ```text
 list_drawing_recipes()
-get_drawing_recipe(recipe_id="technical_axon_v1")
-apply_drawing_style(recipe_id="technical_axon_v1")
+get_drawing_recipe(recipe_id="light_section_v1")
+apply_drawing_style(recipe_id="light_section_v1")
 create_generation_plan(
   goal="Produce a technical axonometric",
   scope="drawing"

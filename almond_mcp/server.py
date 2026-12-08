@@ -24,7 +24,7 @@ from fastmcp import FastMCP
 from fastmcp.resources import ResourceContent, ResourceResult
 from almond_mcp.ghx_parser import GHParser, validate_capsule_manifest
 from almond_mcp.retrieval_store import AlmondStore
-from almond_mcp import asset_passport, asset_loads, bridge_client, conditioning, exchange, paths, drafting, native_structure, structure_study, design_codes, model_store, structural_references, parametric_library, scene_audit
+from almond_mcp import asset_passport, asset_loads, bridge_client, conditioning, drawing_style, exchange, paths, drafting, native_structure, structure_study, design_codes, model_store, structural_references, parametric_library, scene_audit
 
 # ── Constants ────────────────────────────────────────────────────────────────
 
@@ -2344,11 +2344,40 @@ def place_drawing_asset(
         })
 
 
+def _apply_recipe_extras(recipe: dict, reply: dict) -> None:
+    """Make the recipe's linetypes and hatches in Rhino and record the outcome in *reply*."""
+    report = Path(tempfile.gettempdir()) / f"almond_style_{uuid.uuid4().hex}.txt"
+    try:
+        script = drawing_style.extras_script(recipe, report)
+        if script is None:
+            return
+        result = json.loads(_send_and_receive(json.dumps({"type": "execute", "script": script}).encode("utf-8"), timeout=60.0))
+        if not report.is_file():
+            raise RuntimeError(result.get("message") or "no report from Rhino")
+        status, _, detail = report.read_text(encoding="utf-8").partition("|")
+        if status != "ok":
+            raise RuntimeError(detail)
+        linetypes = recipe.get("linetypes") or {}
+        for layer, wanted in zip(reply.get("layers", []), recipe.get("layers", [])):
+            if wanted.get("linetype") in linetypes:
+                layer["linetype"] = wanted["linetype"]
+        reply["hatch_patterns"] = int(detail)
+    except Exception as exc:
+        reply["warning"] = f"The layers are ready, but their linetypes and hatches are not: {exc}"
+    finally:
+        report.unlink(missing_ok=True)
+
+
 @mcp.tool()
 def apply_drawing_style(recipe_id: str = "technical_axon_v1") -> str:
     """
-    Creates or updates the Rhino layer hierarchy, plot weights, colours, and
-    linetypes defined by an audited drawing recipe.
+    Creates or updates the Rhino layer hierarchy, plot weights, colours,
+    linetypes and hatch patterns defined by an audited drawing recipe.
+
+    light_section_v1 suits sections and section perspectives: light pens and
+    solid black only in the cut. Read its style_rules and each layer's "use"
+    with get_drawing_recipe before drawing. Recipes share ALMOND-DRAW layers,
+    so applying one restyles what another recipe drew.
     """
     recipe = drawing_recipe_indexer.get(recipe_id)
     if not recipe:
@@ -2359,10 +2388,13 @@ def apply_drawing_style(recipe_id: str = "technical_axon_v1") -> str:
     payload = json.dumps({
         "type": "apply_drawing_style",
         "recipe_id": recipe_id,
-        "layers": recipe.get("layers", []),
+        "layers": drawing_style.bridge_layers(recipe),
     }).encode("utf-8")
     try:
-        return _send_and_receive(payload, timeout=60.0)
+        reply = json.loads(_send_and_receive(payload, timeout=60.0))
+        if reply.get("status") == "success":
+            _apply_recipe_extras(recipe, reply)
+        return json.dumps(reply)
     except socket.timeout:
         return json.dumps({"status": "error", "message": "Applying drawing style timed out."})
     except ConnectionRefusedError:
