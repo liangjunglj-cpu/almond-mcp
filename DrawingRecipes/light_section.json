@@ -1,0 +1,116 @@
+{
+  "recipe_id": "light_section_v1",
+  "name": "Light Section",
+  "description": "Black-and-white section or section perspective in light pens. Solid black only in the cut; lines thin and turn grey with distance.",
+  "projection": {
+    "type": "section_perspective",
+    "camera": "one_point",
+    "include_hidden": false
+  },
+  "recommended_scales": [
+    "1:20",
+    "1:50",
+    "1:100"
+  ],
+  "style_rules": [
+    "Solid black belongs to the cut and nothing else. Everything else is line work on white.",
+    "Distance behind the cut chooses the pen: near up to 2.6 m, middle up to 12 m, far beyond.",
+    "The thinnest lines carry the most detail, so a busy area stays pale.",
+    "People are white with an outline. No filled hair, clothes or leaves, no tinted glass, no dense black soil.",
+    "Close repeats such as railings, tiles and boards get a hairline, and fewer of them than in reality if they merge into grey. Say so when you do this.",
+    "The sky stays mostly empty, and words are few.",
+    "Do not add shading, tone or colour unless the user asks for it."
+  ],
+  "depth_bands_m": {
+    "near": [
+      0,
+      2.6
+    ],
+    "middle": [
+      2.6,
+      12
+    ],
+    "far": [
+      12,
+      null
+    ]
+  },
+  "linetypes": {
+    "ALMOND Strata": [
+      6,
+      2,
+      0.5,
+      2
+    ],
+    "ALMOND Water": [
+      4,
+      1.6
+    ],
+    "ALMOND Hidden": [
+      6,
+      3
+    ],
+    "ALMOND DashDot": [
+      8,
+      3,
+      1,
+      3
+    ]
+  },
+  "hatch_file": "light_section.pat",
+  "hatches": {
+    "ALMOND Timber": "Cut solid timber",
+    "ALMOND Grain": "Cross layers of cut timber panels",
+    "ALMOND Insulation": "Cut insulation",
+    "ALMOND Screed": "Cut screed, new concrete, paving",
+    "ALMOND Gravel": "Gravel under slabs"
+  },
+  "hatch_scale": "Patterns are drawn in mm on paper. In a millimetre model, set the hatch scale to the drawing scale: 50 at 1:50.",
+  "layers": [
+    {"path": "ALMOND-DRAW::GROUND-LINE", "role": "ground_line", "color": [0, 0, 0], "plot_color": [0, 0, 0], "plot_weight_mm": 0.7, "linetype": "Continuous", "use": "The line where the cut meets the ground: the heaviest line on the sheet"},
+    {"path": "ALMOND-DRAW::SECTION-CUT", "role": "section_cut", "color": [0, 0, 0], "plot_color": [0, 0, 0], "plot_weight_mm": 0.5, "linetype": "Continuous", "use": "Outline of everything cut. Closed outlines, kept apart from the lines seen beyond"},
+    {"path": "ALMOND-DRAW::CUT-SOLID", "role": "cut_solid", "color": [0, 0, 0], "plot_color": [0, 0, 0], "plot_weight_mm": 0.35, "linetype": "Continuous", "use": "Solid black fill of the cut structure, existing concrete or masonry. The only solid black on the sheet"},
+    {"path": "ALMOND-DRAW::CUT-FILL", "role": "cut_fill", "color": [222, 222, 222], "plot_color": [222, 222, 222], "plot_weight_mm": 0.05, "linetype": "Continuous", "use": "Pale solid fill under the hatch of cut timber, so that the cut still reads where it is not black"},
+    {"path": "ALMOND-DRAW::CUT-JOINERY", "role": "cut_joinery", "color": [0, 0, 0], "plot_color": [0, 0, 0], "plot_weight_mm": 0.25, "linetype": "Continuous", "use": "Cut window frames, doors, handrails"},
+    {"path": "ALMOND-DRAW::CUT-LAYERS", "role": "cut_layers", "color": [0, 0, 0], "plot_color": [0, 0, 0], "plot_weight_mm": 0.13, "linetype": "Continuous", "use": "Lines between the layers of a cut floor, wall or roof"},
+    {"path": "ALMOND-DRAW::CUT-GLASS", "role": "cut_glass", "color": [0, 0, 0], "plot_color": [0, 0, 0], "plot_weight_mm": 0.09, "linetype": "Continuous", "use": "Cut glass. Never tinted"},
+    {"path": "ALMOND-DRAW::HATCH", "role": "hatch", "color": [0, 0, 0], "plot_color": [0, 0, 0], "plot_weight_mm": 0.07, "linetype": "Continuous", "use": "Hatches inside the cut only"},
+    {"path": "ALMOND-DRAW::SEEN-NEAR", "role": "seen_near", "color": [0, 0, 0], "plot_color": [0, 0, 0], "plot_weight_mm": 0.2, "linetype": "Continuous", "use": "Outlines up to 2.6 m behind the cut"},
+    {"path": "ALMOND-DRAW::SEEN-NEAR-FINE", "role": "seen_near_fine", "color": [0, 0, 0], "plot_color": [0, 0, 0], "plot_weight_mm": 0.13, "linetype": "Continuous", "use": "Inner edges up to 2.6 m behind the cut"},
+    {"path": "ALMOND-DRAW::SEEN-MIDDLE", "role": "seen_middle", "color": [0, 0, 0], "plot_color": [0, 0, 0], "plot_weight_mm": 0.15, "linetype": "Continuous", "use": "Outlines 2.6 to 12 m behind the cut"},
+    {"path": "ALMOND-DRAW::SEEN-MIDDLE-FINE", "role": "seen_middle_fine", "color": [0, 0, 0], "plot_color": [0, 0, 0], "plot_weight_mm": 0.1, "linetype": "Continuous", "use": "Inner edges 2.6 to 12 m behind the cut"},
+    {"path": "ALMOND-DRAW::SEEN-FAR", "role": "seen_far", "color": [74, 74, 74], "plot_color": [74, 74, 74], "plot_weight_mm": 0.1, "linetype": "Continuous", "use": "Outlines beyond 12 m"},
+    {"path": "ALMOND-DRAW::SEEN-FAR-FINE", "role": "seen_far_fine", "color": [99, 99, 99], "plot_color": [99, 99, 99], "plot_weight_mm": 0.07, "linetype": "Continuous", "use": "Inner edges beyond 12 m"},
+    {"path": "ALMOND-DRAW::TEXTURE", "role": "texture", "color": [111, 111, 111], "plot_color": [111, 111, 111], "plot_weight_mm": 0.05, "linetype": "Continuous", "use": "Tiles, boards, joints: surface lines at any distance"},
+    {"path": "ALMOND-DRAW::RAILINGS", "role": "railings", "color": [25, 25, 25], "plot_color": [25, 25, 25], "plot_weight_mm": 0.07, "linetype": "Continuous", "use": "Railing bars and other close repeats, whatever their distance"},
+    {"path": "ALMOND-DRAW::VEHICLES", "role": "vehicles", "color": [0, 0, 0], "plot_color": [0, 0, 0], "plot_weight_mm": 0.15, "linetype": "Continuous", "use": "Outline of a train, car or bicycle"},
+    {"path": "ALMOND-DRAW::VEHICLES-FINE", "role": "vehicles_fine", "color": [37, 37, 37], "plot_color": [37, 37, 37], "plot_weight_mm": 0.08, "linetype": "Continuous", "use": "Inner lines of vehicles"},
+    {"path": "ALMOND-DRAW::CONTEXT", "role": "context", "color": [119, 119, 119], "plot_color": [119, 119, 119], "plot_weight_mm": 0.07, "linetype": "Continuous", "use": "Neighbouring buildings"},
+    {"path": "ALMOND-DRAW::CONTEXT-FINE", "role": "context_fine", "color": [143, 143, 143], "plot_color": [143, 143, 143], "plot_weight_mm": 0.05, "linetype": "Continuous", "use": "Windows and details of neighbouring buildings, hills"},
+    {"path": "ALMOND-DRAW::ENTOURAGE", "role": "entourage", "color": [0, 0, 0], "plot_color": [0, 0, 0], "plot_weight_mm": 0.2, "linetype": "Continuous", "use": "Outline of people near the cut, white inside"},
+    {"path": "ALMOND-DRAW::PEOPLE-FAR", "role": "people_far", "color": [0, 0, 0], "plot_color": [0, 0, 0], "plot_weight_mm": 0.13, "linetype": "Continuous", "use": "Outline of people further away"},
+    {"path": "ALMOND-DRAW::PEOPLE-INNER", "role": "people_inner", "color": [25, 25, 25], "plot_color": [25, 25, 25], "plot_weight_mm": 0.08, "linetype": "Continuous", "use": "Clothes and faces: lines, never fills"},
+    {"path": "ALMOND-DRAW::TREES", "role": "trees", "color": [0, 0, 0], "plot_color": [0, 0, 0], "plot_weight_mm": 0.07, "linetype": "Continuous", "use": "Trees and grass"},
+    {"path": "ALMOND-DRAW::TREES-FINE", "role": "trees_fine", "color": [37, 37, 37], "plot_color": [37, 37, 37], "plot_weight_mm": 0.05, "linetype": "Continuous", "use": "Leaves and twigs: lines, never fills"},
+    {"path": "ALMOND-DRAW::TREES-PALE", "role": "trees_pale", "color": [148, 148, 148], "plot_color": [148, 148, 148], "plot_weight_mm": 0.05, "linetype": "Continuous", "use": "Distant trees"},
+    {"path": "ALMOND-DRAW::PLANTS", "role": "plants", "color": [0, 0, 0], "plot_color": [0, 0, 0], "plot_weight_mm": 0.09, "linetype": "Continuous", "use": "Potted plants and planting near the cut"},
+    {"path": "ALMOND-DRAW::SOIL", "role": "soil", "color": [0, 0, 0], "plot_color": [0, 0, 0], "plot_weight_mm": 0.05, "linetype": "Continuous", "use": "Fine grain of the ground. Never a dense black band"},
+    {"path": "ALMOND-DRAW::STONES", "role": "stones", "color": [0, 0, 0], "plot_color": [0, 0, 0], "plot_weight_mm": 0.1, "linetype": "Continuous", "use": "Stones, roots"},
+    {"path": "ALMOND-DRAW::STRATA", "role": "strata", "color": [0, 0, 0], "plot_color": [0, 0, 0], "plot_weight_mm": 0.13, "linetype": "ALMOND Strata", "use": "Boundaries between soils"},
+    {"path": "ALMOND-DRAW::WATER-TABLE", "role": "water_table", "color": [0, 0, 0], "plot_color": [0, 0, 0], "plot_weight_mm": 0.18, "linetype": "ALMOND Water", "use": "Water table"},
+    {"path": "ALMOND-DRAW::PIPES", "role": "pipes", "color": [0, 0, 0], "plot_color": [0, 0, 0], "plot_weight_mm": 0.25, "linetype": "Continuous", "use": "Pipes and drains below ground"},
+    {"path": "ALMOND-DRAW::SKY", "role": "sky", "color": [153, 153, 153], "plot_color": [153, 153, 153], "plot_weight_mm": 0.5, "linetype": "Continuous", "use": "Cloud dots. Most of the sky stays empty"},
+    {"path": "ALMOND-DRAW::PROFILE", "role": "silhouette", "color": [0, 0, 0], "plot_color": [0, 0, 0], "plot_weight_mm": 0.2, "linetype": "Continuous", "use": "Drawings of library blocks: outer outline"},
+    {"path": "ALMOND-DRAW::VISIBLE", "role": "visible", "color": [0, 0, 0], "plot_color": [0, 0, 0], "plot_weight_mm": 0.13, "linetype": "Continuous", "use": "Drawings of library blocks: visible edges"},
+    {"path": "ALMOND-DRAW::DETAIL", "role": "detail", "color": [37, 37, 37], "plot_color": [37, 37, 37], "plot_weight_mm": 0.07, "linetype": "Continuous", "use": "Drawings of library blocks: fine edges"},
+    {"path": "ALMOND-DRAW::HIDDEN", "role": "hidden", "color": [99, 99, 99], "plot_color": [99, 99, 99], "plot_weight_mm": 0.07, "linetype": "ALMOND Hidden", "use": "Hidden lines, only where the drawing needs them"},
+    {"path": "ALMOND-DRAW::OVERHEAD", "role": "overhead", "color": [74, 74, 74], "plot_color": [74, 74, 74], "plot_weight_mm": 0.07, "linetype": "ALMOND DashDot", "use": "Things above or in front of the cut"},
+    {"path": "ALMOND-DRAW::ANNOTATION", "role": "annotation", "color": [0, 0, 0], "plot_color": [0, 0, 0], "plot_weight_mm": 0.18, "linetype": "Continuous", "use": "Title, scale bar, the few words on the sheet"}
+  ],
+  "output": {
+    "paper": "A0",
+    "orientation": "landscape",
+    "dpi": 300,
+    "vector_preferred": true
+  }
+}

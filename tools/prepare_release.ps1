@@ -26,6 +26,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Tests failed." }
     & $python tools/document_generation_sources.py --check
     if ($LASTEXITCODE -ne 0) { throw "Source check failed." }
+    & $python tools/check_clean_block_scripts.py
+    if ($LASTEXITCODE -ne 0) { throw "Generated clean-block C# does not compile against the pinned RhinoCommon SDK." }
     & uv build --out-dir $output
     if ($LASTEXITCODE -ne 0) { throw "Python build failed." }
     $wheel = @(Get-ChildItem -LiteralPath $output -Filter *.whl)

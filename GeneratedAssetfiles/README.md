@@ -2,9 +2,10 @@
 
 Open, redistributable 3D architectural assets for [Almond MCP](../README.md):
 entourage, site furniture, fixtures and unbranded
-furniture placeholders. **144 assets**, generated with
-[Meshy](https://www.meshy.ai) (eleven with Tripo; thirty Project Y2K kit pieces built by Blender scripts; see the batches) from prompts written for this project and
-normalised to real-world millimetres with an authored Almond spatial
+furniture placeholders. **160 assets**: 144 generated with
+[Meshy](https://www.meshy.ai) (eleven with Tripo; thirty Project Y2K kit pieces built by Blender scripts; see the batches) from prompts written for this project, and 16
+pieces of common furniture modelled by this project's own scripts
+(`tools/authored_blocks`). All are in real-world millimetres with an authored Almond spatial
 contract. Unlike the IKEA / drawing libraries (3D Warehouse content that
 each user downloads), these files ship with the repository.
 
@@ -45,10 +46,64 @@ place_generated_asset(asset_id="gen-street-lamp-1", x_mm=0, y_mm=0)
 ```
 
 The wheel ships the manifest, catalogue and previews; each model GLB and its contract download from the
-GitHub release of the matching version on first use (`almond-mcp fetch-assets --generated` prefetches all 144).
+GitHub release of the matching version on first use (`almond-mcp fetch-assets --generated` prefetches all 160).
 Run `almond-mcp audit-assets` to check checksums and agreement between embedded,
 sidecar and manifest passports. Wheel installs use a versioned user-data pack;
 explicit library directory overrides continue to take precedence.
+
+## Clean blocks for drawings
+
+`place_generated_asset` welds the mesh on import by default (texture seams
+dropped, 30° crease weld), so Make2D draws outlines rather than every seam.
+
+For eligible assets, `place_clean_block` goes further and places a
+native Rhino block: one closed box or cylinder polysurface per part (a hollow
+carcass is split into its boards, a flat frame into bars, a bent leg into straight segments), repeated parts as one nested
+block, parts on shared `ALMOND-PARTS::<role>` layers (TOP, LEG, RAIL...) with
+lineweights, insertion point at the bottom centre, and the passport on the instance.
+
+Parts can also be revolved (turned forms such as lamp shells), piped (bent
+round tubes such as a bike rack) or SubD. Upholstery (sofas, ottoman) uses mixed
+blocks: primitives for the frame, feet and plywood, and interpolated SubD for
+cushions. Fragmented or thin assets can be shrink-wrapped first (`--subd --wrap`).
+The SubD cages are fitted with Rhino and stored in `clean_blocks/<id>.cage`.
+
+Some blocks are modelled by hand instead of fitted (`tools/authored_blocks`): seven
+assets whose mesh would not fit or whose fitted block drew badly, which still have to pass
+the gates against the mesh, and the common furniture, whose GLB is made from the same parts as the
+block. These also use extrusions: an outline of true lines and arcs, run straight.
+Rebuilding the library keeps them.
+
+`clean_blocks.json` holds the fitted plans: primitives built offline from the
+GLBs, SubD parts fitted with Rhino. An asset is eligible only if its parts sit
+within 10 mm (p95) and 25 mm (max) of the mesh. Both limits hold in each
+direction separately (mesh to block, block to mesh) and for every part, and they
+are measured on the parts as placed (a repeat group's shared size). Assets that
+fail stay mesh-only (welded).
+
+```text
+python tools/build_clean_blocks.py           # refit primitives after GLB or fitter changes (keeps valid SubD plans)
+python tools/build_clean_blocks.py --subd    # with Rhino running: SubD for soft assets that fail offline
+python tools/build_clean_blocks.py --subd ID ... --edge 15 12 --max-quads 10000
+                                             # finer cages for detailed parts (edge lengths tried in turn; the cap is recorded in the plan)
+python tools/author_blocks.py                # the hand-modelled blocks: seven remodelled assets and the furniture (no Rhino)
+python tools/build_clean_blocks.py --check   # verify plans and cages match the GLBs and the fitter
+python tools/check_clean_block_scripts.py    # compile the generated C# against the Rhino 8.0 SDK
+place_clean_block(asset_id="gen-dining-table-rect-1", x_mm=0, y_mm=0)
+draw_clean_block(instance_id="<instance_guid from place_clean_block>", scale=20)
+```
+
+`draw_clean_block` turns a placed block into a plan and elevations in the
+document: Make2D in the block's own frame, cleaned up (duplicates removed,
+linework simplified for the scale, profile / visible / detail layers with plot
+weights), laid out in third-angle projection next to the block, and graded
+A / AA / AAA.
+
+Method and test runs: [docs/research-2026-11-clean-blocks.md](../docs/research-2026-11-clean-blocks.md);
+drawing grades: [docs/clean-block-drawing-standard.md](../docs/clean-block-drawing-standard.md).
+
+The Rhino panel offers the clean blocks when the plug-in's archive is built with
+`tools/build_clean_block_archive.py` (needs Rhino 8); the ordinary archive has the meshes only.
 
 ## Embedded passports and reasoning tools
 

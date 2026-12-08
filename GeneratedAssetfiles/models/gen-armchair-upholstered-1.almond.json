@@ -1,0 +1,211 @@
+{
+  "schema_version": 1,
+  "asset_id": "gen-armchair-upholstered-1",
+  "library_id": "generated_assets",
+  "name": "Armchair, upholstered (loose seat and back cushion, oak legs)",
+  "source_app": "almond",
+  "source_units": "m",
+  "file": "gen-armchair-upholstered-1.glb",
+  "dimensions_mm": {
+    "width": 835.6,
+    "depth": 902.8,
+    "height": 859.3
+  },
+  "spatial": {
+    "metadata_version": 1,
+    "units": "mm",
+    "anchor": "bottom_center",
+    "support_plane": "floor",
+    "bounds_source": "measured_from_normalised_glb",
+    "geometry_bounds_status": "measured",
+    "local_aabb": {
+      "min": [
+        -417.8,
+        -451.4,
+        0.0
+      ],
+      "max": [
+        417.8,
+        451.4,
+        859.3
+      ]
+    },
+    "footprint": [
+      [
+        -417.8,
+        -451.4
+      ],
+      [
+        417.8,
+        -451.4
+      ],
+      [
+        417.8,
+        451.4
+      ],
+      [
+        -417.8,
+        451.4
+      ]
+    ],
+    "clearance_mm": {
+      "front": 500,
+      "back": 0,
+      "left": 100,
+      "right": 100
+    },
+    "collision_shape": "oriented_box",
+    "placement_priority": "primary"
+  },
+  "materials": [
+    {
+      "material_id": "fabric-linen",
+      "objects": [
+        "gen-armchair-upholstered-1_part1"
+      ]
+    },
+    {
+      "material_id": "wood-oak",
+      "objects": [
+        "gen-armchair-upholstered-1_part2"
+      ]
+    }
+  ],
+  "object_count": 2,
+  "license": "CC-BY-4.0",
+  "passport": {
+    "schema_version": 1,
+    "asset_id": "gen-armchair-upholstered-1",
+    "library_id": "generated_assets",
+    "name": "Armchair, upholstered (loose seat and back cushion, oak legs)",
+    "category": "seating",
+    "tags": [
+      "armchair",
+      "lounge",
+      "upholstered",
+      "seating",
+      "living room"
+    ],
+    "dimensions_mm": {
+      "width": 835.6,
+      "depth": 902.8,
+      "height": 859.3
+    },
+    "nominal_dimensions_mm": {
+      "width": 835.7,
+      "depth": 902.9,
+      "height": 859.3
+    },
+    "coordinate_convention": {
+      "contract_axes": "X width, Y depth, Z up",
+      "glb_axes": "X width, Y up, Z depth",
+      "glb_numeric_units": "mm",
+      "contract_units": "mm",
+      "note": "Legacy Almond GLBs use numeric millimetres; generic glTF readers assume metres. Apply 0.001 outside the Almond import workflow."
+    },
+    "spatial": {
+      "metadata_version": 1,
+      "units": "mm",
+      "anchor": "bottom_center",
+      "support_plane": "floor",
+      "bounds_source": "measured_from_normalised_glb",
+      "geometry_bounds_status": "measured",
+      "local_aabb": {
+        "min": [
+          -417.8,
+          -451.4,
+          0.0
+        ],
+        "max": [
+          417.8,
+          451.4,
+          859.3
+        ]
+      },
+      "footprint": [
+        [
+          -417.8,
+          -451.4
+        ],
+        [
+          417.8,
+          -451.4
+        ],
+        [
+          417.8,
+          451.4
+        ],
+        [
+          -417.8,
+          451.4
+        ]
+      ],
+      "clearance_mm": {
+        "front": 500,
+        "back": 0,
+        "left": 100,
+        "right": 100
+      },
+      "collision_shape": "oriented_box",
+      "placement_priority": "primary"
+    },
+    "materials": [
+      {
+        "material_id": "fabric-linen",
+        "objects": [
+          "gen-armchair-upholstered-1_part1"
+        ]
+      },
+      {
+        "material_id": "wood-oak",
+        "objects": [
+          "gen-armchair-upholstered-1_part2"
+        ]
+      }
+    ],
+    "provenance": {
+      "type": "parametric",
+      "format": "glb",
+      "generator": "almond_parametric",
+      "parameters": {
+        "prompt": "Armchair, upholstered: loose seat and back cushion, oak legs.",
+        "definition": "tools/authored_blocks/furniture.py#armchair_upholstered",
+        "definition_sha256": "41e701866ce93ad87ba400ab5559878c2a4aaeb87381903af8cdd2f7fcf4d3f7",
+        "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+        "generated_at": "2026-12-07"
+      }
+    },
+    "usage": {
+      "suggested_rooms": [
+        "living_room"
+      ],
+      "basis": "category_and_label_heuristic",
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "intended_use": [
+        "visualisation",
+        "concept_layout"
+      ],
+      "clearance_basis": "authored_design_allowance_not_code_certification"
+    },
+    "quality": {
+      "dimension_basis": "measured_normalised_geometry",
+      "plan_dimension_deviation": 0.0,
+      "triangle_count": 19584,
+      "topology_review": "not_performed",
+      "warnings": [
+        "Generated representation; not a manufacturer-verified product."
+      ]
+    },
+    "rights": {
+      "model_license": "CC-BY-4.0",
+      "metadata_license": "MIT",
+      "attribution": "Almond generated asset library (github.com/liangjunglj-cpu/almond-mcp)"
+    }
+  },
+  "model_sha256": "2975F89A7D7B43C3F811A6C50285D3F2740F180023A76B41E3EA33A21169BFBA"
+}

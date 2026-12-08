@@ -1,0 +1,211 @@
+{
+  "schema_version": 1,
+  "asset_id": "gen-dresser-6-drawer-1",
+  "library_id": "generated_assets",
+  "name": "Dresser, six drawers (walnut on tapered legs)",
+  "source_app": "almond",
+  "source_units": "m",
+  "file": "gen-dresser-6-drawer-1.glb",
+  "dimensions_mm": {
+    "width": 1400.0,
+    "depth": 508.0,
+    "height": 800.0
+  },
+  "spatial": {
+    "metadata_version": 1,
+    "units": "mm",
+    "anchor": "bottom_center",
+    "support_plane": "floor",
+    "bounds_source": "measured_from_normalised_glb",
+    "geometry_bounds_status": "measured",
+    "local_aabb": {
+      "min": [
+        -700.0,
+        -254.0,
+        0.0
+      ],
+      "max": [
+        700.0,
+        254.0,
+        800.0
+      ]
+    },
+    "footprint": [
+      [
+        -700.0,
+        -254.0
+      ],
+      [
+        700.0,
+        -254.0
+      ],
+      [
+        700.0,
+        254.0
+      ],
+      [
+        -700.0,
+        254.0
+      ]
+    ],
+    "clearance_mm": {
+      "front": 800,
+      "back": 0,
+      "left": 0,
+      "right": 0
+    },
+    "collision_shape": "oriented_box",
+    "placement_priority": "primary"
+  },
+  "materials": [
+    {
+      "material_id": "aluminium-anodized",
+      "objects": [
+        "gen-dresser-6-drawer-1_part1"
+      ]
+    },
+    {
+      "material_id": "wood-walnut",
+      "objects": [
+        "gen-dresser-6-drawer-1_part2"
+      ]
+    }
+  ],
+  "object_count": 2,
+  "license": "CC-BY-4.0",
+  "passport": {
+    "schema_version": 1,
+    "asset_id": "gen-dresser-6-drawer-1",
+    "library_id": "generated_assets",
+    "name": "Dresser, six drawers (walnut on tapered legs)",
+    "category": "storage",
+    "tags": [
+      "dresser",
+      "chest",
+      "drawers",
+      "bedroom",
+      "storage"
+    ],
+    "dimensions_mm": {
+      "width": 1400.0,
+      "depth": 508.0,
+      "height": 800.0
+    },
+    "nominal_dimensions_mm": {
+      "width": 1400.0,
+      "depth": 508.0,
+      "height": 800.0
+    },
+    "coordinate_convention": {
+      "contract_axes": "X width, Y depth, Z up",
+      "glb_axes": "X width, Y up, Z depth",
+      "glb_numeric_units": "mm",
+      "contract_units": "mm",
+      "note": "Legacy Almond GLBs use numeric millimetres; generic glTF readers assume metres. Apply 0.001 outside the Almond import workflow."
+    },
+    "spatial": {
+      "metadata_version": 1,
+      "units": "mm",
+      "anchor": "bottom_center",
+      "support_plane": "floor",
+      "bounds_source": "measured_from_normalised_glb",
+      "geometry_bounds_status": "measured",
+      "local_aabb": {
+        "min": [
+          -700.0,
+          -254.0,
+          0.0
+        ],
+        "max": [
+          700.0,
+          254.0,
+          800.0
+        ]
+      },
+      "footprint": [
+        [
+          -700.0,
+          -254.0
+        ],
+        [
+          700.0,
+          -254.0
+        ],
+        [
+          700.0,
+          254.0
+        ],
+        [
+          -700.0,
+          254.0
+        ]
+      ],
+      "clearance_mm": {
+        "front": 800,
+        "back": 0,
+        "left": 0,
+        "right": 0
+      },
+      "collision_shape": "oriented_box",
+      "placement_priority": "primary"
+    },
+    "materials": [
+      {
+        "material_id": "aluminium-anodized",
+        "objects": [
+          "gen-dresser-6-drawer-1_part1"
+        ]
+      },
+      {
+        "material_id": "wood-walnut",
+        "objects": [
+          "gen-dresser-6-drawer-1_part2"
+        ]
+      }
+    ],
+    "provenance": {
+      "type": "parametric",
+      "format": "glb",
+      "generator": "almond_parametric",
+      "parameters": {
+        "prompt": "Dresser, six drawers: walnut on tapered legs.",
+        "definition": "tools/authored_blocks/furniture.py#dresser",
+        "definition_sha256": "0db66ce2c91301b1fb394b2d69eff429774a77b55e9f009edc2891fbfa4d5241",
+        "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+        "generated_at": "2026-12-07"
+      }
+    },
+    "usage": {
+      "suggested_rooms": [
+        "bedroom"
+      ],
+      "basis": "category_and_label_heuristic",
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "intended_use": [
+        "visualisation",
+        "concept_layout"
+      ],
+      "clearance_basis": "authored_design_allowance_not_code_certification"
+    },
+    "quality": {
+      "dimension_basis": "measured_normalised_geometry",
+      "plan_dimension_deviation": 0.0,
+      "triangle_count": 808,
+      "topology_review": "not_performed",
+      "warnings": [
+        "Generated representation; not a manufacturer-verified product."
+      ]
+    },
+    "rights": {
+      "model_license": "CC-BY-4.0",
+      "metadata_license": "MIT",
+      "attribution": "Almond generated asset library (github.com/liangjunglj-cpu/almond-mcp)"
+    }
+  },
+  "model_sha256": "379E0199FD35DEA3DEE1AE13151163022ED3970EE6FDD4357D333CC8CA4BE543"
+}

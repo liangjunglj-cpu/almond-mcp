@@ -65,6 +65,8 @@ packages = ["almond_mcp"]
 "GeneratedAssetfiles/catalogue.json" = "almond_mcp/data/GeneratedAssetfiles/catalogue.json"
 "GeneratedAssetfiles/provenance.json" = "almond_mcp/data/GeneratedAssetfiles/provenance.json"
 "GeneratedAssetfiles/structural-loads.json" = "almond_mcp/data/GeneratedAssetfiles/structural-loads.json"
+"GeneratedAssetfiles/clean_blocks.json" = "almond_mcp/data/GeneratedAssetfiles/clean_blocks.json"
+"GeneratedAssetfiles/clean_blocks" = "almond_mcp/data/GeneratedAssetfiles/clean_blocks"
 "GeneratedAssetfiles/source-register.json" = "almond_mcp/data/GeneratedAssetfiles/source-register.json"
 # GeneratedAssetfiles/models (the generated CC BY 4.0 GLBs and .almond.json
 # contracts) and GeneratedAssetfiles/batches (generation evidence: request
@@ -96,12 +98,12 @@ include = [
     "/Draftingfiles", "/tools/build_drawing_pilot.py",
     "/GeneratedAssetfiles/manifest.json", "/GeneratedAssetfiles/catalogue.json",
     "/GeneratedAssetfiles/provenance.json", "/GeneratedAssetfiles/passport.schema.json",
-    "/GeneratedAssetfiles/structural-loads.json",
+    "/GeneratedAssetfiles/structural-loads.json", "/GeneratedAssetfiles/clean_blocks.json", "/GeneratedAssetfiles/clean_blocks",
     "/GeneratedAssetfiles/source-register.json",
     "/GeneratedAssetfiles/README.md", "/GeneratedAssetfiles/models", "/GeneratedAssetfiles/previews",
     "/DrawingAssetfiles/manifest.json", "/DiagramAssetfiles/manifest.json",
     "/Materialfiles/manifest.json", "/Constructionfiles/manifest.json", "/Historyfiles/manifest.json",
-    "/tools/build_generated_assets.py", "/tools/enrich_generated_assets.py",
+    "/tools/build_generated_assets.py", "/tools/enrich_generated_assets.py", "/tools/build_clean_blocks.py", "/tools/author_blocks.py", "/tools/authored_blocks", "/tools/check_clean_block_scripts.py",
     "/tools/document_generation_sources.py",
     "/tools/run_meshy_batch.py", "/tools/prepare_organic_meshes.py", "/tools/import_organic_batch.py", "/GeneratedAssetfiles/batches",
     "/tools/build_archive_bundle.py", "/tools/verify_object_archive_install.py",

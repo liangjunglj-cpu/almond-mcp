@@ -34,7 +34,9 @@ these files are released under the
 license. Attribute as "Almond generated asset library
 (github.com/liangjunglj-cpu/almond-mcp)". The accompanying manifest,
 `.almond.json` contracts and tooling are MIT-licensed with the rest of the
-project. No 3D Warehouse content was used to produce them.
+project. Sixteen furniture models are built by this project's own scripts
+(`tools/authored_blocks`) instead of Meshy. No 3D Warehouse content was used to
+produce any of them.
 
 ## IKEA trademarks
 

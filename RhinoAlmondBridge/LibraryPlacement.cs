@@ -29,10 +29,10 @@ namespace RhinoAlmondBridge
         private static bool LeftDown => (GetAsyncKeyState(1) & 0x8000) != 0;
         internal static string PendingId;
         internal static bool PendingDrag;
-        internal static bool PendingLight;
+        internal static string PendingDetail;
         internal static bool Busy;
 
-        internal static void Request(string id, bool drag, bool light)
+        internal static void Request(string id, bool drag, string detail)
         {
             if (Busy || AnalysisWorkspace.Busy) return;
             var doc = RhinoDoc.ActiveDoc;
@@ -48,7 +48,7 @@ namespace RhinoAlmondBridge
                 try
                 {
                     if (drag && !LeftDown) return;
-                    PendingId = id; PendingDrag = drag; PendingLight = light;
+                    PendingId = id; PendingDrag = drag; PendingDetail = detail;
                     // Fixed plugin command, never a script or command supplied by a web page.
                     RhinoApp.RunScript("_AlmondPlaceLibraryAsset", false);
                 }
@@ -57,15 +57,10 @@ namespace RhinoAlmondBridge
             });
         }
 
-        internal static Result Place(RhinoDoc doc, string id, bool drag, bool light)
+        internal static Result Place(RhinoDoc doc, string id, bool drag, string detail)
         {
             if (!DragSupported) drag = false;
-            var catalogue = JObject.Parse(Encoding.UTF8.GetString(AlmondLibraryCommand.ReadArchive("/api/catalogue")));
-            var record = catalogue["assets"].OfType<JObject>().SingleOrDefault(a => (string)a["id"] == id);
-            if (record == null || (string)record["kind"] != "model" || (string)record["format"] != "glb" || (bool?)record["available"] != true)
-                throw new InvalidDataException("Only installed generated models can be placed.");
-            if (doc.ModelUnitSystem == UnitSystem.None || doc.ModelUnitSystem == UnitSystem.CustomUnits)
-                throw new InvalidDataException("Set standard document units before placing a model.");
+            var record = Record(doc, id);
             double scale = RhinoMath.UnitScale(UnitSystem.Millimeters, doc.ModelUnitSystem);
             var dims = record["dimensions_mm"];
             var bounds = new BoundingBox(-(double)dims["width"]*scale/2, -(double)dims["depth"]*scale/2, 0,
@@ -95,15 +90,37 @@ namespace RhinoAlmondBridge
                 if (result != GetResult.Point || get.View() == null) return Result.Cancel;
                 point = get.Point();
             }
-            string modelRoute = (string)record["model"];
+            return Insert(doc, id, point, detail);
+        }
+
+        private static JObject Record(RhinoDoc doc, string id)
+        {
+            var catalogue = JObject.Parse(Encoding.UTF8.GetString(AlmondLibraryCommand.ReadArchive("/api/catalogue")));
+            var record = catalogue["assets"].OfType<JObject>().SingleOrDefault(a => (string)a["id"] == id);
+            if (record == null || (string)record["kind"] != "model" || (string)record["format"] != "glb" || (bool?)record["available"] != true)
+                throw new InvalidDataException("Only installed generated models can be placed.");
+            if (doc.ModelUnitSystem == UnitSystem.None || doc.ModelUnitSystem == UnitSystem.CustomUnits)
+                throw new InvalidDataException("Set standard document units before placing a model.");
+            return record;
+        }
+
+        // Everything after the pick, so it can be tested without a viewport.
+        internal static Result Insert(RhinoDoc doc, string id, Point3d point, string detail)
+        {
+            var record = Record(doc, id);
+            double scale = RhinoMath.UnitScale(UnitSystem.Millimeters, doc.ModelUnitSystem);
+            // A model without a clean block is placed as its light mesh instead.
+            var clean = detail == "clean" ? record["clean_block"] as JObject : null;
+            bool light = detail != "original";
+            string modelRoute = (string)(clean != null ? clean["file"] : record["model"]);
             byte[] bytes = AlmondLibraryCommand.ReadArchive(modelRoute);
             string sourceHash = Hash(bytes);
-            if (!string.Equals(sourceHash, (string)record["metadata"]["sha256"], StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(sourceHash, (string)(clean != null ? clean["sha256"] : record["metadata"]["sha256"]), StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Model checksum disagrees with its catalogue record.");
             var materialLibrary = JObject.Parse(Encoding.UTF8.GetString(AlmondLibraryCommand.ReadArchive("/api/materials")));
             string materialId = (string)record["metadata"]["render_material_id"];
             var recipe = materialLibrary["materials"].OfType<JObject>().Single(m => (string)m["material_id"] == materialId);
-            string revision = Hash(Encoding.UTF8.GetBytes(sourceHash + record.ToString(Formatting.None) + recipe.ToString(Formatting.None) + (light ? "light20k" : "original") + ":1"));
+            string revision = Hash(Encoding.UTF8.GetBytes(sourceHash + record.ToString(Formatting.None) + recipe.ToString(Formatting.None) + (clean != null ? "clean" : light ? "light20k" : "original") + ":1"));
             string definitionName = "Almond::" + id + "::" + revision.Substring(0,12) + "::" + doc.ModelUnitSystem;
             var definition = doc.InstanceDefinitions.Find(definitionName);
             string baseName = definitionName;
@@ -122,16 +139,21 @@ namespace RhinoAlmondBridge
             {
                 if (definitionIndex < 0)
                 {
-                    var decoded = ArchiveMeshData.Decode(bytes, id);
+                    var decoded = clean != null ? null : ArchiveMeshData.Decode(bytes, id);
                     var geometry = new List<GeometryBase>();
                     var attributes = new List<ObjectAttributes>();
                     try
                     {
-                        int originalFaces = decoded.TriangleCount, placedFaces = 0;
+                        int originalFaces = decoded?.TriangleCount ?? 0, placedFaces = 0;
                         int materialIndex = MaterialIndex(doc, materialId, recipe);
-                        foreach (var part in decoded.Parts)
+                        if (clean != null)
+                            CleanBlockPlacement.Parts(doc, bytes, (JObject)clean["roles"], id, materialIndex, geometry, attributes);
+                        else foreach (var part in decoded.Parts)
                         {
-                            if (part.Material != "ALMOND::" + materialId) throw new InvalidDataException("Unexpected model material.");
+                            // Modelled objects can mix library materials (a bed's oak and linen); each must be a known one.
+                            string partId = part.Material != null && part.Material.StartsWith("ALMOND::", StringComparison.Ordinal) ? part.Material.Substring(8) : null;
+                            var partRecipe = materialLibrary["materials"].OfType<JObject>().SingleOrDefault(m => (string)m["material_id"] == partId);
+                            if (partId == null || partRecipe == null) throw new InvalidDataException("Unexpected model material.");
                             var mesh = new Mesh();
                             geometry.Add(mesh);
                             foreach (var v in part.Vertices) mesh.Vertices.Add(v[0],v[1],v[2]);
@@ -148,16 +170,23 @@ namespace RhinoAlmondBridge
                             mesh.Compact();
                             if (!mesh.IsValid) throw new InvalidDataException("Invalid mesh after conversion.");
                             placedFaces += mesh.Faces.Count;
-                            attributes.Add(new ObjectAttributes { MaterialIndex = materialIndex, MaterialSource = ObjectMaterialSource.MaterialFromObject,
+                            attributes.Add(new ObjectAttributes { MaterialIndex = partId == materialId ? materialIndex : MaterialIndex(doc, partId, partRecipe), MaterialSource = ObjectMaterialSource.MaterialFromObject,
                                 LayerIndex = 0, Name = (string)record["name"] });
                         }
                         var local = BoundingBox.Empty;
                         foreach (var g in geometry) local.Union(g.GetBoundingBox(true));
                         var anchor = new Point3d((local.Min.X+local.Max.X)/2, (local.Min.Y+local.Max.Y)/2, local.Min.Z);
                         var transform = Transform.Scale(Point3d.Origin, scale) * Transform.Translation(-(Vector3d)anchor);
-                        foreach (var g in geometry) g.Transform(transform);
+                        // A clean block is already bottom-centred and in document units.
+                        if (clean == null) foreach (var g in geometry) g.Transform(transform);
                         // Keep derivation and source evidence inside the saved Rhino document.
-                        var derivation = new JObject {
+                        var derivation = clean != null ? new JObject {
+                            ["schema_version"]=1, ["source_sha256"]=(string)record["metadata"]["sha256"], ["block_sha256"]=sourceHash, ["detail"]="clean",
+                            ["method"]="Native Rhino parts fitted to, or modelled by hand on, the library model", ["part_count"]=geometry.Count,
+                            ["deviation_mm"]=clean["deviation_mm"]?.DeepClone(), ["geometry_sha256"]=CleanBlockPlacement.Fingerprint(geometry),
+                            ["rhino_version"]=RhinoApp.Version.ToString(), ["anchor"]="bottom_center", ["document_units"]=doc.ModelUnitSystem.ToString(),
+                            ["limitations"]="Simplified for drawings: small details and surface texture of the library mesh are left out."
+                        } : new JObject {
                             ["schema_version"]=1, ["source_sha256"]=sourceHash, ["source_triangle_count"]=originalFaces,
                             ["placed_triangle_count"]=placedFaces, ["detail"]=light ? "light" : "original",
                             ["method"]=placedFaces < originalFaces ? "Rhino Mesh.Reduce; target 20000 triangles; accuracy 5; normalized; compacted" : "Original indexed mesh; compacted",
@@ -166,8 +195,9 @@ namespace RhinoAlmondBridge
                             ["local_dimensions_mm"]=new JArray(local.Max.X-local.Min.X,local.Max.Y-local.Min.Y,local.Max.Z-local.Min.Z),
                             ["limitations"]=placedFaces < originalFaces ? "Approximate display mesh; fine features can change. Original source and drawings retained." : "Original geometry; document units and bottom-centre anchor applied."
                         };
-                        var meta = new JObject { ["record"]=record.DeepClone(), ["passport"]=decoded.Passport.DeepClone(), ["derivation"]=derivation };
-                        foreach (var a in attributes) SetMetadata(a,id,meta);
+                        var meta = new JObject { ["record"]=record.DeepClone(), ["passport"]=(decoded?.Passport ?? record["metadata"]["passport"]).DeepClone(), ["derivation"]=derivation };
+                        // A clean block can have dozens of parts: its record stays on the placed block only.
+                        if (clean == null) foreach (var a in attributes) SetMetadata(a,id,meta);
                         definitionIndex = doc.InstanceDefinitions.Add(definitionName, meta.ToString(Formatting.None), Point3d.Origin, geometry, attributes);
                         if (definitionIndex < 0) throw new InvalidOperationException("Could not create the model block.");
                         created = true;
@@ -181,7 +211,7 @@ namespace RhinoAlmondBridge
                 if (placed == Guid.Empty) throw new InvalidOperationException("Could not place the model.");
                 doc.Objects.Select(placed);
                 doc.Views.Redraw();
-                RhinoApp.WriteLine("Placed {0} as a shared {1} block. Undo removes this placement.", record["name"], light ? "light" : "original");
+                RhinoApp.WriteLine("Placed {0} as a shared {1} block. Undo removes this placement.", record["name"], clean != null ? "clean" : light ? "light" : "original");
                 return Result.Success;
             }
             catch
@@ -238,6 +268,8 @@ namespace RhinoAlmondBridge
             {
                 var meta = JObject.Parse(definition.Description);
                 var objects = definition.GetObjects();
+                if ((string)meta["derivation"]?["detail"] == "clean")
+                    return objects.Length > 0 && (string)meta["derivation"]["geometry_sha256"] == CleanBlockPlacement.Fingerprint(objects.Select(o => o.Geometry));
                 return objects.Length > 0 && objects.All(o => o.Geometry is Mesh) &&
                     (string)meta["derivation"]?["geometry_sha256"] == MeshHash(objects.Select(o => (Mesh)o.Geometry));
             }
@@ -257,7 +289,7 @@ namespace RhinoAlmondBridge
             string id = LibraryPlacement.PendingId;
             if (id == null) { RhinoApp.WriteLine("Use Place or drag a model from AlmondLibrary."); return Result.Cancel; }
             LibraryPlacement.PendingId = null;
-            try { return LibraryPlacement.Place(doc,id,LibraryPlacement.PendingDrag,LibraryPlacement.PendingLight); }
+            try { return LibraryPlacement.Place(doc,id,LibraryPlacement.PendingDrag,LibraryPlacement.PendingDetail); }
             catch (Exception ex) { RhinoApp.WriteLine("Almond placement: {0}",ex.Message); return Result.Failure; }
         }
     }

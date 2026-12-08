@@ -1,0 +1,223 @@
+{
+  "schema_version": 1,
+  "asset_id": "gen-bar-stool-1",
+  "library_id": "generated_assets",
+  "name": "Bar stool (round padded seat, splayed oak legs, foot rail)",
+  "source_app": "almond",
+  "source_units": "m",
+  "file": "gen-bar-stool-1.glb",
+  "dimensions_mm": {
+    "width": 383.9,
+    "depth": 383.9,
+    "height": 751.9
+  },
+  "spatial": {
+    "metadata_version": 1,
+    "units": "mm",
+    "anchor": "bottom_center",
+    "support_plane": "floor",
+    "bounds_source": "measured_from_normalised_glb",
+    "geometry_bounds_status": "measured",
+    "local_aabb": {
+      "min": [
+        -191.95,
+        -191.95,
+        0.0
+      ],
+      "max": [
+        191.95,
+        191.95,
+        751.9
+      ]
+    },
+    "footprint": [
+      [
+        -191.95,
+        -191.95
+      ],
+      [
+        191.95,
+        -191.95
+      ],
+      [
+        191.95,
+        191.95
+      ],
+      [
+        -191.95,
+        191.95
+      ]
+    ],
+    "clearance_mm": {
+      "front": 500,
+      "back": 100,
+      "left": 100,
+      "right": 100
+    },
+    "collision_shape": "oriented_box",
+    "placement_priority": "secondary"
+  },
+  "materials": [
+    {
+      "material_id": "fabric-linen",
+      "objects": [
+        "gen-bar-stool-1_part1"
+      ]
+    },
+    {
+      "material_id": "steel-painted-charcoal",
+      "objects": [
+        "gen-bar-stool-1_part2"
+      ]
+    },
+    {
+      "material_id": "wood-oak",
+      "objects": [
+        "gen-bar-stool-1_part3"
+      ]
+    }
+  ],
+  "object_count": 3,
+  "license": "CC-BY-4.0",
+  "passport": {
+    "schema_version": 1,
+    "asset_id": "gen-bar-stool-1",
+    "library_id": "generated_assets",
+    "name": "Bar stool (round padded seat, splayed oak legs, foot rail)",
+    "category": "seating",
+    "tags": [
+      "bar stool",
+      "counter stool",
+      "kitchen",
+      "seating"
+    ],
+    "dimensions_mm": {
+      "width": 383.9,
+      "depth": 383.9,
+      "height": 751.9
+    },
+    "nominal_dimensions_mm": {
+      "width": 383.9,
+      "depth": 383.9,
+      "height": 751.9
+    },
+    "coordinate_convention": {
+      "contract_axes": "X width, Y depth, Z up",
+      "glb_axes": "X width, Y up, Z depth",
+      "glb_numeric_units": "mm",
+      "contract_units": "mm",
+      "note": "Legacy Almond GLBs use numeric millimetres; generic glTF readers assume metres. Apply 0.001 outside the Almond import workflow."
+    },
+    "spatial": {
+      "metadata_version": 1,
+      "units": "mm",
+      "anchor": "bottom_center",
+      "support_plane": "floor",
+      "bounds_source": "measured_from_normalised_glb",
+      "geometry_bounds_status": "measured",
+      "local_aabb": {
+        "min": [
+          -191.95,
+          -191.95,
+          0.0
+        ],
+        "max": [
+          191.95,
+          191.95,
+          751.9
+        ]
+      },
+      "footprint": [
+        [
+          -191.95,
+          -191.95
+        ],
+        [
+          191.95,
+          -191.95
+        ],
+        [
+          191.95,
+          191.95
+        ],
+        [
+          -191.95,
+          191.95
+        ]
+      ],
+      "clearance_mm": {
+        "front": 500,
+        "back": 100,
+        "left": 100,
+        "right": 100
+      },
+      "collision_shape": "oriented_box",
+      "placement_priority": "secondary"
+    },
+    "materials": [
+      {
+        "material_id": "fabric-linen",
+        "objects": [
+          "gen-bar-stool-1_part1"
+        ]
+      },
+      {
+        "material_id": "steel-painted-charcoal",
+        "objects": [
+          "gen-bar-stool-1_part2"
+        ]
+      },
+      {
+        "material_id": "wood-oak",
+        "objects": [
+          "gen-bar-stool-1_part3"
+        ]
+      }
+    ],
+    "provenance": {
+      "type": "parametric",
+      "format": "glb",
+      "generator": "almond_parametric",
+      "parameters": {
+        "prompt": "Bar stool: round padded seat, splayed oak legs, foot rail.",
+        "definition": "tools/authored_blocks/furniture.py#bar_stool",
+        "definition_sha256": "647cebf9d6a433fb175ab226f0b2d26f49e935edc010131aaf3c3669073a727c",
+        "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+        "generated_at": "2026-12-07"
+      }
+    },
+    "usage": {
+      "suggested_rooms": [
+        "kitchen",
+        "dining_room"
+      ],
+      "basis": "category_and_label_heuristic",
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "intended_use": [
+        "visualisation",
+        "concept_layout"
+      ],
+      "clearance_basis": "authored_design_allowance_not_code_certification"
+    },
+    "quality": {
+      "dimension_basis": "measured_normalised_geometry",
+      "plan_dimension_deviation": 0.0,
+      "triangle_count": 1232,
+      "topology_review": "not_performed",
+      "warnings": [
+        "Generated representation; not a manufacturer-verified product."
+      ]
+    },
+    "rights": {
+      "model_license": "CC-BY-4.0",
+      "metadata_license": "MIT",
+      "attribution": "Almond generated asset library (github.com/liangjunglj-cpu/almond-mcp)"
+    }
+  },
+  "model_sha256": "388CB33B3FE93B1FE65D46A8DE3EE045138CB3BF84D26CC5BEEFBF34015A2786"
+}

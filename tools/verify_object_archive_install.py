@@ -37,8 +37,8 @@ assert not (Path(almond_mcp.__file__).parent / "data" / "GeneratedAssetfiles" / 
     "The wheel must not carry generated model files"
 repository = AssetRepository()
 catalogue = repository.catalogue()
-assert catalogue["counts"]["assets"] == 151
-assert sum(a["available"] for a in catalogue["assets"]) == 144
+assert catalogue["counts"]["assets"] == 167
+assert sum(a["available"] for a in catalogue["assets"]) == 160
 models_dir = repository.roots["generated"] / "models"
 assert not list(models_dir.glob("*.glb")), "A fresh install starts with no model files"
 assert not any(a["local"] for a in catalogue["assets"] if a["kind"] == "model")
@@ -92,7 +92,7 @@ async def main():
             assert detail["metadata"]["triangle_count"] >= 70000
             assert all(Path(p).is_file() for p in detail["local_files"].values())
         return {"version":almond_mcp.__version__, "mcp_tools":len(tools),
-                "object_archive":catalogue["counts"], "fresh_install_available":144,
+                "object_archive":catalogue["counts"], "fresh_install_available":160,
                 "optional_elements_uninstalled":7, "installed_http":"passed",
                 "installed_mcp_search_resource":"passed", "installed_path":almond_mcp.__file__}
 

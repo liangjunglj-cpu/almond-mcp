@@ -1,0 +1,235 @@
+{
+  "schema_version": 1,
+  "asset_id": "gen-kitchen-base-unit-1",
+  "library_id": "generated_assets",
+  "name": "Kitchen base unit (600 module, drawer over door, stone worktop)",
+  "source_app": "almond",
+  "source_units": "m",
+  "file": "gen-kitchen-base-unit-1.glb",
+  "dimensions_mm": {
+    "width": 600.0,
+    "depth": 620.0,
+    "height": 900.0
+  },
+  "spatial": {
+    "metadata_version": 1,
+    "units": "mm",
+    "anchor": "bottom_center",
+    "support_plane": "floor",
+    "bounds_source": "measured_from_normalised_glb",
+    "geometry_bounds_status": "measured",
+    "local_aabb": {
+      "min": [
+        -300.0,
+        -310.0,
+        0.0
+      ],
+      "max": [
+        300.0,
+        310.0,
+        900.0
+      ]
+    },
+    "footprint": [
+      [
+        -300.0,
+        -310.0
+      ],
+      [
+        300.0,
+        -310.0
+      ],
+      [
+        300.0,
+        310.0
+      ],
+      [
+        -300.0,
+        310.0
+      ]
+    ],
+    "clearance_mm": {
+      "front": 1000,
+      "back": 0,
+      "left": 0,
+      "right": 0
+    },
+    "collision_shape": "oriented_box",
+    "placement_priority": "fixed"
+  },
+  "materials": [
+    {
+      "material_id": "aluminium-anodized",
+      "objects": [
+        "gen-kitchen-base-unit-1_part1"
+      ]
+    },
+    {
+      "material_id": "plaster-white",
+      "objects": [
+        "gen-kitchen-base-unit-1_part2"
+      ]
+    },
+    {
+      "material_id": "steel-painted-charcoal",
+      "objects": [
+        "gen-kitchen-base-unit-1_part3"
+      ]
+    },
+    {
+      "material_id": "stone-granite-paving",
+      "objects": [
+        "gen-kitchen-base-unit-1_part4"
+      ]
+    }
+  ],
+  "object_count": 4,
+  "license": "CC-BY-4.0",
+  "passport": {
+    "schema_version": 1,
+    "asset_id": "gen-kitchen-base-unit-1",
+    "library_id": "generated_assets",
+    "name": "Kitchen base unit (600 module, drawer over door, stone worktop)",
+    "category": "storage",
+    "tags": [
+      "kitchen",
+      "base unit",
+      "cabinet",
+      "counter",
+      "worktop"
+    ],
+    "dimensions_mm": {
+      "width": 600.0,
+      "depth": 620.0,
+      "height": 900.0
+    },
+    "nominal_dimensions_mm": {
+      "width": 600.0,
+      "depth": 620.0,
+      "height": 900.0
+    },
+    "coordinate_convention": {
+      "contract_axes": "X width, Y depth, Z up",
+      "glb_axes": "X width, Y up, Z depth",
+      "glb_numeric_units": "mm",
+      "contract_units": "mm",
+      "note": "Legacy Almond GLBs use numeric millimetres; generic glTF readers assume metres. Apply 0.001 outside the Almond import workflow."
+    },
+    "spatial": {
+      "metadata_version": 1,
+      "units": "mm",
+      "anchor": "bottom_center",
+      "support_plane": "floor",
+      "bounds_source": "measured_from_normalised_glb",
+      "geometry_bounds_status": "measured",
+      "local_aabb": {
+        "min": [
+          -300.0,
+          -310.0,
+          0.0
+        ],
+        "max": [
+          300.0,
+          310.0,
+          900.0
+        ]
+      },
+      "footprint": [
+        [
+          -300.0,
+          -310.0
+        ],
+        [
+          300.0,
+          -310.0
+        ],
+        [
+          300.0,
+          310.0
+        ],
+        [
+          -300.0,
+          310.0
+        ]
+      ],
+      "clearance_mm": {
+        "front": 1000,
+        "back": 0,
+        "left": 0,
+        "right": 0
+      },
+      "collision_shape": "oriented_box",
+      "placement_priority": "fixed"
+    },
+    "materials": [
+      {
+        "material_id": "aluminium-anodized",
+        "objects": [
+          "gen-kitchen-base-unit-1_part1"
+        ]
+      },
+      {
+        "material_id": "plaster-white",
+        "objects": [
+          "gen-kitchen-base-unit-1_part2"
+        ]
+      },
+      {
+        "material_id": "steel-painted-charcoal",
+        "objects": [
+          "gen-kitchen-base-unit-1_part3"
+        ]
+      },
+      {
+        "material_id": "stone-granite-paving",
+        "objects": [
+          "gen-kitchen-base-unit-1_part4"
+        ]
+      }
+    ],
+    "provenance": {
+      "type": "parametric",
+      "format": "glb",
+      "generator": "almond_parametric",
+      "parameters": {
+        "prompt": "Kitchen base unit: 600 module, drawer over door, stone worktop.",
+        "definition": "tools/authored_blocks/furniture.py#kitchen_base",
+        "definition_sha256": "6314c9008829a27a02ffaf940e9162d15d109fa87a6a2022c4a4d97f6b2aed90",
+        "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+        "generated_at": "2026-12-07"
+      }
+    },
+    "usage": {
+      "suggested_rooms": [
+        "kitchen"
+      ],
+      "basis": "category_and_label_heuristic",
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "intended_use": [
+        "visualisation",
+        "concept_layout"
+      ],
+      "clearance_basis": "authored_design_allowance_not_code_certification"
+    },
+    "quality": {
+      "dimension_basis": "measured_normalised_geometry",
+      "plan_dimension_deviation": 0.0,
+      "triangle_count": 84,
+      "topology_review": "not_performed",
+      "warnings": [
+        "Generated representation; not a manufacturer-verified product."
+      ]
+    },
+    "rights": {
+      "model_license": "CC-BY-4.0",
+      "metadata_license": "MIT",
+      "attribution": "Almond generated asset library (github.com/liangjunglj-cpu/almond-mcp)"
+    }
+  },
+  "model_sha256": "094FF5F32735427106436195F0543D247A5D9D71E20D36CA84CE6A8F33204863"
+}

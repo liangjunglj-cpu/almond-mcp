@@ -1,0 +1,211 @@
+{
+  "schema_version": 1,
+  "asset_id": "gen-meeting-table-1",
+  "library_id": "generated_assets",
+  "name": "Meeting table (2400 x 1100, rounded walnut top, two pedestals)",
+  "source_app": "almond",
+  "source_units": "m",
+  "file": "gen-meeting-table-1.glb",
+  "dimensions_mm": {
+    "width": 2400.0,
+    "depth": 1100.0,
+    "height": 740.0
+  },
+  "spatial": {
+    "metadata_version": 1,
+    "units": "mm",
+    "anchor": "bottom_center",
+    "support_plane": "floor",
+    "bounds_source": "measured_from_normalised_glb",
+    "geometry_bounds_status": "measured",
+    "local_aabb": {
+      "min": [
+        -1200.0,
+        -550.0,
+        0.0
+      ],
+      "max": [
+        1200.0,
+        550.0,
+        740.0
+      ]
+    },
+    "footprint": [
+      [
+        -1200.0,
+        -550.0
+      ],
+      [
+        1200.0,
+        -550.0
+      ],
+      [
+        1200.0,
+        550.0
+      ],
+      [
+        -1200.0,
+        550.0
+      ]
+    ],
+    "clearance_mm": {
+      "front": 900,
+      "back": 900,
+      "left": 900,
+      "right": 900
+    },
+    "collision_shape": "oriented_box",
+    "placement_priority": "primary"
+  },
+  "materials": [
+    {
+      "material_id": "steel-painted-charcoal",
+      "objects": [
+        "gen-meeting-table-1_part1"
+      ]
+    },
+    {
+      "material_id": "wood-walnut",
+      "objects": [
+        "gen-meeting-table-1_part2"
+      ]
+    }
+  ],
+  "object_count": 2,
+  "license": "CC-BY-4.0",
+  "passport": {
+    "schema_version": 1,
+    "asset_id": "gen-meeting-table-1",
+    "library_id": "generated_assets",
+    "name": "Meeting table (2400 x 1100, rounded walnut top, two pedestals)",
+    "category": "table",
+    "tags": [
+      "meeting table",
+      "conference",
+      "boardroom",
+      "office",
+      "table"
+    ],
+    "dimensions_mm": {
+      "width": 2400.0,
+      "depth": 1100.0,
+      "height": 740.0
+    },
+    "nominal_dimensions_mm": {
+      "width": 2400.0,
+      "depth": 1100.0,
+      "height": 740.0
+    },
+    "coordinate_convention": {
+      "contract_axes": "X width, Y depth, Z up",
+      "glb_axes": "X width, Y up, Z depth",
+      "glb_numeric_units": "mm",
+      "contract_units": "mm",
+      "note": "Legacy Almond GLBs use numeric millimetres; generic glTF readers assume metres. Apply 0.001 outside the Almond import workflow."
+    },
+    "spatial": {
+      "metadata_version": 1,
+      "units": "mm",
+      "anchor": "bottom_center",
+      "support_plane": "floor",
+      "bounds_source": "measured_from_normalised_glb",
+      "geometry_bounds_status": "measured",
+      "local_aabb": {
+        "min": [
+          -1200.0,
+          -550.0,
+          0.0
+        ],
+        "max": [
+          1200.0,
+          550.0,
+          740.0
+        ]
+      },
+      "footprint": [
+        [
+          -1200.0,
+          -550.0
+        ],
+        [
+          1200.0,
+          -550.0
+        ],
+        [
+          1200.0,
+          550.0
+        ],
+        [
+          -1200.0,
+          550.0
+        ]
+      ],
+      "clearance_mm": {
+        "front": 900,
+        "back": 900,
+        "left": 900,
+        "right": 900
+      },
+      "collision_shape": "oriented_box",
+      "placement_priority": "primary"
+    },
+    "materials": [
+      {
+        "material_id": "steel-painted-charcoal",
+        "objects": [
+          "gen-meeting-table-1_part1"
+        ]
+      },
+      {
+        "material_id": "wood-walnut",
+        "objects": [
+          "gen-meeting-table-1_part2"
+        ]
+      }
+    ],
+    "provenance": {
+      "type": "parametric",
+      "format": "glb",
+      "generator": "almond_parametric",
+      "parameters": {
+        "prompt": "Meeting table: 2400 x 1100, rounded walnut top, two pedestals.",
+        "definition": "tools/authored_blocks/furniture.py#meeting_table",
+        "definition_sha256": "3bb042f68340aaa56fba311e86c529f35a7d5c27b0b2ceeea5b15d7fffbe06e3",
+        "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+        "generated_at": "2026-12-07"
+      }
+    },
+    "usage": {
+      "suggested_rooms": [
+        "office"
+      ],
+      "basis": "category_and_label_heuristic",
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "intended_use": [
+        "visualisation",
+        "concept_layout"
+      ],
+      "clearance_basis": "authored_design_allowance_not_code_certification"
+    },
+    "quality": {
+      "dimension_basis": "measured_normalised_geometry",
+      "plan_dimension_deviation": 0.0,
+      "triangle_count": 512,
+      "topology_review": "not_performed",
+      "warnings": [
+        "Generated representation; not a manufacturer-verified product."
+      ]
+    },
+    "rights": {
+      "model_license": "CC-BY-4.0",
+      "metadata_license": "MIT",
+      "attribution": "Almond generated asset library (github.com/liangjunglj-cpu/almond-mcp)"
+    }
+  },
+  "model_sha256": "6E38082597E5A40D7527B97821A5B3646B15EC0D5A19F1385D71569F200C6359"
+}

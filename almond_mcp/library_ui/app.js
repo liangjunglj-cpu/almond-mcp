@@ -21,7 +21,9 @@ function placeModel(id, drag = false) {
   const a = data?.assets.find(a => a.id === id);
   if (!a || !canPlace(a)) return;
   if ($('object-dialog').open) $('object-dialog').close();
-  const quality = $('placement-detail').value === 'original' ? 'original' : 'light';
+  const detail = $('placement-detail').value;
+  // A model without a clean block is placed as its light mesh.
+  const quality = detail === 'original' ? 'original' : detail === 'clean' && a.clean_block ? 'clean' : 'light';
   // Only the dock panel intercepts this navigation; no HTTP write API.
   location.href = '/almond-action/' + bridge + '/' + (drag ? 'drag' : 'place') + '/' + quality + '/' + encodeURIComponent(id);
 }
@@ -29,7 +31,7 @@ function placeModel(id, drag = false) {
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const human = (value) => String(value || '').replaceAll('_', ' ');
 // How a library model was made: Meshy or Tripo generation, or a Blender script (procedural kit pieces).
-const MAKERS = {meshy: ['MESHY', 'MESHY MODEL'], tripo: ['TRIPO', 'TRIPO MODEL'], procedural_script: ['SCRIPTED', 'SCRIPTED MODEL']};
+const MAKERS = {meshy: ['MESHY', 'MESHY MODEL'], tripo: ['TRIPO', 'TRIPO MODEL'], procedural_script: ['SCRIPTED', 'SCRIPTED MODEL'], almond_parametric: ['ALMOND', 'ALMOND MODEL']};
 const maker = (a) => MAKERS[a.metadata?.geometry_source?.generator] || ['GENERATED', 'GENERATED MODEL'];
 const external = (url) => { try { const u = new URL(url); return ['http:', 'https:'].includes(u.protocol) ? u.href : ''; } catch { return ''; } };
 const link = (url, title, cls = '') => url ? `<a class="download ${cls}" href="${esc(url)}?download=1" ${panelMode ? 'target="_blank" rel="noopener"' : 'download'}>${esc(title)} ↙</a>` : '';
@@ -58,7 +60,7 @@ function render() {
   let assets = data.assets.filter(a => {
     const text = [a.name, a.id, a.category, a.variant, a.metadata.render_material_id, ...a.tags, ...a.roles].join(' ').toLowerCase();
     return terms.every(t => text.includes(t)) && ($('category').value === 'all' || a.category === $('category').value)
-      && (filter === 'all' || filter === a.kind || filter === 'ready' && a.drawing || filter === 'saved' && saved.has(a.id));
+      && (filter === 'all' || filter === a.kind || filter === 'clean' && a.clean_block || filter === 'ready' && a.drawing || filter === 'saved' && saved.has(a.id));
   });
   assets.sort((a,b) => $('sort').value === 'az' ? a.name.localeCompare(b.name) : $('sort').value === 'za' ? b.name.localeCompare(a.name) : order(a) - order(b) || a.name.localeCompare(b.name));
   $('result-count').textContent = `${String(assets.length).padStart(2,'0')} OF ${data.counts.assets} OBJECTS${filter === 'saved' ? ' / SAVED IN THIS BROWSER' : ''}`;
@@ -67,7 +69,7 @@ function render() {
     <button class="card-save" data-save="${esc(a.id)}" aria-label="${saved.has(a.id) ? 'Unsave' : 'Save'} ${esc(a.name)}" aria-pressed="${saved.has(a.id)}">${saved.has(a.id) ? '−' : '+'}</button>
     <button class="card-open" data-open="${esc(a.id)}" aria-label="Explore ${esc(a.name)}">
       <div class="card-stage" ${a.kind === 'model' ? `data-asset-id="${esc(a.id)}"` : ''} ${canPlace(a) ? `data-drag="${esc(a.id)}" title="Drag into a Rhino viewport; Esc cancels"` : ''}><span class="card-index">${String(data.assets.indexOf(a)+1).padStart(3,'0')}</span>${a.preview ? `<img src="${esc(a.preview)}" alt="${esc(a.name)}" loading="lazy" draggable="false">` : `<div class="placeholder">${esc(a.format.toUpperCase())}<small>${a.available ? 'LOCAL FILE' : 'FILE NOT INSTALLED'}</small></div>`}<span class="card-format">${esc(a.format.toUpperCase())}</span>${a.drawing ? '<span class="card-status">DRAWING-READY</span>' : ''}</div>
-      <div class="card-name"><span>${esc(a.name)}</span><span aria-hidden="true">↗</span></div><div class="card-sub"><span>${esc(human(a.category))}</span><span>${a.kind === 'model' ? maker(a)[0] + ' / 3D' : 'DRAWING ELEMENT'}</span></div>
+      <div class="card-name"><span>${esc(a.name)}</span><span aria-hidden="true">↗</span></div><div class="card-sub"><span>${esc(human(a.category))}${a.clean_block ? ' · clean block' : ''}</span><span>${a.kind === 'model' ? maker(a)[0] + ' / 3D' : 'DRAWING ELEMENT'}</span></div>
     </button>${placementButton(a)}</article>`).join('');
   $('grid').querySelectorAll('img').forEach(img => img.addEventListener('error', () => {
     img.replaceWith(Object.assign(document.createElement('span'), {className:'placeholder', textContent:'No preview'}));
@@ -96,7 +98,7 @@ function openObject(id) {
   const a = data.assets.find(a => a.id === id);
   if (!a) return;
   selected = a;
-  currentView = a.format === 'glb' && a.available ? '3d' : 'preview';
+  currentView = a.clean_block ? 'clean' : a.format === 'glb' && a.available ? '3d' : 'preview';
   $('object-number').textContent = `OBJECT / ${String(data.assets.indexOf(a)+1).padStart(3,'0')}`;
   $('object-kind').textContent = `${a.kind === 'model' ? maker(a)[1] : 'DRAWING ELEMENT'} / ${human(a.category).toUpperCase()}`;
   $('object-title').textContent = a.name;
@@ -106,32 +108,33 @@ function openObject(id) {
   $('dimension-basis').textContent = human(a.dimension_basis) + '. ' + (a.kind === 'model' ? 'Mesh dimensions; not a product specification.' : 'Verify scale before placement.');
   $('object-evidence').innerHTML = meshEvidence(a) + evidence(a);
   $('scale').value = '50';
-  $('view-tabs').innerHTML = [[currentView, currentView === '3d' ? '3D model' : a.format === 'svg' ? '2D element' : 'File'], ...(a.drawing ? [['plan','Plan'],['front','Front'],['right','Right'],['sheet','A3 sheet']] : [])].map(([id,title]) => `<button data-view="${id}" aria-pressed="false">${title}</button>`).join('');
+  const base = a.format === 'glb' && a.available ? '3d' : 'preview';
+  $('view-tabs').innerHTML = [[base, base === '3d' ? (a.clean_block ? 'Mesh' : '3D model') : a.format === 'svg' ? '2D element' : 'File'], ...(a.clean_block ? [['clean','Clean block']] : []), ...(a.drawing ? [['plan','Plan'],['front','Front'],['right','Right'],['sheet','A3 sheet']] : [])].map(([id,title]) => `<button data-view="${id}" aria-pressed="false">${title}</button>`).join('');
   updateSaveButton(); renderViewer();
   if (!$('object-dialog').open) $('object-dialog').showModal();
   $('object-dialog').scrollTop = 0;
 }
 function renderViewer() {
   const a = selected, scale = Number($('scale').value), viewer = $('viewer');
-  const isDrawing = !['3d','preview'].includes(currentView);
+  const isDrawing = !['3d','clean','preview'].includes(currentView), is3d = ['3d','clean'].includes(currentView), view = currentView;
   const rep = a.drawing?.views.find(v => v.view === currentView && v.scale === scale);
   const sheet = a.drawing?.sheets.find(s => s.scale === scale);
-  $('object-preview-status').hidden = currentView !== '3d';
+  $('object-preview-status').hidden = !is3d;
   viewer.replaceChildren();
   viewer.classList.toggle('drawing-view', isDrawing || a.format === 'svg');
   $('scale-wrap').hidden = !isDrawing;
   $('view-tabs').querySelectorAll('button').forEach(b => { b.classList.toggle('active', b.dataset.view === currentView); b.setAttribute('aria-pressed', b.dataset.view === currentView); });
-  if (currentView === '3d') {
+  if (is3d) {
     const model = document.createElement('model-viewer');
-    model.setAttribute('src',a.model); model.setAttribute('alt',`Interactive 3D model of ${a.name}`);
+    model.setAttribute('src',view === 'clean' ? a.clean_block.preview_model : a.model); model.setAttribute('alt',`Interactive 3D model of ${a.name}`);
     model.setAttribute('camera-controls',''); model.setAttribute('touch-action','pan-y');
     model.setAttribute('shadow-intensity','0.5'); model.setAttribute('exposure','1.1');
     model.setAttribute('scale','0.001 0.001 0.001'); model.setAttribute('interaction-prompt','none');
     model.setAttribute('camera-orbit','35deg 70deg auto');
-    if(a.preview) model.setAttribute('poster',a.preview);
+    if(a.preview && view === '3d') model.setAttribute('poster',a.preview);
     $('viewer-caption').textContent = a.local === false ? 'Downloading model (first view)…' : 'Loading model…';
-    model.addEventListener('load',() => { if(currentView === '3d') $('viewer-caption').textContent='DRAG TO ORBIT · SCROLL TO ZOOM'; },{once:true});
-    model.addEventListener('error',() => { if(currentView === '3d') { const notice=document.createElement('p');notice.className='viewer-notice';notice.textContent=a.local === false ? '3D preview unavailable: the model could not be downloaded. Check the connection, or run almond-mcp fetch-assets --generated.' : '3D preview unavailable. You can still download the GLB.';viewer.append(notice);$('viewer-caption').textContent='Preview unavailable'; } },{once:true});
+    model.addEventListener('load',() => { if(currentView === view) $('viewer-caption').textContent='DRAG TO ORBIT · SCROLL TO ZOOM'; },{once:true});
+    model.addEventListener('error',() => { if(currentView === view) { const notice=document.createElement('p');notice.className='viewer-notice';notice.textContent=a.local === false ? '3D preview unavailable: the model could not be downloaded. Check the connection, or run almond-mcp fetch-assets --generated.' : '3D preview unavailable. You can still download the GLB.';viewer.append(notice);$('viewer-caption').textContent='Preview unavailable'; } },{once:true});
     viewer.append(model);
     window.almondPreviewModel(model);
   } else {
@@ -172,9 +175,14 @@ async function load() {
     $('footer-version').textContent='ALMOND / '+data.version.toUpperCase();
     $('category').innerHTML='<option value="all">All categories</option>'+[...new Set(data.assets.map(a=>a.category))].sort().map(c=>`<option value="${esc(c)}">${esc(human(c))}</option>`).join('');
     $('placement-tools').hidden = !nativePlacement;
+    if (!data.assets.some(a => a.clean_block)) {  // only a plug-in built with the clean blocks offers them
+      document.querySelector('[data-filter="clean"]').hidden = true;
+      $('placement-detail').querySelector('[value="clean"]').remove();
+    }
     if (panelMode) {
       $('search').placeholder = 'Search models & drawings…';
       document.querySelector('[data-filter="model"]').textContent = '3D';
+      document.querySelector('[data-filter="clean"]').textContent = 'Clean';
       document.querySelector('[data-filter="ready"]').textContent = 'With views';
       document.querySelector('[data-filter="element"]').textContent = '2D';
     }

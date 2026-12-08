@@ -291,7 +291,7 @@ def test_placement_and_drawings_go_through_the_download_helper(monkeypatch):
     monkeypatch.setattr(server.model_store, "ensure_generated_files",
                         lambda asset, root=None, **kw: real(asset, root))
     monkeypatch.setattr(server, "_receive_contract",
-                        lambda contract, *args: received.update(contract) or {"status": "success"})
+                        lambda contract, *args, **kw: received.update(contract) or {"status": "success"})
     placed = json.loads(server.place_generated_asset("gen-park-bench-1"))
     assert placed["status"] == "success" and received["asset_id"] == "gen-park-bench-1"
     assert Path(received["_resolved_file"]).is_file()

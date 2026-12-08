@@ -56,9 +56,11 @@ RAW_BASE = "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/
 ASSET_LICENSE = "CC-BY-4.0"
 ASSET_LICENSE_NOTE = (
     "Generated with Meshy (meshy.ai) on a paid plan, whose terms assign the "
-    "output to the generating account; released under CC BY 4.0. Attribute "
-    "'Almond generated asset library'."
+    "output to the generating account, except assets whose geometry_source "
+    "generator is almond_parametric, which this project's own scripts model; "
+    "released under CC BY 4.0. Attribute 'Almond generated asset library'."
 )
+CATALOGUE_REGION = "Generated (Meshy, or Almond's own parametric models) - no vendor catalogue"
 
 # ── GLB container ────────────────────────────────────────────────────────────
 
@@ -223,6 +225,7 @@ def normalise(asset: dict, raw_path: Path, out_dir: Path, materials: dict[str, d
               provenance: dict) -> dict:
     gltf, binary = read_glb(raw_path)
     nominal = asset["dimensions_mm"]
+    parametric = asset.get("generator") == "almond_parametric"  # modelled by tools/authored_blocks, no Meshy task
 
     # 1. measure as generated (glTF space: X right, Y up, Z toward viewer)
     lo, hi, tris = world_bounds(gltf, binary)
@@ -329,7 +332,7 @@ def normalise(asset: dict, raw_path: Path, out_dir: Path, materials: dict[str, d
         asset_id=asset["asset_id"], name=f"{asset['product']} ({asset['variant']})",
         glb_filename=glb_path.name, bounds_mm=bounds_mm,
         materials=material_groups,
-        source_app="meshy", source_units="m", clearance_mm=clearance,
+        source_app="almond" if parametric else "meshy", source_units="m", clearance_mm=clearance,
         object_count=len(object_names),
     )
     contract["library_id"] = "generated_assets"
@@ -355,7 +358,7 @@ def normalise(asset: dict, raw_path: Path, out_dir: Path, materials: dict[str, d
         "variant": asset["variant"],
         "dimensions_mm": {"width": width, "depth": depth, "height": height},
         "nominal_dimensions_mm": dict(nominal),
-        "match_status": "generated_height_normalised",
+        "match_status": "modelled_to_size" if parametric else "generated_height_normalised",
         "plan_dimension_deviation": round(deviation, 3),
         "warehouse_title": None,
         "warehouse_publisher": None,
@@ -401,6 +404,12 @@ def normalise(asset: dict, raw_path: Path, out_dir: Path, materials: dict[str, d
             "placement_priority": asset.get("placement_priority", "movable"),
         },
     }
+    if parametric:
+        record["geometry_source"] = {
+            "type": "parametric", "format": "glb", "generator": "almond_parametric",
+            "parameters": {"prompt": asset["prompt"], **{k: prov.get(k) for k in (
+                "definition", "definition_sha256", "dimension_basis", "generated_at")}},
+        }
     if "mount_height_mm" in asset:
         record["spatial"]["mount_height_mm"] = asset["mount_height_mm"]
     enrich_asset(record, contract, glb_path, contract_path)
@@ -459,7 +468,7 @@ def main(argv: list[str] | None = None) -> int:
         "passport_schema_version": 1,
         "library_id": catalogue["library_id"],
         "library_name": catalogue["library_name"],
-        "catalogue_region": "Generated (Meshy) - no vendor catalogue",
+        "catalogue_region": CATALOGUE_REGION,
         "catalogue_checked": _dt.date.today().isoformat(),
         "schema_version": "2.0",
         "purpose": catalogue["purpose"],

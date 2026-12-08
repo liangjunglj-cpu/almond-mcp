@@ -1,0 +1,201 @@
+{
+  "schema_version": 1,
+  "asset_id": "gen-bookcase-tall-1",
+  "library_id": "generated_assets",
+  "name": "Bookcase, tall (open, oak, six shelves)",
+  "source_app": "almond",
+  "source_units": "m",
+  "file": "gen-bookcase-tall-1.glb",
+  "dimensions_mm": {
+    "width": 900.0,
+    "depth": 300.0,
+    "height": 2000.0
+  },
+  "spatial": {
+    "metadata_version": 1,
+    "units": "mm",
+    "anchor": "bottom_center",
+    "support_plane": "floor",
+    "bounds_source": "measured_from_normalised_glb",
+    "geometry_bounds_status": "measured",
+    "local_aabb": {
+      "min": [
+        -450.0,
+        -150.0,
+        0.0
+      ],
+      "max": [
+        450.0,
+        150.0,
+        2000.0
+      ]
+    },
+    "footprint": [
+      [
+        -450.0,
+        -150.0
+      ],
+      [
+        450.0,
+        -150.0
+      ],
+      [
+        450.0,
+        150.0
+      ],
+      [
+        -450.0,
+        150.0
+      ]
+    ],
+    "clearance_mm": {
+      "front": 800,
+      "back": 0,
+      "left": 0,
+      "right": 0
+    },
+    "collision_shape": "oriented_box",
+    "placement_priority": "primary"
+  },
+  "materials": [
+    {
+      "material_id": "wood-oak",
+      "objects": [
+        "gen-bookcase-tall-1_part1"
+      ]
+    }
+  ],
+  "object_count": 1,
+  "license": "CC-BY-4.0",
+  "passport": {
+    "schema_version": 1,
+    "asset_id": "gen-bookcase-tall-1",
+    "library_id": "generated_assets",
+    "name": "Bookcase, tall (open, oak, six shelves)",
+    "category": "storage",
+    "tags": [
+      "bookcase",
+      "shelving",
+      "bookshelf",
+      "living room",
+      "office",
+      "storage"
+    ],
+    "dimensions_mm": {
+      "width": 900.0,
+      "depth": 300.0,
+      "height": 2000.0
+    },
+    "nominal_dimensions_mm": {
+      "width": 900.0,
+      "depth": 300.0,
+      "height": 2000.0
+    },
+    "coordinate_convention": {
+      "contract_axes": "X width, Y depth, Z up",
+      "glb_axes": "X width, Y up, Z depth",
+      "glb_numeric_units": "mm",
+      "contract_units": "mm",
+      "note": "Legacy Almond GLBs use numeric millimetres; generic glTF readers assume metres. Apply 0.001 outside the Almond import workflow."
+    },
+    "spatial": {
+      "metadata_version": 1,
+      "units": "mm",
+      "anchor": "bottom_center",
+      "support_plane": "floor",
+      "bounds_source": "measured_from_normalised_glb",
+      "geometry_bounds_status": "measured",
+      "local_aabb": {
+        "min": [
+          -450.0,
+          -150.0,
+          0.0
+        ],
+        "max": [
+          450.0,
+          150.0,
+          2000.0
+        ]
+      },
+      "footprint": [
+        [
+          -450.0,
+          -150.0
+        ],
+        [
+          450.0,
+          -150.0
+        ],
+        [
+          450.0,
+          150.0
+        ],
+        [
+          -450.0,
+          150.0
+        ]
+      ],
+      "clearance_mm": {
+        "front": 800,
+        "back": 0,
+        "left": 0,
+        "right": 0
+      },
+      "collision_shape": "oriented_box",
+      "placement_priority": "primary"
+    },
+    "materials": [
+      {
+        "material_id": "wood-oak",
+        "objects": [
+          "gen-bookcase-tall-1_part1"
+        ]
+      }
+    ],
+    "provenance": {
+      "type": "parametric",
+      "format": "glb",
+      "generator": "almond_parametric",
+      "parameters": {
+        "prompt": "Bookcase, tall: open, oak, six shelves.",
+        "definition": "tools/authored_blocks/furniture.py#bookcase",
+        "definition_sha256": "5300b0ce31b81ce9b16ba8bb8cef2805dde3afce12e643b194f77dd0b398ac43",
+        "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+        "generated_at": "2026-12-07"
+      }
+    },
+    "usage": {
+      "suggested_rooms": [
+        "living_room",
+        "office"
+      ],
+      "basis": "category_and_label_heuristic",
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "intended_use": [
+        "visualisation",
+        "concept_layout"
+      ],
+      "clearance_basis": "authored_design_allowance_not_code_certification"
+    },
+    "quality": {
+      "dimension_basis": "measured_normalised_geometry",
+      "plan_dimension_deviation": 0.0,
+      "triangle_count": 132,
+      "topology_review": "not_performed",
+      "warnings": [
+        "Generated representation; not a manufacturer-verified product."
+      ]
+    },
+    "rights": {
+      "model_license": "CC-BY-4.0",
+      "metadata_license": "MIT",
+      "attribution": "Almond generated asset library (github.com/liangjunglj-cpu/almond-mcp)"
+    }
+  },
+  "model_sha256": "EDDD9A34AED6A380981C8395D50E4D039DC15C3130316A625EC786AF7D3FA43C"
+}

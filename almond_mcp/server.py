@@ -24,7 +24,7 @@ from fastmcp import FastMCP
 from fastmcp.resources import ResourceContent, ResourceResult
 from almond_mcp.ghx_parser import GHParser, validate_capsule_manifest
 from almond_mcp.retrieval_store import AlmondStore
-from almond_mcp import asset_passport, asset_loads, bridge_client, conditioning, exchange, paths, drafting, native_structure, structure_study, design_codes, model_store, structural_references, parametric_library, scene_audit
+from almond_mcp import asset_passport, asset_loads, block_drawing, bridge_client, clean_blocks, conditioning, drawing_style, exchange, paths, drafting, native_structure, structure_study, design_codes, model_store, structural_references, parametric_library, scene_audit
 
 # ── Constants ────────────────────────────────────────────────────────────────
 
@@ -54,7 +54,8 @@ print(f"Chestnut publish target: {CHESTNUT_URL}", file=sys.stderr)
 mcp = FastMCP("Almond", instructions=(
     "Almond combines Rhino modelling with a semantic asset library. "
     "For furnishing: recommend_generated_assets, inspect get_generated_asset_passport "
-    "and preview resources, evaluate_generated_asset_fit, then place_generated_asset. "
+    "and preview resources, evaluate_generated_asset_fit, then place_generated_asset "
+    "(or place_clean_block for a native, Make2D-clean block when the asset is eligible). "
     "For drawings: get_asset_drawing for pilot views or generate_asset_drawing_views "
     "for a library/custom static GLB. Inspect get_generation_sources and audit_asset_drawing. "
     "search_detail_sources returns candidate directories, not verified construction details. "
@@ -2344,11 +2345,40 @@ def place_drawing_asset(
         })
 
 
+def _apply_recipe_extras(recipe: dict, reply: dict) -> None:
+    """Make the recipe's linetypes and hatches in Rhino and record the outcome in *reply*."""
+    report = Path(tempfile.gettempdir()) / f"almond_style_{uuid.uuid4().hex}.txt"
+    try:
+        script = drawing_style.extras_script(recipe, report)
+        if script is None:
+            return
+        result = json.loads(_send_and_receive(json.dumps({"type": "execute", "script": script}).encode("utf-8"), timeout=60.0))
+        if not report.is_file():
+            raise RuntimeError(result.get("message") or "no report from Rhino")
+        status, _, detail = report.read_text(encoding="utf-8").partition("|")
+        if status != "ok":
+            raise RuntimeError(detail)
+        linetypes = recipe.get("linetypes") or {}
+        for layer, wanted in zip(reply.get("layers", []), recipe.get("layers", [])):
+            if wanted.get("linetype") in linetypes:
+                layer["linetype"] = wanted["linetype"]
+        reply["hatch_patterns"] = int(detail)
+    except Exception as exc:
+        reply["warning"] = f"The layers are ready, but their linetypes and hatches are not: {exc}"
+    finally:
+        report.unlink(missing_ok=True)
+
+
 @mcp.tool()
 def apply_drawing_style(recipe_id: str = "technical_axon_v1") -> str:
     """
-    Creates or updates the Rhino layer hierarchy, plot weights, colours, and
-    linetypes defined by an audited drawing recipe.
+    Creates or updates the Rhino layer hierarchy, plot weights, colours,
+    linetypes and hatch patterns defined by an audited drawing recipe.
+
+    light_section_v1 suits sections and section perspectives: light pens and
+    solid black only in the cut. Read its style_rules and each layer's "use"
+    with get_drawing_recipe before drawing. Recipes share ALMOND-DRAW layers,
+    so applying one restyles what another recipe drew.
     """
     recipe = drawing_recipe_indexer.get(recipe_id)
     if not recipe:
@@ -2359,10 +2389,13 @@ def apply_drawing_style(recipe_id: str = "technical_axon_v1") -> str:
     payload = json.dumps({
         "type": "apply_drawing_style",
         "recipe_id": recipe_id,
-        "layers": recipe.get("layers", []),
+        "layers": drawing_style.bridge_layers(recipe),
     }).encode("utf-8")
     try:
-        return _send_and_receive(payload, timeout=60.0)
+        reply = json.loads(_send_and_receive(payload, timeout=60.0))
+        if reply.get("status") == "success":
+            _apply_recipe_extras(recipe, reply)
+        return json.dumps(reply)
     except socket.timeout:
         return json.dumps({"status": "error", "message": "Applying drawing style timed out."})
     except ConnectionRefusedError:
@@ -3550,9 +3583,11 @@ def export_structural_report(path: str = "", limit: int = 50) -> str:
 
 def _restore_and_place_script(contract: dict, materials: dict[str, dict],
                               x_mm: float, y_mm: float, z_mm: float,
-                              rotation_degrees: float, layer: str) -> str:
-    """C# run after a GLB import: restore metadata, correct the colour drift,
-    collapse duplicate materials, then place per the contract anchor."""
+                              rotation_degrees: float, layer: str,
+                              weld_mesh: bool = False) -> str:
+    """C# run after a GLB import: optionally weld the meshes for clean Make2D,
+    restore metadata, correct the colour drift, collapse duplicate materials,
+    then place per the contract anchor."""
     lib_rows = []
     for material_id, material in materials.items():
         r, g, b = (int(v) for v in material["base_color"])
@@ -3598,6 +3633,30 @@ public class Script
             if (o != null) imported.Add(o);
         }}
         if (imported.Count == 0) return new List<Guid>();
+
+        // 0. weld for drawings: texture seams split vertices and Make2D draws every
+        //    split edge; drop UVs (Almond materials are untextured), merge, weld at 30 deg
+        int verticesBefore = 0, verticesAfter = 0;
+        if ({"true" if weld_mesh else "false"})
+        {{
+            var ids = imported.Select(o => o.Id).ToList();
+            foreach (var o in imported)
+            {{
+                var m = o.Geometry as Mesh;
+                if (m == null) continue;
+                var w = m.DuplicateMesh();
+                verticesBefore += w.Vertices.Count;
+                w.TextureCoordinates.Clear();
+                w.Vertices.CombineIdentical(true, true);
+                w.Weld(RhinoMath.ToRadians(30));
+                w.Faces.CullDegenerateFaces();
+                w.Compact();
+                w.Normals.ComputeNormals();
+                verticesAfter += w.Vertices.Count;
+                doc.Objects.Replace(o.Id, w);
+            }}
+            imported = ids.Select(id => doc.Objects.FindId(id)).Where(o => o != null).ToList();
+        }}
 
         // 1. collapse duplicate materials: glTF import creates one per mesh
         var canonical = new Dictionary<string, int>();
@@ -3701,6 +3760,7 @@ public class Script
         System.IO.File.WriteAllText(
             System.IO.Path.Combine(System.IO.Path.GetTempPath(), "almond_import_report.json"),
             "{{\\"stamped\\":" + stamped + ",\\"deduped\\":" + deduped
+            + ",\\"vertices_before\\":" + verticesBefore + ",\\"vertices_after\\":" + verticesAfter
             + ",\\"width\\":" + ((after.Max.X - after.Min.X) * toMM).ToString("F1")
             + ",\\"depth\\":" + ((after.Max.Y - after.Min.Y) * toMM).ToString("F1")
             + ",\\"height\\":" + ((after.Max.Z - after.Min.Z) * toMM).ToString("F1") + "}}");
@@ -3868,6 +3928,7 @@ def import_asset_contract(
     z_mm: float = 0,
     rotation_degrees: float = 0,
     layer: str = "ALMOND-EXCHANGE",
+    weld_mesh: bool = False,
 ) -> str:
     """
     Imports an Almond asset contract (from Blender, Unreal, or another Rhino)
@@ -3885,6 +3946,9 @@ def import_asset_contract(
         x_mm, y_mm, z_mm: Placement point in millimetres (contract anchor).
         rotation_degrees: Rotation about world Z.
         layer: Destination layer, created if absent.
+        weld_mesh: Weld meshes and drop texture coordinates so Make2D draws
+            outlines instead of every texture seam. Off by default here because
+            a foreign GLB may carry textures that need its UVs.
     Returns:
         JSON with counts restored/deduplicated and a dimension_check comparing
         what landed against the contract.
@@ -3893,7 +3957,8 @@ def import_asset_contract(
         contract = exchange.load_contract(contract_path)
     except Exception as exc:
         return json.dumps({"status": "error", "message": str(exc)})
-    return json.dumps(_receive_contract(contract, x_mm, y_mm, z_mm, rotation_degrees, layer))
+    return json.dumps(_receive_contract(contract, x_mm, y_mm, z_mm, rotation_degrees, layer,
+                                        weld_mesh=weld_mesh))
 
 
 def _read_guid_lines(path: Path) -> list[str]:
@@ -3906,7 +3971,7 @@ def _read_guid_lines(path: Path) -> list[str]:
 
 
 def _receive_contract(contract: dict, x_mm: float, y_mm: float, z_mm: float,
-                      rotation_degrees: float, layer: str) -> dict:
+                      rotation_degrees: float, layer: str, weld_mesh: bool = False) -> dict:
     """Import a loaded contract's GLB into Rhino, restore materials and
     metadata, place it per the contract anchor, and report the dimension
     check. Shared by import_asset_contract and place_generated_asset."""
@@ -3966,7 +4031,7 @@ public class Script
     unknown = sorted(mid for mid, spec in library.items() if not spec)
 
     script = _restore_and_place_script(contract, known, x_mm, y_mm, z_mm,
-                                       rotation_degrees, layer)
+                                       rotation_degrees, layer, weld_mesh=weld_mesh)
     try:
         restore = json.loads(_send_and_receive(
             json.dumps({"type": "execute", "script": script}).encode("utf-8"),
@@ -3996,6 +4061,8 @@ public class Script
         "materials_deduplicated": report.get("deduped", 0),
         "unknown_material_ids": unknown,
         "dimension_check": check,
+        "mesh_cleanup": ({"welded": True, "vertices_before": report.get("vertices_before"),
+                          "vertices_after": report.get("vertices_after")} if weld_mesh else {"welded": False}),
         "layer": layer,
         "imported_guids": imported,
     }
@@ -4009,6 +4076,7 @@ def place_generated_asset(
     z_mm: float = 0,
     rotation_degrees: float = 0,
     layer: str = "ALMOND-GEN",
+    weld_mesh: bool = True,
 ) -> str:
     """
     Imports a generated-library asset into the open Rhino document and places
@@ -4016,13 +4084,16 @@ def place_generated_asset(
     material and almond:* metadata and verifying the landed size against the
     contract. Use search_generated_assets to choose an asset_id; afterwards
     call register_scene_instance so the scene ledger and layout validation
-    know about it.
+    know about it. For drawings, place_clean_block gives native, Make2D-clean
+    geometry for the assets whose fitted plan passes its gates.
 
     Args:
         asset_id: e.g. "gen-park-bench-1".
         x_mm, y_mm, z_mm: placement point in millimetres.
         rotation_degrees: rotation about world Z.
         layer: destination layer, created if absent.
+        weld_mesh: weld the mesh and drop its (unused) texture coordinates so
+            Make2D draws outlines, not texture seams. Shape is unchanged.
     """
     asset = generated_asset_indexer.get(asset_id)
     if not asset:
@@ -4040,7 +4111,8 @@ def place_generated_asset(
         contract = exchange.load_contract(contract_path)
     except Exception as exc:
         return json.dumps({"status": "error", "message": str(exc)})
-    result = _receive_contract(contract, x_mm, y_mm, z_mm, rotation_degrees, layer)
+    result = _receive_contract(contract, x_mm, y_mm, z_mm, rotation_degrees, layer,
+                               weld_mesh=weld_mesh)
     if result.get("status") == "success":
         result.update({
             "library_id": "generated_assets",
@@ -4052,6 +4124,234 @@ def place_generated_asset(
                          "so validate_scene_layout can see this placement.",
         })
     return json.dumps(result)
+
+
+@mcp.tool()
+def place_clean_block(
+    asset_id: str,
+    x_mm: float = 0,
+    y_mm: float = 0,
+    z_mm: float = 0,
+    rotation_degrees: float = 0,
+    layer: str = "ALMOND-BLOCKS",
+) -> str:
+    """
+    Places a generated-library asset as a native Rhino block instead of its
+    mesh: one closed box or cylinder polysurface per part (top, legs, rails,
+    slats, carcass boards...),
+    repeated parts as one nested block, parts on shared ALMOND-PARTS::<role>
+    layers with lineweights, insertion point at the bottom centre, almond:*
+    metadata and the passport on the instance. Make2D then gives a handful of
+    clean lines instead of hundreds of mesh fragments.
+
+    Only assets whose fitted plan passes the gates (p95 deviation <= 10 mm,
+    max <= 25 mm from the source mesh) can be placed this way; the error lists
+    the eligible ids. Others: use place_generated_asset (which welds the mesh).
+    The block definition is reused when it is already in the document.
+    Afterwards call register_scene_instance like any placement.
+
+    Args:
+        asset_id: e.g. "gen-dining-table-rect-1".
+        x_mm, y_mm, z_mm: insertion point in millimetres (bottom centre).
+        rotation_degrees: rotation about world Z.
+        layer: layer for the block instance, created if absent.
+    """
+    asset = generated_asset_indexer.get(asset_id)
+    if not asset:
+        return json.dumps({"status": "error", "message": f"Unknown generated asset_id: {asset_id}"})
+    values = [x_mm, y_mm, z_mm, rotation_degrees]
+    if not all(isinstance(v, (int, float)) and math.isfinite(v) for v in values):
+        return json.dumps({"status": "error", "message": "Placement values must be finite numbers."})
+    library_root = Path(GENERATED_LIBRARY_DIR).resolve()
+    plans = clean_blocks.load_library_plans(library_root)
+    plan = plans.get("assets", {}).get(asset_id)
+    if not plan or not plan.get("eligible"):
+        return json.dumps({
+            "status": "error",
+            "message": f"{asset_id} has no clean-block plan that passes the gates"
+                       + (f": {plan.get('reason')}" if plan else ": none has been made for it yet."),
+            "eligible_asset_ids": plans.get("eligible", []),
+            "fallback": f"place_generated_asset(asset_id='{asset_id}') places the welded mesh.",
+        })
+    try:
+        # First use on a PyPI install downloads the GLB + contract (sha256-verified).
+        contract = exchange.load_contract(model_store.ensure_generated_files(asset, library_root)["contract"])
+        source = Path(contract["_resolved_file"]).read_bytes()
+    except Exception as exc:
+        return json.dumps({"status": "error", "message": str(exc)})
+    if hashlib.sha256(source).hexdigest() != plan.get("source_sha256"):
+        return json.dumps({"status": "error",
+                           "message": f"The clean-block plan for {asset_id} was fitted to a different GLB; "
+                                      "rebuild it with python tools/build_clean_blocks.py."})
+    material_id = next((row["material_id"] for row in contract.get("materials", []) if row.get("material_id")), "")
+    material = material_library.get(material_id) if material_id else None
+    report_path = Path(tempfile.gettempdir()) / "almond_clean_block_report.json"
+    report_path.unlink(missing_ok=True)
+    try:
+        script = clean_blocks.placement_script(
+            plan, x_mm=x_mm, y_mm=y_mm, z_mm=z_mm, rotation_degrees=rotation_degrees, layer=layer,
+            report_path=str(report_path), material=material,
+            material_name=exchange.material_name(material_id) if material else "",
+            passport=contract.get("passport"),
+            cage_path=str(library_root / plan["cage_file"]) if plan.get("cage_file") else "")
+        result = json.loads(_send_and_receive(
+            json.dumps({"type": "execute", "script": script}).encode("utf-8"), timeout=120.0))
+    except ConnectionRefusedError:
+        return json.dumps({"status": "error", "message": "Rhino bridge is unavailable."})
+    except Exception as exc:
+        return json.dumps({"status": "error", "message": f"Clean block placement failed: {exc}"})
+    if result.get("status") != "success":
+        return json.dumps(result)
+    try:
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return json.dumps({"status": "error", "message": "Rhino ran the block script but wrote no report."})
+    fallbacks = int(report.get("subd_interpolation_fallbacks") or 0)
+    return json.dumps({
+        "status": "success",
+        "asset_id": asset_id,
+        "instance_guid": report.get("instance"),
+        "block_definition": report.get("definition"),
+        "definition_reused": report.get("reused"),
+        "nested_definitions": report.get("nested_definitions"),
+        **({"warning": f"{fallbacks} SubD part(s) could not be interpolated through their cage in this Rhino "
+                       "and were built as plain SubD of the cage (slightly smaller than the fitted shape; "
+                       "deviation_from_mesh_mm does not cover them)."} if fallbacks else {}),
+        "parts": sum(len(g["members"]) for g in plan["groups"]) + len(plan.get("subd_parts", [])),
+        "strategy": plan.get("strategy"),
+        "roles": plan.get("roles"),
+        "deviation_from_mesh_mm": plan.get("deviation"),
+        "material_id": material_id or None,
+        "dimension_check": exchange.dimension_report(contract, report),
+        "layer": layer,
+        "part_layers": f"{clean_blocks.PART_LAYER_ROOT}::<role>",
+        "next_step": "register_scene_instance(scene_id, asset_id=..., x, y, rotation) "
+                     "so validate_scene_layout can see this placement; draw_clean_block "
+                     "for its plan and elevations.",
+    })
+
+
+@mcp.tool()
+def draw_clean_block(
+    instance_id: str = "",
+    asset_id: str = "",
+    views: list[str] | None = None,
+    scale: int = 20,
+    x_mm: float | None = None,
+    y_mm: float | None = None,
+    replace: bool = True,
+) -> str:
+    """
+    Draws a placed clean block (from place_clean_block) as architectural
+    linework in the Rhino document: plan, front and side elevation in
+    third-angle projection, true size, next to the block. It runs Make2D in
+    the block's own frame (a rotated block still gets its front elevation),
+    then cleans it the way a draughtsperson would: duplicate and overlapping
+    lines removed, lines closer than 0.7 mm on paper at the chosen scale drawn
+    once (ISO 128-20), and every curve on ALMOND-DRAW::PROFILE (outer
+    profile), ::VISIBLE (other silhouettes) or ::DETAIL (inner edges), with
+    plot weights for that scale set on each curve. Each view is one group
+    with a title.
+
+    The reply grades the drawing A / AA / AAA (docs/clean-block-drawing-
+    standard.md) when plan, front and side are drawn: AAA and AA are usable
+    as drawn, A needs manual cleanup. Takes about 25 s for a box block and
+    3-10 minutes for one with fine SubD parts (most of it Make2D in Rhino).
+
+    Args:
+        instance_id: GUID of the block instance. If empty, the one selected
+            clean block is drawn (of asset_id, if given), else the only
+            clean block of asset_id in the document.
+        asset_id: e.g. "gen-dining-chair-1", to find the instance.
+        views: any of "plan", "front", "side", "back", "axon"; default plan,
+            front, side.
+        scale: drawing scale 1:N, one of 5, 10, 20, 25, 50, 100 (ISO 5455).
+            Sets how far the linework is simplified and the plot weights.
+        x_mm, y_mm: lower-left corner of the front elevation in model space;
+            default 1 m right of the block.
+        replace: delete this block's earlier drawing first.
+    """
+    views = list(views or block_drawing.GRADED_VIEWS)
+    bad = [v for v in views if v not in block_drawing.ALL_VIEWS]
+    if bad or not views or len(set(views)) != len(views):
+        return json.dumps({"status": "error",
+                           "message": f"views must be distinct and among {', '.join(block_drawing.ALL_VIEWS)}."})
+    if scale not in block_drawing.SCALES:
+        return json.dumps({"status": "error",
+                           "message": f"scale must be one of {', '.join(map(str, block_drawing.SCALES))} (1:N)."})
+    for value in (x_mm, y_mm):
+        if value is not None and not (isinstance(value, (int, float)) and math.isfinite(value)):
+            return json.dumps({"status": "error", "message": "x_mm and y_mm must be finite numbers."})
+    if not instance_id.strip() and not asset_id.strip():
+        instance_hint = "the selected clean block"
+    else:
+        instance_hint = instance_id.strip() or asset_id.strip()
+    work = Path(tempfile.gettempdir()) / f"almond_block_drawing_{uuid.uuid4().hex[:12]}"
+    export, bake_in, bake_report = (work.with_suffix(s) for s in (".make2d.json", ".bake.txt", ".bake.json"))
+    try:
+        try:
+            script = block_drawing.make2d_script(str(export), instance_id=instance_id, asset_id=asset_id,
+                                                 views=views)
+            result = json.loads(_send_and_receive(json.dumps(
+                {"type": "execute", "script": script, "timeout_s": 900}).encode("utf-8"), timeout=930.0))
+        except ConnectionRefusedError:
+            return json.dumps({"status": "error", "message": "Rhino bridge is unavailable."})
+        except Exception as exc:
+            return json.dumps({"status": "error", "message": f"Make2D of {instance_hint} failed: {exc}"})
+        if result.get("status") != "success":
+            return json.dumps({"status": "error", "message": result.get("message") or "Make2D failed.",
+                               "hint": "place_clean_block places a block; pass its instance_guid."})
+        try:
+            data = block_drawing.load(export)
+        except (OSError, ValueError, KeyError):
+            return json.dumps({"status": "error", "message": "Rhino ran Make2D but wrote no linework."})
+        drawn = {name: block_drawing.clean(data["views"].get(name, []), scale) for name in views}
+        if not any(drawn.values()):
+            return json.dumps({"status": "error", "message": "Make2D found no visible lines."})
+        grade = None
+        if all(name in drawn for name in block_drawing.GRADED_VIEWS):
+            asset = generated_asset_indexer.get(data["asset"]) or {}
+            plan = clean_blocks.load_library_plans(Path(GENERATED_LIBRARY_DIR)).get("assets", {}).get(data["asset"], {})
+            grade = block_drawing.summary(block_drawing.grade(
+                data, asset.get("passport") or {}, plan, scale=scale, drawn=drawn))
+        bbox = data["bbox_mm"]
+        origin = (float(x_mm) if x_mm is not None else bbox[3] + 1000.0,
+                  float(y_mm) if y_mm is not None else bbox[1])
+        curves, labels, boxes = block_drawing.layout(drawn, scale, origin)
+        block_drawing.write_bake_file(bake_in, curves, labels, scale)
+        try:
+            script = block_drawing.bake_script(str(bake_in), str(bake_report), data["instance"], data["asset"],
+                                               scale, z_mm=bbox[2], replace=replace)
+            result = json.loads(_send_and_receive(json.dumps(
+                {"type": "execute", "script": script, "timeout_s": 120}).encode("utf-8"), timeout=150.0))
+        except Exception as exc:
+            return json.dumps({"status": "error", "message": f"Adding the drawing to Rhino failed: {exc}"})
+        if result.get("status") != "success":
+            return json.dumps({"status": "error", "message": result.get("message") or "Adding the drawing failed."})
+        try:
+            baked = json.loads(bake_report.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            baked = {}
+    finally:
+        for path in (export, bake_in, bake_report):
+            path.unlink(missing_ok=True)
+    counts = {name: {layer: sum(1 for c in drawn[name] if c[0] == layer) for layer in block_drawing.DRAWING_LAYERS}
+              for name in drawn}
+    return json.dumps({
+        "status": "success",
+        "asset_id": data["asset"],
+        "instance_id": data["instance"],
+        "scale": f"1:{scale}",
+        "views": {name: {"box_mm": boxes.get(name), "curves": counts[name]} for name in drawn},
+        "grade": grade,
+        "curves_added": baked.get("curves"),
+        "titles_added": baked.get("texts"),
+        "replaced_objects": baked.get("replaced"),
+        "layers": [f"{block_drawing.LAYER_ROOT}::{layer}" for layer in (*block_drawing.DRAWING_LAYERS, "ANNOTATION")],
+        "plot_weights_mm": block_drawing.PLOT_WEIGHTS[scale],
+        "next_step": f"Show the drawing on a layout in a detail at 1:{scale} (plot weights are set per curve). "
+                     "Objects carry almond:drawing_of = the instance id.",
+    })
 
 
 @mcp.tool()

@@ -1,0 +1,223 @@
+{
+  "schema_version": 1,
+  "asset_id": "gen-kitchen-tall-oven-unit-1",
+  "library_id": "generated_assets",
+  "name": "Kitchen tall unit with oven (600 module, built-in oven, two drawers)",
+  "source_app": "almond",
+  "source_units": "m",
+  "file": "gen-kitchen-tall-oven-unit-1.glb",
+  "dimensions_mm": {
+    "width": 600.0,
+    "depth": 624.0,
+    "height": 2200.0
+  },
+  "spatial": {
+    "metadata_version": 1,
+    "units": "mm",
+    "anchor": "bottom_center",
+    "support_plane": "floor",
+    "bounds_source": "measured_from_normalised_glb",
+    "geometry_bounds_status": "measured",
+    "local_aabb": {
+      "min": [
+        -300.0,
+        -312.0,
+        0.0
+      ],
+      "max": [
+        300.0,
+        312.0,
+        2200.0
+      ]
+    },
+    "footprint": [
+      [
+        -300.0,
+        -312.0
+      ],
+      [
+        300.0,
+        -312.0
+      ],
+      [
+        300.0,
+        312.0
+      ],
+      [
+        -300.0,
+        312.0
+      ]
+    ],
+    "clearance_mm": {
+      "front": 1000,
+      "back": 0,
+      "left": 0,
+      "right": 0
+    },
+    "collision_shape": "oriented_box",
+    "placement_priority": "fixed"
+  },
+  "materials": [
+    {
+      "material_id": "aluminium-anodized",
+      "objects": [
+        "gen-kitchen-tall-oven-unit-1_part1"
+      ]
+    },
+    {
+      "material_id": "plaster-white",
+      "objects": [
+        "gen-kitchen-tall-oven-unit-1_part2"
+      ]
+    },
+    {
+      "material_id": "steel-painted-charcoal",
+      "objects": [
+        "gen-kitchen-tall-oven-unit-1_part3"
+      ]
+    }
+  ],
+  "object_count": 3,
+  "license": "CC-BY-4.0",
+  "passport": {
+    "schema_version": 1,
+    "asset_id": "gen-kitchen-tall-oven-unit-1",
+    "library_id": "generated_assets",
+    "name": "Kitchen tall unit with oven (600 module, built-in oven, two drawers)",
+    "category": "storage",
+    "tags": [
+      "kitchen",
+      "tall unit",
+      "oven",
+      "larder",
+      "cabinet"
+    ],
+    "dimensions_mm": {
+      "width": 600.0,
+      "depth": 624.0,
+      "height": 2200.0
+    },
+    "nominal_dimensions_mm": {
+      "width": 600.0,
+      "depth": 624.0,
+      "height": 2200.0
+    },
+    "coordinate_convention": {
+      "contract_axes": "X width, Y depth, Z up",
+      "glb_axes": "X width, Y up, Z depth",
+      "glb_numeric_units": "mm",
+      "contract_units": "mm",
+      "note": "Legacy Almond GLBs use numeric millimetres; generic glTF readers assume metres. Apply 0.001 outside the Almond import workflow."
+    },
+    "spatial": {
+      "metadata_version": 1,
+      "units": "mm",
+      "anchor": "bottom_center",
+      "support_plane": "floor",
+      "bounds_source": "measured_from_normalised_glb",
+      "geometry_bounds_status": "measured",
+      "local_aabb": {
+        "min": [
+          -300.0,
+          -312.0,
+          0.0
+        ],
+        "max": [
+          300.0,
+          312.0,
+          2200.0
+        ]
+      },
+      "footprint": [
+        [
+          -300.0,
+          -312.0
+        ],
+        [
+          300.0,
+          -312.0
+        ],
+        [
+          300.0,
+          312.0
+        ],
+        [
+          -300.0,
+          312.0
+        ]
+      ],
+      "clearance_mm": {
+        "front": 1000,
+        "back": 0,
+        "left": 0,
+        "right": 0
+      },
+      "collision_shape": "oriented_box",
+      "placement_priority": "fixed"
+    },
+    "materials": [
+      {
+        "material_id": "aluminium-anodized",
+        "objects": [
+          "gen-kitchen-tall-oven-unit-1_part1"
+        ]
+      },
+      {
+        "material_id": "plaster-white",
+        "objects": [
+          "gen-kitchen-tall-oven-unit-1_part2"
+        ]
+      },
+      {
+        "material_id": "steel-painted-charcoal",
+        "objects": [
+          "gen-kitchen-tall-oven-unit-1_part3"
+        ]
+      }
+    ],
+    "provenance": {
+      "type": "parametric",
+      "format": "glb",
+      "generator": "almond_parametric",
+      "parameters": {
+        "prompt": "Kitchen tall unit with oven: 600 module, built-in oven, two drawers.",
+        "definition": "tools/authored_blocks/furniture.py#kitchen_tall",
+        "definition_sha256": "f16adc277d844d6c2b604e7190628b6ca30bd10dc53f01d7d3b7e5bb2da6b9aa",
+        "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+        "generated_at": "2026-12-07"
+      }
+    },
+    "usage": {
+      "suggested_rooms": [
+        "kitchen"
+      ],
+      "basis": "category_and_label_heuristic",
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "intended_use": [
+        "visualisation",
+        "concept_layout"
+      ],
+      "clearance_basis": "authored_design_allowance_not_code_certification"
+    },
+    "quality": {
+      "dimension_basis": "measured_normalised_geometry",
+      "plan_dimension_deviation": 0.0,
+      "triangle_count": 500,
+      "topology_review": "not_performed",
+      "warnings": [
+        "Generated representation; not a manufacturer-verified product."
+      ]
+    },
+    "rights": {
+      "model_license": "CC-BY-4.0",
+      "metadata_license": "MIT",
+      "attribution": "Almond generated asset library (github.com/liangjunglj-cpu/almond-mcp)"
+    }
+  },
+  "model_sha256": "B50F1120E237064F61D968E41A4C80272D966C45E3C07618294BDE5FFABF343C"
+}

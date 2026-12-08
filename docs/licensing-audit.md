@@ -14,7 +14,7 @@ user-facing summary; this file is the reasoning.
 | Library manifests (IKEA, drawing, diagram) | self-authored metadata | MIT; facts about products/models are not copies of them | yes — bundled in wheel as `almond_mcp/data/` |
 | Spatial contracts, generation plans, `SPATIAL_GENERATION_PLAN.md` | self-authored | MIT | yes |
 | Karamba capsule manifests (`karamba_*.capsule.json`), capsule schema, AUTHORING.md | self-authored contracts | MIT | yes |
-| Drawing recipes (`technical_axon.json`) | self-authored | MIT | yes |
+| Drawing recipes (`technical_axon.json`, `light_section.json`, `light_section.pat`) | self-authored | MIT | yes |
 | IKEA/context `.skp` model files | 3D Warehouse community uploads | 3DW ToU forbids stand-alone redistribution and aggregation for redistribution | **no** — gitignored, excluded from wheel/sdist |
 | Drawing/diagram model files (`.svg`, `.skp`, `.png`) | manifests mark them `downloaded_asset`; three have no recorded source URL | provenance partly unknown → treat as non-redistributable | **no** — same exclusions |
 | `Grasshopperfiles` (Karamba examples, Kangaroo examples, tent/tensile models) | karamba3d.com, Daniel Piker's Kangaroo examples, misc. | no redistribution grant (Karamba examples proprietary; Kangaroo examples repo has no license ⇒ all rights reserved) | **no** — kept out of the standalone repo entirely; local path via `RHINO_MCP_LIBRARY_DIR` |
@@ -24,7 +24,7 @@ user-facing summary; this file is the reasoning.
 | IKEA product names in manifests | public catalogue facts | nominative fair use; disclaimer in notices | yes (names only) |
 | Parametric library (`ParametricLibrary/`): annotated third-party Grasshopper definitions | runxel/grasshopper-examples (Blue Oak 1.0.0), oderby/VVD, nonoesp/GettingArchitectureDoneKit, baharmon/computational-design-library (MIT); pinned commits in `source-register.json` | permissive licences allow adaptation and redistribution with the licence text and copyright notice, embedded in each file's LICENCE panel and in `ParametricLibrary/LICENSES/`; adapted files stay under their upstream licences, while lessons, catalogue and tooling are MIT. Unlicensed repos (e.g. jhorikawa/GrasshopperHowtos, Dan-Piker/Kangaroo-examples), copyleft (Ladybug AGPL, Groundhog GPL, Wasp LGPL), CC BY-SA and NC sources are excluded; see `docs/research-2026-10-grasshopper-libraries.md` | yes — wheel bundles the definitions with their licence texts, catalogue and register; sdist also carries `upstream/`; `tools/verify_release.py` admits `.ghx` files only under `data/ParametricLibrary/definitions/` and only when they match the register |
 | OpenSeesPy (benchmark reference solver, `benchmarks/`) | Univ. of California / Oregon State, PyPI `openseespy` | free for research, education and internal use; commercial redistribution of anything that imports it needs a licence (Dr. Minjie Zhu) | **no** — optional `bench` dependency group only; never imported by `almond_mcp`; `benchmarks/` is outside the wheel and sdist |
-| Generated asset library (`GeneratedAssetfiles/models/*.glb` + `.almond.json` contracts) | generated with Meshy from self-authored prompts (`GeneratedAssetfiles/catalogue.json`), some with Higgsfield reference images, normalised by `tools/build_generated_assets.py` | Meshy Terms: output generated on a paid plan belongs to the account; Higgsfield claims no ownership of outputs; released here under CC BY 4.0 (manifest/contracts MIT) | yes — git repository, sdist, Rhino plugin archive and GitHub release assets; the wheel carries the manifest, catalogue and previews only, and installs download each model file from the GitHub release on first use (or `almond-mcp fetch-assets --generated`) |
+| Generated asset library (`GeneratedAssetfiles/models/*.glb` + `.almond.json` contracts) | generated with Meshy from self-authored prompts (`GeneratedAssetfiles/catalogue.json`), some with Higgsfield reference images, normalised by `tools/build_generated_assets.py`; 16 furniture models (`geometry_source.generator` = `almond_parametric`) modelled by `tools/authored_blocks` with no generator | self-authored models are ours; Meshy Terms: output generated on a paid plan belongs to the account; Higgsfield claims no ownership of outputs; released here under CC BY 4.0 (manifest/contracts MIT) | yes — git repository, sdist, Rhino plugin archive and GitHub release assets; the wheel carries the manifest, catalogue and previews only, and installs download each model file from the GitHub release on first use (or `almond-mcp fetch-assets --generated`) |
 
 ## 3D Warehouse analysis
 
@@ -73,6 +73,12 @@ catalogue/provenance, passport schema and preview renders for offline use.
 The release verifier checks an explicit allowlist: no 3D Warehouse models,
 raw Meshy downloads, compiled bridge binaries or example projects. Earlier
 versions used repository download URLs. 3D Warehouse content stays manual.
+
+Sixteen furniture models (generator `almond_parametric`) involve no generator,
+image or third-party model: `tools/authored_blocks` builds them from ordinary
+nominal sizes. The clean blocks (`clean_blocks.json`, `clean_blocks/*.cage`) are
+fitted to, or modelled by hand on, the library's own meshes. They are released
+under CC BY 4.0 like the models, and ship in the wheel.
 
 From the release after 0.7.0rc2 the wheel no longer includes the generated
 GLBs and contracts (the library outgrew PyPI's 100 MB file limit); it keeps the
