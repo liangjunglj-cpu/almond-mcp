@@ -14,20 +14,22 @@
   <script type="module" src="/karamba-help.js"></script>
   <script type="module" src="/environment.js"></script>
   <link rel="stylesheet" href="/environment.css">
+  <script type="module" src="/manufacture.js"></script>
+  <link rel="stylesheet" href="/manufacture.css">
 </head>
 <body>
 <a class="skip" href="#collection">Skip to collection</a>
 <header class="masthead">
   <a class="wordmark" href="#home" aria-label="Almond home"><span class="brand-mark" aria-hidden="true">a</span>almond<span class="wordmark-dot">↗</span></a>
   <div class="mast-label">OBJECT ARCHIVE<br>MODELS & DRAWING ELEMENTS</div>
-  <nav aria-label="Main"><a href="#library" data-page="library">Models</a><a href="#karamba" data-page="karamba">Structure</a><a href="#environment" data-page="environment">Environment</a></nav>
+  <nav aria-label="Main"><a href="#library" data-page="library">Models</a><a href="#karamba" data-page="karamba">Structure</a><a href="#environment" data-page="environment">Environment</a><a href="#manufacture" data-page="manufacture">Make</a></nav>
   <div class="panel-tools" hidden><a id="panel-browser" href="/" target="_blank" rel="noopener" title="Open in browser" aria-label="Open in browser">↗</a><button id="panel-reload" type="button" title="Reload Almond" aria-label="Reload Almond">↻</button></div>
   <span class="local-label"><i></i> LOCAL COLLECTION</span>
 </header>
 <main>
 <section id="home-page" class="workbench-home">
   <p class="eyebrow">ALMOND / WORKSPACE</p><h1>Make.<br>Understand.</h1>
-  <p class="home-intro">Models for your scene.<br>Analysis for your structure and its climate.</p>
+  <p class="home-intro">Models for your scene.<br>Analysis for your structure and its climate.<br>Sheets and prints to build it.</p>
   <a class="workspace-card" href="#library"><span class="workspace-number">01</span>
     <svg viewBox="0 0 240 100" aria-hidden="true"><path d="M50 70V32l40-20 40 20v38L90 90Zm0-38 40 20 40-20M90 52v38" fill="none" stroke="currentColor" stroke-width="2"/><path d="M155 75V50l28-14 28 14v25l-28 14Zm0-25 28 14 28-14M183 64v25" fill="none" stroke="#e94329" stroke-width="2"/></svg>
     <span class="workspace-title">Models <span>↗</span></span><span class="workspace-copy">Browse, inspect and drag into Rhino.</span><span id="home-model-count" class="workspace-meta">MODELS · LINKED DRAWINGS · SOURCE RECORDS</span>
@@ -39,6 +41,10 @@
   <a class="workspace-card" href="#environment"><span class="workspace-number">03</span>
     <svg viewBox="0 0 240 100" aria-hidden="true"><path d="M40 88h160M70 88V48h100v40M70 48l50-26 50 26" fill="none" stroke="currentColor" stroke-width="2"/><path d="M84 62h26v16H84z" fill="none" stroke="#237963" stroke-width="2"/><circle cx="200" cy="20" r="9" fill="none" stroke="#e94329" stroke-width="2"/><path d="M190 28 112 66" stroke="#e94329" stroke-width="1.5" stroke-dasharray="4 3"/><path d="M80 80h60" stroke="#e94329" stroke-width="1.5" stroke-dasharray="2 3"/></svg>
     <span class="workspace-title">Climate, Rooms &amp; Comfort <span class="beta-tag" title="Still under test: results are indicative">(BETA)</span> <span>↗</span></span><span class="workspace-copy">Rooms, constructions and the climate: daylight, energy and comfort.</span><span class="workspace-meta">SITE · ROOMS · CONSTRUCTIONS · STUDY · RESULTS</span>
+  </a>
+  <a class="workspace-card" href="#manufacture"><span class="workspace-number">04</span>
+    <svg viewBox="0 0 240 100" aria-hidden="true"><path d="M30 20h90v62H30z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M40 30h28v20H40zM76 30h34v12H76zM40 58h18v16H40zM66 50h44v24H66z" fill="none" stroke="#e94329" stroke-width="2"/><path d="M150 82h60M155 74h50M160 66h40M165 58h30M170 50h20M175 42h10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M180 12v20m-5-6 5 6 5-6" fill="none" stroke="#237963" stroke-width="2"/></svg>
+    <span class="workspace-title">Manufacture <span>↗</span></span><span class="workspace-copy">Laser-cut sheets and a sliced 3D-print preview, made from your model.</span><span class="workspace-meta">LASER CUT · 3D PRINT · FILES</span>
   </a>
   <p class="beta-note">Climate, Rooms &amp; Comfort and the Karamba3D route of Structural Validation are in beta: they are still under test, and their results are indicative design-stage checks.</p>
   <div class="workspace-links"><a href="#sources">Sources ↗</a><a href="#about">About Almond ↗</a></div>
@@ -323,6 +329,93 @@
     <div id="load-error" class="empty" hidden><h2>The archive could not load.</h2><p id="error-message"></p><button id="retry" class="solid-button">Try again ↗</button></div>
   </section>
   <aside class="archive-note"><span class="eyebrow">A MODEL IS ONLY THE BEGINNING.</span><p>Geometry, drawings, and the story behind them.<br>Open any object to see what is recorded.</p><a href="#sources">Explore source directories ↗</a></aside>
+</section>
+<section id="manufacture-page" class="analysis-page make-page" hidden>
+  <p class="eyebrow">04 / MANUFACTURE WORKSPACE</p><h1>Manufacture<span class="red">.</span></h1>
+  <p class="analysis-note" id="mk-native-note">Open <strong>AlmondManufacture</strong> in Rhino to connect this workspace to your model.</p>
+  <nav class="analysis-tabs make-tabs" role="tablist" aria-label="Manufacture workspace">
+    <button type="button" role="tab" id="mtab-laser" data-mtab="laser" aria-controls="mpane-laser" aria-selected="true"><svg class="tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5h13v9h-13zM4 6h3.5v4H4zM9.5 6h3v2.5h-3z"/></svg><span>Laser cut</span></button><button type="button" role="tab" id="mtab-print" data-mtab="print" aria-controls="mpane-print" aria-selected="false" tabindex="-1"><svg class="tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 14h11M4 11.5h8M5 9h6M6 6.5h4M8 1.5v3M6.5 3.2 8 4.7l1.5-1.5"/></svg><span>3D print</span></button>
+  </nav>
+
+  <section id="mpane-laser" class="analysis-step make-pane" role="tabpanel" aria-labelledby="mtab-laser" data-mpane="laser">
+    <h2>Laser-cut sheets</h2>
+    <p>Select solids in Rhino. Each one is laid flat in the real sheet thickness, labelled and nested on sheets: in Rhino beside the model, and as DXF and SVG files.</p>
+    <div class="analysis-fields">
+      <label>Material<select id="mk-laser-material"><option value="Board">Board · any sheet</option><option value="Plywood">Plywood</option><option value="MDF">MDF</option><option value="Basswood">Basswood</option><option value="Balsa">Balsa</option><option value="Acrylic">Acrylic</option><option value="Greyboard">Greyboard</option><option value="Cardboard">Cardboard</option><option value="FoamBoard">Foam board</option><option value="Card">Card</option></select></label>
+      <label>Thickness <span class="unit-label">mm</span><input id="mk-laser-thickness" type="number" value="3" min="0.2" max="50" step="any"></label>
+      <label>Model scale <span class="unit-label">1 to</span><input id="mk-laser-scale" type="number" value="1" min="0.01" max="10000" step="any"></label>
+    </div>
+    <p class="field-help">Scale 100 makes a 1:100 model of a building drawn at full size. Scale 1 cuts at the size drawn.</p>
+    <details class="analysis-details advanced"><summary>Sheet size, spacing and kerf</summary>
+      <div class="analysis-fields">
+        <label>Sheet width <span class="unit-label">mm</span><input id="mk-laser-width" type="number" value="600" min="20" max="10000" step="any"></label>
+        <label>Sheet height <span class="unit-label">mm</span><input id="mk-laser-height" type="number" value="300" min="20" max="10000" step="any"></label>
+        <label>Gap between parts <span class="unit-label">mm</span><input id="mk-laser-spacing" type="number" value="2" min="0" max="100" step="any"></label>
+        <label>Laser kerf <span class="unit-label">mm</span><input id="mk-laser-kerf" type="number" value="0" min="0" max="2" step="any"></label>
+      </div>
+      <p class="field-help">Kerf is the width the laser burns away. Leave it at 0 unless you have measured it for your machine and material.</p>
+    </details>
+    <details class="analysis-details advanced"><summary>Hinges, marks and assembly</summary>
+      <label class="analysis-toggle"><input id="mk-laser-hinges" type="checkbox" checked><span>Living hinges for curved parts</span></label>
+      <label class="analysis-toggle"><input id="mk-laser-marks" type="checkbox" checked><span>Engrave where parts meet</span></label>
+      <label class="analysis-toggle"><input id="mk-laser-assembly" type="checkbox" checked><span>Add a 3D copy of the cut boards</span></label>
+    </details>
+    <div id="mk-laser-result" class="make-result" hidden>
+      <h3 class="pane-subhead">Sheets</h3>
+      <dl id="mk-laser-facts" class="env-facts"></dl>
+      <table id="mk-laser-sheets" class="env-table"><thead><tr><th>Sheet</th><th>Size</th><th>Used</th><th>Parts</th></tr></thead><tbody></tbody></table>
+      <p id="mk-laser-hint" class="analysis-meta need" hidden>Most solids are far thicker than the sheet. If the model is drawn at full size, set Model scale (100 for a 1:100 model) and run again.</p>
+      <div id="mk-laser-flagged" hidden><h3 class="pane-subhead">Needs attention</h3><ul id="mk-laser-flags" class="env-warnings"></ul></div>
+      <details class="analysis-details advanced"><summary>What was decided</summary><ul id="mk-laser-decisions" class="env-warnings env-plain"></ul></details>
+      <p class="field-help">Red is cut, blue and green are scored. The sheets are in front of the model on ALMOND-LASER layers.</p>
+      <div class="analysis-fields"><button type="button" class="analysis-button" data-make="open_folder" data-kind="laser">Open DXF and SVG folder ↗</button><button type="button" class="analysis-button" data-make="clear" data-kind="laser">Remove sheets from Rhino</button></div>
+    </div>
+  </section>
+
+  <section id="mpane-print" class="analysis-step make-pane" role="tabpanel" aria-labelledby="mtab-print" data-mpane="print" hidden>
+    <h2>3D-print preview</h2>
+    <p>Select solids or meshes in Rhino. They are sliced into layers and previewed beside the model with supports and tool paths, with the print time and filament, and written as STL and 3MF files.</p>
+    <div class="analysis-fields">
+      <label>Printer<select id="mk-print-printer"><option value="A1mini">Bambu Lab A1 mini · 180 mm</option><option value="A1" selected>Bambu Lab A1 · 256 mm</option><option value="P1S">Bambu Lab P1S · 256 mm</option><option value="X1C">Bambu Lab X1 Carbon · 256 mm</option><option value="P2S">Bambu Lab P2S · 256 mm</option><option value="H2S">Bambu Lab H2S · 340 mm</option><option value="H2D">Bambu Lab H2D · 325 mm</option><option value="Generic">Generic · 220 mm</option></select></label>
+      <label>Filament<select id="mk-print-filament"><option value="PLA">PLA</option><option value="PETG">PETG</option><option value="ABS">ABS</option><option value="TPU">TPU 95A</option></select></label>
+      <label>Layer height <span class="unit-label">mm</span><input id="mk-print-layer" type="number" value="0.2" min="0.04" max="0.32" step="0.04"></label>
+      <label>Model scale <span class="unit-label">1 to</span><input id="mk-print-scale" type="number" value="1" min="0.001" max="100000" step="any"></label>
+      <label>Supports<select id="mk-print-supports"><option value="Normal">Normal · under every overhang</option><option value="BuildPlate">From the bed only</option><option value="Tree">Tree · thin branches</option><option value="Off">Off</option></select></label>
+    </div>
+    <p class="field-help">Scale 100 prints a 1:100 model of a building drawn at full size. Thinner layers look smoother and take longer.</p>
+    <details class="analysis-details advanced"><summary>Walls and infill</summary>
+      <div class="analysis-fields">
+        <label>Wall loops<input id="mk-print-walls" type="number" value="2" min="1" max="20" step="1"></label>
+        <label>Infill <span class="unit-label">%</span><input id="mk-print-infill" type="number" value="15" min="0" max="100" step="any"></label>
+        <label>Infill pattern<select id="mk-print-pattern"><option value="Grid">Grid</option><option value="Lines">Lines</option><option value="Triangles">Triangles</option><option value="Gyroid">Gyroid</option></select></label>
+      </div>
+    </details>
+    <details class="analysis-details advanced"><summary>Support angle and brim</summary>
+      <div class="analysis-fields">
+        <label>Support angle <span class="unit-label">degrees</span><input id="mk-print-angle" type="number" value="30" min="0" max="89" step="any"></label>
+        <label>Brim<select id="mk-print-brim"><option value="Auto">Auto</option><option value="On">On</option><option value="Off">Off</option></select></label>
+      </div>
+      <p class="field-help">Overhangs flatter than the support angle get supports. A brim is a flat rim that holds a small footprint on the bed.</p>
+    </details>
+    <details class="analysis-details advanced"><summary>Tool paths in the preview</summary>
+      <label>Draw<select id="mk-print-paths"><option value="Auto">Auto · thinned to stay light</option><option value="All">Every layer</option><option value="None">None</option></select></label>
+    </details>
+    <div id="mk-print-result" class="make-result" hidden>
+      <h3 class="pane-subhead">Print estimate</h3>
+      <dl id="mk-print-facts" class="env-facts"></dl>
+      <table id="mk-print-lines" class="env-table"><thead><tr><th>Line type</th><th>Length</th><th>Filament</th><th>Time</th></tr></thead><tbody></tbody></table>
+      <p id="mk-print-note" class="field-help" hidden></p>
+      <h3 class="pane-subhead">Show in Rhino</h3>
+      <div class="diagram-toggles make-show"><label><input type="checkbox" data-show="body" checked>Printed body</label><label><input type="checkbox" data-show="lines" checked>Layer lines</label><label><input type="checkbox" data-show="support" checked>Supports</label><label><input type="checkbox" data-show="paths" checked>Tool paths</label><label><input type="checkbox" data-show="bed" checked>Bed</label></div>
+      <div id="mk-print-flagged" hidden><h3 class="pane-subhead">Needs attention</h3><ul id="mk-print-flags" class="env-warnings"></ul></div>
+      <details class="analysis-details advanced"><summary>What was decided</summary><ul id="mk-print-decisions" class="env-warnings env-plain"></ul></details>
+      <p class="field-help">An estimate, not a promise: Almond writes no machine code. Slice the STL or 3MF in the printer's own software to print.</p>
+      <div class="analysis-fields"><button type="button" class="analysis-button" data-make="open_folder" data-kind="print">Open STL and 3MF folder ↗</button><button type="button" class="analysis-button" data-make="clear" data-kind="print">Remove preview from Rhino</button></div>
+    </div>
+  </section>
+
+  <div class="analysis-runbar"><button id="mk-run" class="analysis-button primary" type="button">Make sheets from Rhino selection ↗</button>
+    <div id="mk-status" class="status" data-state="idle" role="status" aria-live="polite"><span class="st-icon" aria-hidden="true"></span><div class="st-text"><p id="mk-message"></p></div></div></div>
 </section>
 <section id="sources-page" class="secondary-page" hidden><p class="eyebrow">02 / REFERENCE DESK</p><h1>Know the<br>source<span class="red">.</span></h1><p class="page-intro">A directory for architectural details and drafting references. These are research leads; they are not recorded inputs to the existing library models. Each object carries its own source history.</p><div id="source-list"></div><p class="footnote">Access and reuse vary by source. The directory links to external resources; their drawings are not bundled in this archive.</p></section>
 <section id="about-page" class="secondary-page" hidden><p class="eyebrow">03 / ABOUT THE ARCHIVE</p><h1>One object.<br>A connected record<span class="red">.</span></h1><div class="about-grid"><p class="page-intro">Almond brings generated 3D models, architectural drawing elements, and derived linework together. A stable object ID connects every representation to its dimensions, metadata, and source evidence.</p><div><h2>Built for a working practice.</h2><p>Search by name, category, tag, or drawing role. Rotate a model, inspect available plan and elevation silhouettes, then take a GLB, SVG, DXF, or A3 sheet into your workflow.</p><h2>Evidence stays with the object.</h2><p>Generated GLBs embed an Almond passport. Object records include generation prompts, task identifiers, measured bounds, and known evidence gaps. Reference directories remain separate from actual generation inputs.</p><h2>Local, and connected to MCP.</h2><p>The archive reads the canonical Almond libraries on this computer. Saved objects stay in this browser. The MCP repository search uses the same catalogue, and drawings remain linked to their source mesh.</p><p class="technical">Run <code>almond-mcp library --open</code> to open the archive. Restart the server after adding assets to the manifests.</p><h2>Representation has limits.</h2><p>Generated geometry is a design aid. Derived views are projected silhouettes; they do not establish construction assemblies, product specifications, or internal and hidden edges. Drawing elements may have estimated dimensions and separate source terms.</p><a href="/api/catalogue?download=1" download="almond-object-archive.json" class="solid-button">Download catalogue JSON ↙</a></div></div></section>

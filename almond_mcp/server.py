@@ -24,7 +24,8 @@ from fastmcp import FastMCP
 from fastmcp.resources import ResourceContent, ResourceResult
 from almond_mcp.ghx_parser import GHParser, validate_capsule_manifest
 from almond_mcp.retrieval_store import AlmondStore
-from almond_mcp import asset_passport, asset_loads, bridge_client, conditioning, exchange, laser_cut, paths, drafting, native_structure, structure_study, design_codes, model_store, structural_references, parametric_library, scene_audit
+from almond_mcp.manufacture import laser_cut, print_3d
+from almond_mcp import asset_passport, asset_loads, bridge_client, conditioning, exchange, paths, drafting, native_structure, structure_study, design_codes, model_store, structural_references, parametric_library, scene_audit
 
 # ── Constants ────────────────────────────────────────────────────────────────
 
@@ -4057,6 +4058,7 @@ def place_generated_asset(
 @mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False})
 def prepare_laser_cut(
     guids: list[str] | None = None,
+    material: str = "board",
     thickness_mm: float = 3.0,
     scale: float = 1.0,
     sheet_width_mm: float = 600.0,
@@ -4104,6 +4106,12 @@ def prepare_laser_cut(
 
     Args:
         guids: solids to prepare; default: the current selection in Rhino.
+        material: what the sheet is: board (any), plywood, mdf, basswood,
+            balsa, acrylic, greyboard, cardboard, foamboard or card. It names
+            the sheets, layers and files ("3mm plywood"), decides how a curved
+            wall is made (hinge cuts in plywood, MDF and basswood; card bends
+            as it is; the rest are flagged), warns when the sheet is thicker
+            than a laser usually cuts, and reports the typical kerf.
         thickness_mm: sheet thickness of the default material.
         scale: the model's scale denominator: 100 turns a building drawn at
             full size into a 1:100 model. 1 cuts the model at the size drawn.
@@ -4111,10 +4119,12 @@ def prepare_laser_cut(
         spacing_mm: gap between parts on a sheet.
         kerf_mm: laser kerf; outlines grow and openings shrink by half of it.
         materials: other materials in the same run, each on its own sheets
-            and layers: [{"name": "1mm card", "thickness_mm": 1,
+            and layers: [{"type": "card", "thickness_mm": 1,
             "layers": ["Roof"], "guids": [...], "sheet_width_mm": 500,
-            "sheet_height_mm": 300}]. A solid takes the material naming its
-            guid or its layer (full path, a parent layer or the layer name).
+            "sheet_height_mm": 300, "kerf_mm": 0.1, "name": "roof card"}].
+            type, the sheet size, kerf_mm and name are optional. A solid
+            takes the material naming its guid or its layer (full path, a
+            parent layer or the layer name).
         max_layers: thickest board to laminate, in sheets. Thicker solids
             are flagged.
         living_hinges: add the hinge cuts to unrolled curved walls.
@@ -4133,7 +4143,7 @@ def prepare_laser_cut(
             return {"status": "error", "message": "Rhino bridge is unavailable."}
 
     reply = laser_cut.run(
-        execute, guids=guids, thickness_mm=thickness_mm, scale=scale, sheet_width_mm=sheet_width_mm,
+        execute, guids=guids, material=material, thickness_mm=thickness_mm, scale=scale, sheet_width_mm=sheet_width_mm,
         sheet_height_mm=sheet_height_mm, spacing_mm=spacing_mm, kerf_mm=kerf_mm, materials=materials,
         max_layers=max_layers, living_hinges=living_hinges, engrave_marks=engrave_marks,
         assembly_preview=assembly_preview, add_to_rhino=add_to_rhino, replace=replace, output_dir=output_dir)
@@ -4141,6 +4151,114 @@ def prepare_laser_cut(
         reply["next_step"] = ("Tell the user every flag and what to change. The DXF/SVG files are in millimetres: "
                               "CUT is cut through, ENGRAVE and LABEL are scored. Living hinges are a rule of thumb; "
                               "cut one on an offcut first.")
+    return json.dumps(reply)
+
+
+@mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False})
+def prepare_3d_print(
+    guids: list[str] | None = None,
+    printer: str = "A1",
+    filament: str = "PLA",
+    layer_height_mm: float = 0.2,
+    wall_loops: int = 2,
+    top_layers: int | None = None,
+    bottom_layers: int | None = None,
+    infill_percent: float = 15.0,
+    infill_pattern: str = "grid",
+    supports: str = "normal",
+    support_angle: float = 30.0,
+    brim: str = "auto",
+    scale: float = 1.0,
+    nozzle_mm: float = 0.4,
+    cost_per_kg: float = 0.0,
+    toolpaths: str = "auto",
+    add_to_rhino: bool = True,
+    replace: bool = True,
+    output_dir: str = "",
+) -> str:
+    """
+    Slices the selected Rhino polysurfaces, extrusions, SubDs, meshes or
+    blocks for an FDM printer, inside Rhino: a preview of the print with its
+    layer lines, supports and tool paths, the print time and filament, and
+    the STL and 3MF files to print from. Manufacture, with prepare_laser_cut.
+
+    The settings carry the names and stock values of Bambu Studio's
+    "0.20mm Standard" profile. The slicer itself is Almond's own (planar
+    layers; walls, top and bottom shells, sparse infill, bridges, brim,
+    supports straight down from overhangs; a trapezoid speed model with the
+    filament's flow limit and minimum layer time). It writes no G-code: the
+    time and filament are estimates for comparing options and planning, and
+    the print itself is sliced from the STL or 3MF in the printer's own
+    software. Say so when you report the numbers.
+
+    The reply has "time" (total, printing, the fixed warm-up), "filament_use"
+    (grams, metres, grams of support, cost), "line_types" (time, length and
+    filament per line type), "decisions", and "flags" with what to change:
+    meshes that are not closed, features thinner than one line (common in
+    architectural models: walls must be at least two lines, 0.84 mm, at
+    print size), overhangs with supports off, objects with nothing under
+    them, a model larger than the build volume (with the scale that fits).
+    Read the flags to the user.
+
+    In Rhino the preview stands beside the model, at model size, on
+    ALMOND-PRINT::PRINT (the printed body, stepped where the layers step),
+    LAYER LINES (the outline of every layer on the body), SUPPORT,
+    BED (the bed, the build volume and a text summary) and
+    PATHS::<line type> (Outer wall, Inner wall, Sparse infill, Internal solid
+    infill, Top surface, Bottom surface, Bridge, Support, Support interface,
+    Brim), each path with its print layer in the almond:print_layer user
+    text. The paths run inside the body: hide PRINT and LAYER LINES to see
+    them, and hide path layers to see one line type.
+    The model itself is not changed.
+
+    Args:
+        guids: objects to print; default: the current selection in Rhino.
+        printer: A1mini, A1, P1S, X1C, P2S, H2S, H2D (Bambu Lab build
+            volumes) or generic (220 x 220 x 250 mm).
+        filament: PLA, PETG, ABS or TPU.
+        layer_height_mm: 0.08 to 0.28 are the stock profiles of a 0.4 mm nozzle.
+        wall_loops: walls around every layer.
+        top_layers, bottom_layers: solid shells; default: as the stock
+            profiles (at least 1 mm on top, 3 layers below at 0.2 mm).
+        infill_percent: sparse infill density; 100 is solid.
+        infill_pattern: grid, lines, triangles or gyroid.
+        supports: normal (a block under every overhang), buildplate (only
+            where it can stand on the bed), tree (thin branches from contact
+            points under the overhang that lean clear of the model, join
+            into trunks and stand on the bed where they can: less filament
+            and less of the model touched, a little slower per gram) or off.
+        support_angle: overhangs flatter than this, in degrees from the
+            horizontal, get supports.
+        brim: auto (when the part is tall for its footprint), on or off.
+        scale: the model's scale denominator: 100 prints a building drawn at
+            full size as a 1:100 model. 1 prints at the size drawn.
+        nozzle_mm: nozzle diameter; line widths follow it.
+        cost_per_kg: filament price, to get a cost.
+        toolpaths: auto (in a heavy print the lines inside, such as infill,
+            are drawn on every Nth layer; "rhino.note" in the reply says
+            so), all, or none (the body, layer lines and supports only).
+        add_to_rhino: false writes the files and the report only.
+        replace: delete the earlier print preview in the document first.
+        output_dir: folder for the STL, 3MF and print_report.json files;
+            default: a new folder in the Almond data directory.
+    """
+    def execute(script: str, _what: str) -> dict:
+        try:
+            return json.loads(_send_and_receive(json.dumps(
+                {"type": "execute", "script": script, "timeout_s": 300}).encode("utf-8"), timeout=330.0))
+        except ConnectionRefusedError:
+            return {"status": "error", "message": "Rhino bridge is unavailable."}
+
+    reply = print_3d.run(
+        execute, guids=guids, printer=printer, filament=filament, layer_height_mm=layer_height_mm,
+        wall_loops=wall_loops, top_layers=top_layers, bottom_layers=bottom_layers, infill_percent=infill_percent,
+        infill_pattern=infill_pattern, supports=supports, support_angle=support_angle, brim=brim, scale=scale,
+        nozzle_mm=nozzle_mm, cost_per_kg=cost_per_kg, toolpaths=toolpaths, add_to_rhino=add_to_rhino,
+        replace=replace, output_dir=output_dir)
+    if reply["status"] == "success":
+        reply["next_step"] = ("Tell the user every flag and what to change, and that the time and filament are "
+                              "estimates from Almond's own slicer. To print, open the STL or 3MF in the printer's "
+                              "slicer (Bambu Studio for a Bambu Lab printer).")
     return json.dumps(reply)
 
 

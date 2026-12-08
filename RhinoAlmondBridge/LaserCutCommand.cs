@@ -1,9 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
-using System.Reflection;
 using Newtonsoft.Json.Linq;
 using Rhino;
 using Rhino.Commands;
@@ -18,7 +16,7 @@ namespace RhinoAlmondBridge
     /// sheets (flat parts in the real sheet thickness, labelled and nested) on ALMOND-LASER layers
     /// and as DXF and SVG files, with every decision and every flagged part listed on the command
     /// line. The same preparation as the prepare_laser_cut MCP tool (docs/laser-cut.md), run through
-    /// <see cref="LaserCutEngine"/>, so it needs no MCP client. One Undo removes the result.
+    /// <see cref="ManufactureEngine"/>, so it needs no MCP client. One Undo removes the result.
     /// </summary>
     public sealed class AlmondLaserCutCommand : Command
     {
@@ -27,12 +25,17 @@ namespace RhinoAlmondBridge
         /// <summary>What the command line asks for; the limits are those of laser_cut.options.</summary>
         internal sealed class Job
         {
+            /// <summary>The material types of laser_cut.MATERIAL_TYPES, as the command line shows them.</summary>
+            internal static readonly string[] Materials = ManufacturePanel.Materials;
+
+            public string Material = "Board";
             public double Thickness = 3.0, Scale = 1.0, SheetWidth = 600.0, SheetHeight = 300.0, Spacing = 2.0, Kerf = 0.0;
             public bool Hinges = true, Marks = true, Assembly = true;
 
             public JObject Request(IEnumerable<Guid> ids) => new JObject
             {
                 ["guids"] = new JArray(ids.Select(id => id.ToString())),
+                ["material"] = Material,
                 ["thickness_mm"] = Thickness, ["scale"] = Scale,
                 ["sheet_width_mm"] = SheetWidth, ["sheet_height_mm"] = SheetHeight,
                 ["spacing_mm"] = Spacing, ["kerf_mm"] = Kerf,
@@ -43,21 +46,9 @@ namespace RhinoAlmondBridge
 
         protected override Result RunCommand(RhinoDoc doc, RunMode mode)
         {
-            List<Guid> ids;
-            using (var get = new GetObject())
-            {
-                get.SetCommandPrompt("Select solids to prepare for laser cutting");
-                // meshes, SubDs and blocks are accepted so that the report can say why they are not cut
-                get.GeometryFilter = ObjectType.Brep | ObjectType.Extrusion | ObjectType.Surface | ObjectType.Mesh |
-                                     ObjectType.SubD | ObjectType.InstanceReference;
-                get.SetCustomGeometryFilter((obj, geometry, index) =>
-                    obj == null || string.IsNullOrEmpty(obj.Attributes.GetUserString("almond:laser")));   // not our own sheets
-                get.SubObjectSelect = false;
-                get.GroupSelect = true;
-                get.GetMultiple(1, 0);
-                if (get.CommandResult() != Result.Success) return get.CommandResult();
-                ids = get.Objects().Select(r => r.ObjectId).Distinct().ToList();
-            }
+            // not our own sheets
+            List<Guid> ids = ManufactureJob.Select("Select solids to prepare for laser cutting", new[] { "almond:laser" }, out Result picked);
+            if (picked != Result.Success) return picked;
             if (ids.Count == 0) return Result.Nothing;
 
             var job = Load();
@@ -66,8 +57,8 @@ namespace RhinoAlmondBridge
             Save(job);
 
             RhinoApp.WriteLine(string.Format(CultureInfo.InvariantCulture,
-                "Almond laser cut: preparing {0} object{1} in {2} mm sheet at 1:{3}. Esc cancels.",
-                ids.Count, ids.Count == 1 ? "" : "s", Text(job.Thickness), Text(job.Scale)));
+                "Almond laser cut: preparing {0} object{1} in {2} mm {3} at 1:{4}. Esc cancels.",
+                ids.Count, ids.Count == 1 ? "" : "s", Text(job.Thickness), job.Material == "Board" ? "sheet" : job.Material, Text(job.Scale)));
             JObject reply = Prepare(doc, ids, job, RhinoApp.WriteLine);
             return Report(doc, reply);
         }
@@ -85,27 +76,36 @@ namespace RhinoAlmondBridge
             var hinges = new OptionToggle(job.Hinges, "No", "Yes");
             var marks = new OptionToggle(job.Marks, "No", "Yes");
             var assembly = new OptionToggle(job.Assembly, "No", "Yes");
+            int material = Math.Max(0, Array.IndexOf(Job.Materials, job.Material));
             using (var get = new GetOption())
             {
                 get.SetCommandPrompt("Laser-cut settings in millimetres. Press Enter to make the sheets");
                 get.AcceptNothing(true);
-                get.AddOptionDouble("Thickness", ref thickness, "Sheet thickness in mm");
-                get.AddOptionDouble("Scale", ref scale, "Model scale 1 to (100 makes a 1:100 model; 1 cuts at the size drawn)");
-                get.AddOptionDouble("SheetWidth", ref width, "Sheet width in mm");
-                get.AddOptionDouble("SheetHeight", ref height, "Sheet height in mm");
-                get.AddOptionDouble("Spacing", ref spacing, "Gap between parts in mm");
-                get.AddOptionDouble("Kerf", ref kerf, "Laser kerf in mm");
-                get.AddOptionToggle("Hinges", ref hinges);
-                get.AddOptionToggle("Marks", ref marks);
-                get.AddOptionToggle("Assembly", ref assembly);
                 while (true)
                 {
+                    // added again every time, so that the list shows the material just picked
+                    get.ClearCommandOptions();
+                    int materialOption = get.AddOptionList("Material", Job.Materials, material);
+                    get.AddOptionDouble("Thickness", ref thickness, "Sheet thickness in mm");
+                    get.AddOptionDouble("Scale", ref scale, "Model scale 1 to (100 makes a 1:100 model; 1 cuts at the size drawn)");
+                    get.AddOptionDouble("SheetWidth", ref width, "Sheet width in mm");
+                    get.AddOptionDouble("SheetHeight", ref height, "Sheet height in mm");
+                    get.AddOptionDouble("Spacing", ref spacing, "Gap between parts in mm");
+                    get.AddOptionDouble("Kerf", ref kerf, "Laser kerf in mm");
+                    get.AddOptionToggle("Hinges", ref hinges);
+                    get.AddOptionToggle("Marks", ref marks);
+                    get.AddOptionToggle("Assembly", ref assembly);
                     var answer = get.Get();
-                    if (answer == GetResult.Option) continue;
+                    if (answer == GetResult.Option)
+                    {
+                        if (get.OptionIndex() == materialOption) material = get.Option().CurrentListOptionIndex;
+                        continue;
+                    }
                     if (answer == GetResult.Nothing) break;
                     return get.CommandResult() == Result.Success ? Result.Cancel : get.CommandResult();
                 }
             }
+            job.Material = Job.Materials[material];
             job.Thickness = thickness.CurrentValue; job.Scale = scale.CurrentValue;
             job.SheetWidth = width.CurrentValue; job.SheetHeight = height.CurrentValue;
             job.Spacing = spacing.CurrentValue; job.Kerf = kerf.CurrentValue;
@@ -119,6 +119,8 @@ namespace RhinoAlmondBridge
             var job = new Job();
             try
             {
+                string material = Settings.GetString("Material", job.Material);
+                if (Job.Materials.Contains(material)) job.Material = material;
                 job.Thickness = Clamp(Settings.GetDouble("Thickness", job.Thickness), 0.2, 50.0);
                 job.Scale = Clamp(Settings.GetDouble("Scale", job.Scale), 0.01, 10000.0);
                 job.SheetWidth = Clamp(Settings.GetDouble("SheetWidth", job.SheetWidth), 20.0, 10000.0);
@@ -137,6 +139,7 @@ namespace RhinoAlmondBridge
         {
             try
             {
+                Settings.SetString("Material", job.Material);
                 Settings.SetDouble("Thickness", job.Thickness); Settings.SetDouble("Scale", job.Scale);
                 Settings.SetDouble("SheetWidth", job.SheetWidth); Settings.SetDouble("SheetHeight", job.SheetHeight);
                 Settings.SetDouble("Spacing", job.Spacing); Settings.SetDouble("Kerf", job.Kerf);
@@ -151,64 +154,9 @@ namespace RhinoAlmondBridge
 
         // --- the run ------------------------------------------------------------------------
 
-        /// <summary>
-        /// The whole job for these objects, on the calling (UI) thread: the engine process prepares,
-        /// its scripts run in <paramref name="doc"/>. The message loop is pumped while waiting, and
-        /// Esc cancels. Returns the engine's reply; never throws.
-        /// </summary>
-        internal static JObject Prepare(RhinoDoc doc, IEnumerable<Guid> ids, Job job, Action<string> log)
-        {
-            bool escape = false, started = false, told = false;
-            var waited = Stopwatch.StartNew();
-            EventHandler onEscape = (sender, e) => escape = true;
-            RhinoApp.EscapeKeyPressed += onEscape;
-            try
-            {
-                return LaserCutEngine.Run(job.Request(ids),
-                    (script, what) =>
-                    {
-                        started = true;
-                        if (what.Length > 0) log("  " + what + " ...");
-                        return RunScript(script, doc);
-                    },
-                    () =>
-                    {
-                        RhinoApp.Wait();
-                        if (!started && !told && waited.ElapsedMilliseconds > 6000)
-                        {
-                            told = true;
-                            log("  Starting Almond's engine (the first run downloads it, which can take a minute) ...");
-                        }
-                    },
-                    () => escape, 300000);
-            }
-            catch (Exception ex) { return new JObject { ["status"] = "error", ["message"] = ex.Message }; }
-            finally { RhinoApp.EscapeKeyPressed -= onEscape; }
-        }
-
-        /// <summary>
-        /// Compile and run one engine script in the document. Unlike <see cref="ScriptExecutor.Execute"/>
-        /// this is inside a running command, so Rhino's own undo record for the command covers it.
-        /// </summary>
-        internal static JObject RunScript(string code, RhinoDoc doc)
-        {
-            MethodInfo run;
-            try
-            {
-                var assembly = new ScriptExecutor().CompileScript(code);
-                run = assembly.GetTypes().Select(t => t.GetMethod("Run", BindingFlags.Public | BindingFlags.Static))
-                              .FirstOrDefault(m => m != null);
-            }
-            catch (Exception ex) { return new JObject { ["status"] = "compile_error", ["message"] = ex.Message }; }
-            if (run == null) return new JObject { ["status"] = "error", ["message"] = "The script has no Run(RhinoDoc) method." };
-            try { run.Invoke(null, new object[] { doc }); }
-            catch (TargetInvocationException ex)
-            {
-                return new JObject { ["status"] = "runtime_error", ["message"] = (ex.InnerException ?? ex).Message };
-            }
-            catch (Exception ex) { return new JObject { ["status"] = "runtime_error", ["message"] = ex.Message }; }
-            return new JObject { ["status"] = "success" };
-        }
+        /// <summary>The whole job for these objects (see <see cref="ManufactureJob.Run"/>). Never throws.</summary>
+        internal static JObject Prepare(RhinoDoc doc, IEnumerable<Guid> ids, Job job, Action<string> log) =>
+            ManufactureJob.Run("laser", "laser-cut", doc, job.Request(ids), log);
 
         // --- the report ---------------------------------------------------------------------
 
@@ -232,7 +180,7 @@ namespace RhinoAlmondBridge
             if (status != "success")
             {
                 lines.Add("Almond laser cut: " + ((string)reply["message"] ?? "the engine returned no result."));
-                AddFlags(lines, flags);
+                ManufactureJob.AddFlags(lines, flags);
                 AddScaleHint(lines, reply);
                 if (reply["files"] is JArray written && written.Count > 0)
                     lines.Add("The sheet files were written before this failed: " + (string)reply["report"]);
@@ -242,7 +190,7 @@ namespace RhinoAlmondBridge
             if (decisions.Count > 0) lines.Add("Almond laser cut, what was decided:");
             foreach (var decision in decisions) lines.Add("  " + (string)decision);
             if (reply["truncated"] != null) lines.Add("  ... " + (string)reply["truncated"]);
-            AddFlags(lines, flags);
+            ManufactureJob.AddFlags(lines, flags);
             AddScaleHint(lines, reply);
             var sheets = reply["sheets"] as JArray ?? new JArray();
             foreach (var sheet in sheets)
@@ -263,18 +211,6 @@ namespace RhinoAlmondBridge
             return lines;
         }
 
-        private static void AddFlags(List<string> lines, JArray flags)
-        {
-            if (flags.Count == 0) return;
-            lines.Add("Needs attention (" + flags.Count + "):");
-            foreach (var flag in flags)
-            {
-                string part = (string)flag["part"];
-                lines.Add("  " + ((string)flag["object"] ?? "object") + (string.IsNullOrEmpty(part) ? "" : " (" + part + ")") +
-                          ": " + (string)flag["fix"]);
-            }
-        }
-
         private static void AddScaleHint(List<string> lines, JObject reply)
         {
             if (reply["scale_hint"] == null || reply["scale_hint"].Type == JTokenType.Null) return;
@@ -282,6 +218,6 @@ namespace RhinoAlmondBridge
                       "(Scale=100 for a 1:100 model).");
         }
 
-        private static string Text(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+        private static string Text(double value) => ManufactureJob.Text(value);
     }
 }

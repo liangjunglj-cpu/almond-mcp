@@ -282,11 +282,22 @@ def cmd_environment(args: argparse.Namespace) -> int:
 
 
 def cmd_laser(args: argparse.Namespace) -> int:
+    """`almond-mcp laser`: the laser-cut engine behind the AlmondLaserCut command in Rhino."""
+    from almond_mcp.manufacture.laser_cut import main as laser
+    return _converse(laser)
+
+
+def cmd_print(args: argparse.Namespace) -> int:
+    """`almond-mcp print`: the 3D-print engine behind the AlmondPrint3D command in Rhino."""
+    from almond_mcp.manufacture.print_3d import main as slicer
+    return _converse(slicer)
+
+
+def _converse(engine) -> int:
     import io
-    from almond_mcp.laser_cut import main as laser
-    # a conversation in JSON lines with the Rhino command (see laser_cut.main); utf-8-sig as in cmd_solve
-    return laser(io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8-sig"),
-                 io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", newline="\n"))
+    # a conversation in JSON lines with the Rhino command (see manufacture.serve); utf-8-sig as in cmd_solve
+    return engine(io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8-sig"),
+                  io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", newline="\n"))
 
 
 def cmd_library(args: argparse.Namespace) -> int:
@@ -325,6 +336,7 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("solve", help="native structural study: JSON on stdin, JSON on stdout")
     sub.add_parser("laser", help="laser-cut engine of the AlmondLaserCut command: JSON lines on stdin and stdout")
+    sub.add_parser("print", help="3D-print engine of the AlmondPrint3D command: JSON lines on stdin and stdout")
     sub.add_parser("environment", help="environment workspace engine (rooms, constructions, studies): JSON on stdin, JSON on stdout")
     codes = sub.add_parser("design-codes", help="list and validate design code profiles")
     codes.add_argument("--json", action="store_true", help="machine-readable listing")
@@ -344,6 +356,7 @@ def main(argv: list[str] | None = None) -> int:
         "audit-assets": cmd_audit_assets,
         "solve": cmd_solve,
         "laser": cmd_laser,
+        "print": cmd_print,
         "environment": cmd_environment,
         "design-codes": cmd_design_codes,
     }

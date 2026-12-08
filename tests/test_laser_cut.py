@@ -16,7 +16,7 @@ REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from almond_mcp import laser_cut as lc  # noqa: E402
+from almond_mcp.manufacture import laser_cut as lc  # noqa: E402
 
 Z = np.array(((1.0, 0, 0), (0, 1.0, 0), (0, 0, 1.0)))            # plan: extrude up
 XZ = np.array(((1.0, 0, 0), (0, 0, 1.0), (0, -1.0, 0)))          # elevation facing -y: extrude along -y
@@ -304,6 +304,51 @@ def test_materials_get_their_own_sheets():
         lc.options(thickness_mm=0)
 
 
+def test_the_material_type_names_the_sheets_and_brings_what_is_known_about_it():
+    job = run(box(0, 0, 0, 80, 50, 3), material="Plywood")
+    assert {s.material.name for s in job.sheets} == {"3mm plywood"}
+    row = job.summary()["materials"][0]
+    assert row["type"] == "plywood" and row["typical_kerf_mm"] == 0.15 and row["kerf_mm"] == 0 and row["sheets"] == 1
+    assert any("kerf not compensated" in line and "0.15 mm" in line for line in job.decisions())
+    assert not job.flags()
+    assert lc.material_kind("Foam board") == lc.material_kind("foamboard") == "foamboard" and lc.material_kind("MDF") == "mdf"
+    with pytest.raises(ValueError, match="plywood"):
+        lc.options(material="granite")
+    assert {s.material.name for s in run(box(0, 0, 0, 80, 50, 3)).sheets} == {"3mm board"}, "the default is unchanged"
+    thick = run(box(0, 0, 0, 80, 50, 12), material="acrylic", thickness_mm=12)
+    assert any("thicker than a laser usually cuts" in f["fix"] and "10 mm" in f["fix"] for f in thick.flags())
+    measured = run(box(0, 0, 0, 80, 50, 3), material="mdf", kerf_mm=0.18)
+    assert not any("kerf not compensated" in line for line in measured.decisions())
+
+
+def test_a_curved_wall_follows_what_the_material_can_do():
+    wall = dict(radius=50, thickness=3, degrees=90, height=40)
+    assert run(arc_wall(**wall), material="plywood").parts[0].slits
+    acrylic = run(arc_wall(**wall), material="acrylic")
+    assert not acrylic.parts[0].slits
+    assert any("does not bend" in f["fix"] and "acrylic" in f["fix"] for f in acrylic.flags())
+    card = run(arc_wall(radius=50, thickness=1, degrees=90, height=40), material="card", thickness_mm=1)
+    assert not card.parts[0].slits and not card.flags()
+    assert any("card bends as it is" in line for line in card.decisions())
+
+
+def test_each_material_row_has_its_own_type_sheet_and_kerf():
+    roof = prism(rect(0, 0, 80, 30), 0, 1, frame=XZ, holes=[rect(20, 10, 40, 20)], layer="Model::Roof", name="roof")
+    floor = box(0, 0, 0, 80, 50, 3, layer="Model::Floor", name="floor")
+    job = run(roof, floor, material="mdf", kerf_mm=0.1, materials=[
+        {"type": "card", "thickness_mm": 1, "kerf_mm": 0.3, "layers": ["roof"], "sheet_width_mm": 210, "sheet_height_mm": 297}])
+    by_name = {s.material.name: s.material for s in job.sheets}
+    assert set(by_name) == {"3mm MDF", "1mm card"}, "a row without a name is named after its type"
+    assert by_name["1mm card"].sheet_mm == (210.0, 297.0) and by_name["3mm MDF"].sheet_mm == (600.0, 300.0)
+    parts = {p.board.solid.name: p for p in job.parts}
+    assert sorted(parts["roof"].size) == pytest.approx([30.3, 80.3], abs=2e-3), "the card's own kerf"
+    assert sorted(parts["floor"].size) == pytest.approx([50.1, 80.1], abs=2e-3), "the job's kerf"
+    rows = {m["name"]: m for m in job.summary()["materials"]}
+    assert rows["1mm card"]["type"] == "card" and rows["1mm card"]["kerf_mm"] == 0.3 and rows["3mm MDF"]["kerf_mm"] == 0.1
+    with pytest.raises(ValueError, match="Unknown material field"):
+        lc.options(materials=[{"type": "card", "thickness_mm": 1, "layers": ["roof"], "colour": "red"}])
+
+
 def test_kerf_grows_outlines_and_shrinks_openings():
     wall = prism(rect(0, 0, 80, 30), 0, 3, frame=XZ, holes=[rect(20, 10, 40, 20)])
     part = run(wall, kerf_mm=0.2).parts[0]
@@ -405,8 +450,15 @@ def test_prepare_laser_cut_reads_prepares_writes_and_bakes(tmp_path):
     assert json.loads(Path(reply["report"]).read_text(encoding="utf-8"))["decisions"]
     assert not list(Path(tempfile.gettempdir()).glob("almond_laser_*")), "work files are removed"
 
+    assert reply["materials"] == [{"name": "3mm board", "type": "board", "thickness_mm": 3.0, "sheet_mm": [600.0, 300.0],
+                                   "kerf_mm": 0.0, "typical_kerf_mm": None, "sheets": 1}]
+
     files_only = json.loads(server.prepare_laser_cut(output_dir=str(tmp_path), add_to_rhino=False))
     assert files_only["status"] == "success" and "rhino" not in files_only and len(bridge.scripts) == 3
+
+    plywood = json.loads(server.prepare_laser_cut(output_dir=str(tmp_path), material="Plywood", add_to_rhino=False))
+    assert plywood["materials"][0]["name"] == "3mm plywood" and plywood["materials"][0]["typical_kerf_mm"] == 0.15
+    assert "granite" in json.loads(server.prepare_laser_cut(material="granite"))["message"]
 
     bad = json.loads(server.prepare_laser_cut(thickness_mm=-1))
     assert bad["status"] == "error" and "thickness_mm" in bad["message"]
@@ -520,7 +572,7 @@ HOST = os.environ.get("ALMOND_ARCHIVE_TEST_HOST")
 
 
 def _host_laser(tmp_path, request, objects=None, command=None):
-    """The bridge's LaserCutEngine (as the command uses it) against a real `almond-mcp laser` process."""
+    """The bridge's ManufactureEngine (as the command uses it) against a real `almond-mcp laser` process."""
     import subprocess
     (tmp_path / "request.json").write_text(json.dumps(request), encoding="utf-8")
     args = [HOST, "--laser", str(tmp_path / "request.json")]

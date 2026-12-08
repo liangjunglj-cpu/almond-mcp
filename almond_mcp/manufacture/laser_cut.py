@@ -22,6 +22,7 @@ The pipeline (docs/laser-cut.md):
 
 ``run`` is the three steps against anything that runs the scripts in Rhino: the bridge for the
 prepare_laser_cut MCP tool, the AlmondLaserCut Rhino command for ``main`` (``almond-mcp laser``).
+Part of Almond's manufacture tools, with ``print_3d`` (docs/manufacture.md).
 
 numpy, shapely and ezdxf only; no Rhino needed for step 2, which is what the tests exercise.
 An independent implementation: it shares no code or data with any other laser-prep plug-in.
@@ -61,6 +62,23 @@ _CLAIM = 0.9           # a board passing this far through another's thickness ru
 _EXPLAINED = 0.6       # below this share of a solid's volume in parts, the solid is flagged
 _COVERED = 0.85        # a face pair this much inside accepted boards is their edge, not a board
 
+# Sheet materials, to name the sheets and to warn early. Rules of thumb for a CO2 laser, not a
+# material database: (name on the sheet, typical kerf in mm, how a curved wall is made, thickest
+# sheet usually cut in one pass in mm). "cut" = living-hinge cuts, "bend" = flexes as it is,
+# "rigid" = neither. The kerf is only reported: compensation is what kerf_mm says.
+MATERIAL_TYPES = {
+    "board": ("board", None, "cut", None),
+    "plywood": ("plywood", 0.15, "cut", 6.0),
+    "mdf": ("MDF", 0.15, "cut", 6.0),
+    "basswood": ("basswood", 0.15, "cut", 6.0),
+    "balsa": ("balsa", 0.2, "rigid", 6.0),
+    "acrylic": ("acrylic", 0.2, "rigid", 10.0),
+    "greyboard": ("greyboard", 0.1, "rigid", 3.0),
+    "cardboard": ("cardboard", 0.15, "rigid", 6.0),
+    "foamboard": ("foam board", 0.4, "rigid", 10.0),
+    "card": ("card", 0.1, "bend", 1.0),
+}
+
 
 # --- options ---------------------------------------------------------------------------------
 
@@ -71,6 +89,32 @@ class Material:
     sheet_mm: tuple
     layers: tuple = ()
     guids: tuple = ()
+    kind: str = "board"      # a key of MATERIAL_TYPES
+    kerf_mm: float = 0.0
+
+    @property
+    def label(self) -> str:
+        return MATERIAL_TYPES[self.kind][0]
+
+    @property
+    def typical_kerf_mm(self) -> float | None:
+        return MATERIAL_TYPES[self.kind][1]
+
+    @property
+    def curves_by(self) -> str:
+        return MATERIAL_TYPES[self.kind][2]
+
+    def notes(self) -> list:
+        """What the material type says about this sheet (flags start with FLAG)."""
+        out = []
+        limit = MATERIAL_TYPES[self.kind][3]
+        if limit is not None and self.thickness_mm > limit + 1e-9:
+            out.append(f"FLAG {self.thickness_mm:g} mm {self.label} is thicker than a laser usually cuts in one "
+                       f"pass (about {limit:g} mm): check the machine, or laminate thinner sheets")
+        if self.typical_kerf_mm is not None and self.kerf_mm == 0:
+            out.append(f"kerf not compensated; a laser takes about {self.typical_kerf_mm:g} mm out of "
+                       f"{self.label} (measure yours and pass kerf_mm for a tight fit)")
+        return out
 
 
 @dataclass
@@ -86,11 +130,17 @@ class Options:
     engrave_marks: bool = True
     hinge_degrees: float = 6.0
     material_name: str = "board"
+    material_kind: str = "board"
     materials: list = field(default_factory=list)
 
     @property
     def default_material(self) -> Material:
-        return Material(self.material_name, self.thickness_mm, tuple(self.sheet_mm))
+        return Material(self.material_name, self.thickness_mm, tuple(self.sheet_mm), kind=self.material_kind,
+                        kerf_mm=self.kerf_mm)
+
+    @property
+    def all_materials(self) -> list:
+        return [self.default_material, *self.materials]
 
 
 def _finite(value, name: str, low: float, high: float) -> float:
@@ -110,10 +160,18 @@ def material_name(value: str) -> str:
     return name
 
 
+def material_kind(value) -> str:
+    """The key of a material type: "MDF", "foam board" and "Foamboard" are all found."""
+    key = re.sub(r"[^a-z0-9]+", "", str(value or "board").lower())
+    if key not in MATERIAL_TYPES:
+        raise ValueError(f"Unknown material {value!r}. Known: {', '.join(MATERIAL_TYPES)}.")
+    return key
+
+
 def options(thickness_mm: float = 3.0, scale: float = 1.0, sheet_width_mm: float = 600.0,
             sheet_height_mm: float = 300.0, spacing_mm: float = 2.0, margin_mm: float = 5.0,
             kerf_mm: float = 0.0, max_layers: int = 4, living_hinges: bool = True,
-            engrave_marks: bool = True, materials: list | None = None) -> Options:
+            engrave_marks: bool = True, materials: list | None = None, material: str = "board") -> Options:
     """Checked options; raises ValueError with a message for the tool reply."""
     out = Options(
         thickness_mm=_finite(thickness_mm, "thickness_mm", 0.2, 50.0),
@@ -129,15 +187,19 @@ def options(thickness_mm: float = 3.0, scale: float = 1.0, sheet_width_mm: float
     out.max_layers = max_layers
     if 2 * out.margin_mm >= min(out.sheet_mm) - 1.0:
         raise ValueError("margin_mm leaves no room on the sheet.")
-    out.material_name = material_name(f"{out.thickness_mm:g}mm board")
+    out.material_kind = material_kind(material)
+    out.material_name = material_name(f"{out.thickness_mm:g}mm {MATERIAL_TYPES[out.material_kind][0]}")
     names = {out.material_name.lower()}
     for row in materials or []:
         if not isinstance(row, dict):
             raise ValueError("Each material must be an object with name and thickness_mm.")
-        unknown = set(row) - {"name", "thickness_mm", "layers", "guids", "sheet_width_mm", "sheet_height_mm"}
+        unknown = set(row) - {"name", "type", "thickness_mm", "kerf_mm", "layers", "guids", "sheet_width_mm",
+                              "sheet_height_mm"}
         if unknown:
             raise ValueError(f"Unknown material field(s): {', '.join(sorted(unknown))}.")
-        name = material_name(row.get("name", ""))
+        kind = material_kind(row.get("type", out.material_kind))
+        thickness = _finite(row.get("thickness_mm"), "thickness_mm", 0.2, 50.0)
+        name = material_name(row.get("name") or f"{thickness:g}mm {MATERIAL_TYPES[kind][0]}")
         if name.lower() in names:
             raise ValueError(f"Material name {name!r} is used twice.")
         names.add(name.lower())
@@ -149,8 +211,8 @@ def options(thickness_mm: float = 3.0, scale: float = 1.0, sheet_width_mm: float
                  _finite(row.get("sheet_height_mm", out.sheet_mm[1]), "sheet_height_mm", 20.0, 10000.0))
         if 2 * out.margin_mm >= min(sheet) - 1.0:
             raise ValueError(f"margin_mm leaves no room on the {name} sheet.")
-        out.materials.append(Material(name, _finite(row.get("thickness_mm"), "thickness_mm", 0.2, 50.0),
-                                      sheet, layers, guids))
+        out.materials.append(Material(name, thickness, sheet, layers, guids, kind=kind,
+                                      kerf_mm=_finite(row.get("kerf_mm", out.kerf_mm), "kerf_mm", 0.0, 2.0)))
     return out
 
 
@@ -715,8 +777,13 @@ def _curved_boards(solid: Solid, material: Material, opts: Options) -> list:
             layers = max(1, round(d_model / t))
             board.notes.append(f"modelled {d_model:.2f} mm thick, cut from one {t:g} mm sheet"
                                + (" (a curved wall is not laminated)" if layers > 1 else ""))
-        if opts.living_hinges:
+        if opts.living_hinges and material.curves_by == "cut":
             _living_hinge(board, mid, closed, opts)
+        elif material.curves_by == "bend":
+            board.notes.append(f"no hinge cuts: {material.label} bends as it is")
+        elif opts.living_hinges:
+            board.notes.append(f"FLAG {material.label} does not bend and a living hinge in it breaks: no hinge "
+                               f"cuts were added. Facet the wall, or cut it from a material that bends")
         boards.append(board)
     return boards
 
@@ -1045,8 +1112,8 @@ def make_parts(boards: list, opts: Options) -> list:
         if mirror:   # seen from the other face
             shape = affinity.scale(shape, xfact=-1, origin=(0, 0))
             extras = [affinity.scale(e, xfact=-1, origin=(0, 0)) for e in extras]
-        if opts.kerf_mm > 0:
-            shape = _clean(shape.buffer(opts.kerf_mm / 2, join_style="mitre"))
+        if board.material.kerf_mm > 0:
+            shape = _clean(shape.buffer(board.material.kerf_mm / 2, join_style="mitre"))
             shape = max(_polys(shape), key=lambda p: p.area)
         shape, extras = _lay_flat(shape, extras)
         part = Part(label=label, board=board, shape=shape, engrave=extras[:len(lines)],
@@ -1204,8 +1271,16 @@ class Job:
     sheets: list
     solid_notes: dict   # solid index -> notes
 
+    def used_materials(self) -> list:
+        named = {b.material.name for b in self.boards} | {s.material.name for s in self.sheets}
+        return [m for m in self.opts.all_materials if m.name in named]
+
     def flags(self) -> list:
         out = []
+        for mat in self.used_materials():
+            for note in mat.notes():
+                if note.startswith("FLAG "):
+                    out.append({"object_id": None, "object": mat.name, "part": None, "fix": note[5:]})
         for solid in self.solids:
             for note in self.solid_notes.get(solid.index, []):
                 if note.startswith("FLAG "):
@@ -1227,6 +1302,11 @@ class Job:
     def decisions(self) -> list:
         """One line per decision taken, in reading order."""
         out = []
+        for mat in self.used_materials():
+            out.append(f"{mat.name}: {mat.label}, {mat.thickness_mm:g} mm, sheets {mat.sheet_mm[0]:g} x "
+                       f"{mat.sheet_mm[1]:g} mm" + (f", kerf {mat.kerf_mm:g} mm" if mat.kerf_mm else ""))
+            for note in mat.notes():
+                out.append("  " + note.removeprefix("FLAG "))
         for solid in self.solids:
             mine = [b for b in self.boards if b.solid is solid]
             labels = ", ".join(b.label for b in mine if b.label)
@@ -1262,7 +1342,13 @@ class Job:
         sheets = [{"material": s.material.name, "sheet": s.index, "size_mm": [round(v, 1) for v in s.size],
                    "oversize": s.oversize, "used": round(s.used_share, 3),
                    "parts": sorted({p.label for p, *_ in s.placed})} for s in self.sheets]
-        return {"parts": parts, "sheets": sheets, "joints": len(self.joints), "flags": self.flags(),
+        materials = [{"name": m.name, "type": m.kind, "thickness_mm": m.thickness_mm,
+                      "sheet_mm": [round(v, 1) for v in m.sheet_mm], "kerf_mm": m.kerf_mm,
+                      "typical_kerf_mm": m.typical_kerf_mm,
+                      "sheets": sum(1 for s in self.sheets if s.material.name == m.name)}
+                     for m in self.used_materials()]
+        return {"materials": materials, "parts": parts, "sheets": sheets, "joints": len(self.joints),
+                "flags": self.flags(),
                 "decisions": self.decisions(), "scale_hint": self.scale_hint()}
 
     def scale_hint(self) -> str | None:
@@ -1357,7 +1443,7 @@ using Rhino;
 using Rhino.Geometry;
 using Rhino.DocObjects;
 
-// Almond laser cut, step 1 (almond_mcp/laser_cut.py): writes the chosen solids as faces in model
+// Almond laser cut, step 1 (almond_mcp/manufacture/laser_cut.py): writes the chosen solids as faces in model
 // millimetres. Planar faces: outward normal and boundary loops. Curved faces: surface normals on a
 // grid, a line of points along each surface direction, and the loops. Changes nothing in the document.
 public class Script
@@ -1581,7 +1667,7 @@ using Rhino;
 using Rhino.Geometry;
 using Rhino.DocObjects;
 
-// Almond laser cut, step 3 (almond_mcp/laser_cut.py): adds the nested sheets (cut size) and the 3D
+// Almond laser cut, step 3 (almond_mcp/manufacture/laser_cut.py): adds the nested sheets (cut size) and the 3D
 // copy of the cut boards (model size) on @@ROOT@@::<material>::CUT / ENGRAVE / LABEL / SHEET /
 // ASSEMBLY layers, one group per part. Replaces the earlier laser output when asked.
 public class Script
@@ -1625,10 +1711,12 @@ public class Script
         int deleted = 0;
         if (@@REPLACE@@)
         {
-            var old = new List<Guid>();
-            foreach (var o in doc.Objects)
-                if (!string.IsNullOrEmpty(o.Attributes.GetUserString("almond:laser"))) old.Add(o.Id);
-            foreach (var id in old) if (doc.Objects.Delete(id, true)) deleted++;
+            // everything an earlier run added, also what has since been hidden, locked or put on a layer that is off
+            var every = new ObjectEnumeratorSettings { NormalObjects = true, LockedObjects = true, HiddenObjects = true,
+                                                       DeletedObjects = false, IncludeLights = false, VisibleFilter = false };
+            var old = doc.Objects.GetObjectList(every)
+                .Where(o => !string.IsNullOrEmpty(o.Attributes.GetUserString("almond:laser"))).ToList();
+            foreach (var o in old) if (doc.Objects.Delete(o, true, true)) deleted++;
         }
         var colours = new Dictionary<string, int[]> { @@COLOURS@@ };
         var layers = new Dictionary<string, int>();
@@ -1735,12 +1823,12 @@ def bake_script(in_path: str, report_path: str, run_id: str, z_mm: float = 0.0, 
 # --- the whole job against a Rhino that runs scripts ---------------------------------------------
 
 PROTOCOL = 1   # of the ``almond-mcp laser`` conversation with the Rhino command
-_REQUEST = ("guids", "thickness_mm", "scale", "sheet_width_mm", "sheet_height_mm", "spacing_mm", "kerf_mm",
+_REQUEST = ("guids", "material", "thickness_mm", "scale", "sheet_width_mm", "sheet_height_mm", "spacing_mm", "kerf_mm",
             "materials", "max_layers", "living_hinges", "engrave_marks", "assembly_preview", "add_to_rhino",
             "replace", "output_dir")
 
 
-def run(execute, *, guids: list | None = None, thickness_mm: float = 3.0, scale: float = 1.0,
+def run(execute, *, guids: list | None = None, material: str = "board", thickness_mm: float = 3.0, scale: float = 1.0,
         sheet_width_mm: float = 600.0, sheet_height_mm: float = 300.0, spacing_mm: float = 2.0,
         kerf_mm: float = 0.0, materials: list | None = None, max_layers: int = 4, living_hinges: bool = True,
         engrave_marks: bool = True, assembly_preview: bool = True, add_to_rhino: bool = True,
@@ -1759,7 +1847,7 @@ def run(execute, *, guids: list | None = None, thickness_mm: float = 3.0, scale:
         opts = options(thickness_mm=thickness_mm, scale=scale, sheet_width_mm=sheet_width_mm,
                        sheet_height_mm=sheet_height_mm, spacing_mm=spacing_mm, kerf_mm=kerf_mm,
                        max_layers=max_layers, living_hinges=living_hinges, engrave_marks=engrave_marks,
-                       materials=materials)
+                       materials=materials, material=material)
         if guids is not None and not isinstance(guids, (list, tuple)):
             raise ValueError("guids must be a list.")
         if not isinstance(output_dir, str):
@@ -1821,6 +1909,7 @@ def run(execute, *, guids: list | None = None, thickness_mm: float = 3.0, scale:
         "status": "success",
         "parts": len(job.parts),
         "pieces_to_cut": sum(p.quantity for p in job.parts),
+        "materials": summary["materials"],
         "sheets": summary["sheets"],
         "joints": summary["joints"],
         "flags": summary["flags"],
@@ -1851,39 +1940,6 @@ def run(execute, *, guids: list | None = None, thickness_mm: float = 3.0, scale:
 
 
 def main(stdin, stdout) -> int:
-    """``almond-mcp laser``: the engine behind the AlmondLaserCut command in Rhino.
-
-    The command starts this process and they talk in JSON lines. One request line comes in on
-    stdin (the arguments of ``run``, or {"ping": true}). Each {"step": "run", "what", "script"}
-    line going out asks the command to run that C# script in Rhino and to answer with one line,
-    {"status": "success"} or {"status": "error", "message"}. {"step": "done", ...} is the reply
-    and ends the conversation. Every line going out carries "protocol".
-    """
-    def say(message: dict) -> None:
-        stdout.write(json.dumps({"protocol": PROTOCOL, **message}, allow_nan=False) + "\n")
-        stdout.flush()
-
-    def execute(script: str, what: str) -> dict:
-        say({"step": "run", "what": what, "script": script})
-        line = stdin.readline()
-        if not line.strip():
-            raise RuntimeError("Rhino stopped answering.")
-        answer = json.loads(line.lstrip("\ufeff"))
-        return answer if isinstance(answer, dict) else {"status": "error", "message": "Rhino sent no result."}
-
-    try:
-        request = json.loads(stdin.readline().lstrip("\ufeff") or "{}")
-        if not isinstance(request, dict):
-            raise ValueError("The request must be a JSON object.")
-    except ValueError as exc:
-        say({"step": "done", "status": "error", "version": __version__, "message": f"Bad request: {exc}"})
-        return 1
-    if request.get("ping"):
-        say({"step": "done", "status": "ok", "version": __version__})
-        return 0
-    try:
-        reply = run(execute, **{key: request[key] for key in _REQUEST if key in request})
-    except Exception as exc:   # the command is waiting for a line: it always gets one
-        reply = {"status": "error", "message": f"Laser-cut preparation failed: {exc}"}
-    say({"step": "done", "version": __version__, **reply})
-    return 0 if reply["status"] == "success" else 1
+    """``almond-mcp laser``: the engine behind the AlmondLaserCut command in Rhino (see manufacture.serve)."""
+    from almond_mcp.manufacture import serve
+    return serve(run, _REQUEST, PROTOCOL, "Laser-cut preparation", stdin, stdout)
