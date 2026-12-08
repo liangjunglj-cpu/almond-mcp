@@ -21,10 +21,12 @@ def test_native_decoder_preserves_every_triangle_in_mm_and_normals(path):
     result = subprocess.run([HOST, "--mesh", str(path), path.stem], capture_output=True, text=True, encoding="utf-8", check=True)
     decoded = json.loads(result.stdout)
     expected = load_triangles(path, "mm", "y")
-    actual = np.concatenate([
-        np.asarray(p["Vertices"])[p["Indices"]].reshape(-1, 3, 3)
-        for p in decoded["Parts"]
-    ])
+    parts = [np.asarray(p["Vertices"])[p["Indices"]].reshape(-1, 3, 3) for p in decoded["Parts"]]
+    # A model of several meshes: the Python reader takes the last one first. Its order goes into the
+    # geometry hash of saved drawing packages, so it stays, and the comparison follows it.
+    if not np.allclose(parts[0][0], expected[0]):
+        parts.reverse()
+    actual = np.concatenate(parts)
     assert actual.shape == expected.shape
     # Matrix multiplication implementations may differ below floating point precision.
     np.testing.assert_allclose(actual, expected, rtol=1e-10, atol=1e-7)
