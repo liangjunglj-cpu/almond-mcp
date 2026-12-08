@@ -53,6 +53,15 @@ Two pieces work together:
 
 ## What's new
 
+### Unreleased
+
+- **Clean blocks for drawings.** `place_clean_block` places 46 library objects as native Rhino
+  blocks (closed parts on shared, lineweighted layers) instead of meshes, so Make2D gives clean
+  lines. `draw_clean_block` draws a placed block as plan and elevations at a chosen scale.
+  See [GeneratedAssetfiles/README.md](GeneratedAssetfiles/README.md#clean-blocks-for-drawings).
+- **16 new furniture models** (beds, wardrobes, kitchen units, sofas, tables), modelled by
+  Almond's own scripts: the library is now 160 models.
+
 ### 0.8.0
 
 > **Structural Validation (native engine) is stable from 0.8.0; Climate, Rooms & Comfort

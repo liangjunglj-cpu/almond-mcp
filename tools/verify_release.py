@@ -122,7 +122,7 @@ def verify(wheel: Path, sdist: Path | None = None, stage_models: Path | None = N
         if model_files:
             raise ValueError(f"Wheel must contain no generated model files (they are release assets): {model_files[:5]}")
         for filename in ("manifest.json", "catalogue.json", "provenance.json", "source-register.json",
-                         "structural-loads.json", "passport.schema.json", "README.md"):
+                         "structural-loads.json", "clean_blocks.json", "passport.schema.json", "README.md"):
             if prefix + filename not in names:
                 raise ValueError(f"Generated library file missing from the wheel: {filename}")
         with tempfile.TemporaryDirectory(prefix="almond-release-audit-") as tmp, \
@@ -204,7 +204,7 @@ def verify(wheel: Path, sdist: Path | None = None, stage_models: Path | None = N
             archive_catalogue = AssetRepository({"generated": generated, "drafting": drafts,
                                                 "drawing": Path(tmp) / "almond_mcp/data/DrawingAssetfiles"})
             counts = archive_catalogue.catalogue()["counts"]
-            if counts != {"assets":151, "models":144, "elements":7, "drawing_packages":10, "views":60}:
+            if counts != {"assets":167, "models":160, "elements":7, "drawing_packages":10, "views":60}:
                 raise ValueError(f"Unified archive coverage changed: {counts}")
             for filename in ("index.html", "style.css", "app.js", "karamba.js", "karamba-help.js", "panel-theme.js", "panel.css", "analysis-view.mjs", "environment.js", "environment.css", "favicon.svg", "vendor/model-viewer.min.js", "vendor/LICENSE", "vendor/THIRD-PARTY-LICENSES.txt", "vendor/version.json"):
                 if "almond_mcp/library_ui/" + filename not in names:

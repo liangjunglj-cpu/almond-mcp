@@ -1,0 +1,212 @@
+{
+  "schema_version": 1,
+  "asset_id": "gen-bed-queen-1",
+  "library_id": "generated_assets",
+  "name": "Bed, queen (oak frame, 1500 x 2000 mattress, duvet and two pillows)",
+  "source_app": "almond",
+  "source_units": "m",
+  "file": "gen-bed-queen-1.glb",
+  "dimensions_mm": {
+    "width": 1588.4,
+    "depth": 2096.4,
+    "height": 1000.0
+  },
+  "spatial": {
+    "metadata_version": 1,
+    "units": "mm",
+    "anchor": "bottom_center",
+    "support_plane": "floor",
+    "bounds_source": "measured_from_normalised_glb",
+    "geometry_bounds_status": "measured",
+    "local_aabb": {
+      "min": [
+        -794.2,
+        -1048.2,
+        0.0
+      ],
+      "max": [
+        794.2,
+        1048.2,
+        1000.0
+      ]
+    },
+    "footprint": [
+      [
+        -794.2,
+        -1048.2
+      ],
+      [
+        794.2,
+        -1048.2
+      ],
+      [
+        794.2,
+        1048.2
+      ],
+      [
+        -794.2,
+        1048.2
+      ]
+    ],
+    "clearance_mm": {
+      "front": 700,
+      "back": 0,
+      "left": 600,
+      "right": 600
+    },
+    "collision_shape": "oriented_box",
+    "placement_priority": "primary"
+  },
+  "materials": [
+    {
+      "material_id": "fabric-linen",
+      "objects": [
+        "gen-bed-queen-1_part1"
+      ]
+    },
+    {
+      "material_id": "wood-oak",
+      "objects": [
+        "gen-bed-queen-1_part2"
+      ]
+    }
+  ],
+  "object_count": 2,
+  "license": "CC-BY-4.0",
+  "passport": {
+    "schema_version": 1,
+    "asset_id": "gen-bed-queen-1",
+    "library_id": "generated_assets",
+    "name": "Bed, queen (oak frame, 1500 x 2000 mattress, duvet and two pillows)",
+    "category": "bed",
+    "tags": [
+      "bed",
+      "queen",
+      "double",
+      "bedroom",
+      "mattress",
+      "furniture"
+    ],
+    "dimensions_mm": {
+      "width": 1588.4,
+      "depth": 2096.4,
+      "height": 1000.0
+    },
+    "nominal_dimensions_mm": {
+      "width": 1588.4,
+      "depth": 2096.4,
+      "height": 1000.0
+    },
+    "coordinate_convention": {
+      "contract_axes": "X width, Y depth, Z up",
+      "glb_axes": "X width, Y up, Z depth",
+      "glb_numeric_units": "mm",
+      "contract_units": "mm",
+      "note": "Legacy Almond GLBs use numeric millimetres; generic glTF readers assume metres. Apply 0.001 outside the Almond import workflow."
+    },
+    "spatial": {
+      "metadata_version": 1,
+      "units": "mm",
+      "anchor": "bottom_center",
+      "support_plane": "floor",
+      "bounds_source": "measured_from_normalised_glb",
+      "geometry_bounds_status": "measured",
+      "local_aabb": {
+        "min": [
+          -794.2,
+          -1048.2,
+          0.0
+        ],
+        "max": [
+          794.2,
+          1048.2,
+          1000.0
+        ]
+      },
+      "footprint": [
+        [
+          -794.2,
+          -1048.2
+        ],
+        [
+          794.2,
+          -1048.2
+        ],
+        [
+          794.2,
+          1048.2
+        ],
+        [
+          -794.2,
+          1048.2
+        ]
+      ],
+      "clearance_mm": {
+        "front": 700,
+        "back": 0,
+        "left": 600,
+        "right": 600
+      },
+      "collision_shape": "oriented_box",
+      "placement_priority": "primary"
+    },
+    "materials": [
+      {
+        "material_id": "fabric-linen",
+        "objects": [
+          "gen-bed-queen-1_part1"
+        ]
+      },
+      {
+        "material_id": "wood-oak",
+        "objects": [
+          "gen-bed-queen-1_part2"
+        ]
+      }
+    ],
+    "provenance": {
+      "type": "parametric",
+      "format": "glb",
+      "generator": "almond_parametric",
+      "parameters": {
+        "prompt": "Bed, queen: oak frame, 1500 x 2000 mattress, duvet and two pillows.",
+        "definition": "tools/authored_blocks/furniture.py#bed_queen",
+        "definition_sha256": "8da3cac5a78c4cdcfa107dda0a9a56382da073bcf779885ebf3007ff81a0fcc3",
+        "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+        "generated_at": "2026-12-07"
+      }
+    },
+    "usage": {
+      "suggested_rooms": [
+        "bedroom"
+      ],
+      "basis": "category_and_label_heuristic",
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "intended_use": [
+        "visualisation",
+        "concept_layout"
+      ],
+      "clearance_basis": "authored_design_allowance_not_code_certification"
+    },
+    "quality": {
+      "dimension_basis": "measured_normalised_geometry",
+      "plan_dimension_deviation": 0.0,
+      "triangle_count": 24336,
+      "topology_review": "not_performed",
+      "warnings": [
+        "Generated representation; not a manufacturer-verified product."
+      ]
+    },
+    "rights": {
+      "model_license": "CC-BY-4.0",
+      "metadata_license": "MIT",
+      "attribution": "Almond generated asset library (github.com/liangjunglj-cpu/almond-mcp)"
+    }
+  },
+  "model_sha256": "776C5A4A51D26366C33518FE1697BDD25AC6752D6FE92BB62A392C3303A7AC21"
+}

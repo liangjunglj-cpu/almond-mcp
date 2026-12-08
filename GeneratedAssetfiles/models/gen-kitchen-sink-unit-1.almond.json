@@ -1,0 +1,235 @@
+{
+  "schema_version": 1,
+  "asset_id": "gen-kitchen-sink-unit-1",
+  "library_id": "generated_assets",
+  "name": "Kitchen sink unit (1000 module, undermounted bowl and tap)",
+  "source_app": "almond",
+  "source_units": "m",
+  "file": "gen-kitchen-sink-unit-1.glb",
+  "dimensions_mm": {
+    "width": 1000.0,
+    "depth": 620.0,
+    "height": 1202.0
+  },
+  "spatial": {
+    "metadata_version": 1,
+    "units": "mm",
+    "anchor": "bottom_center",
+    "support_plane": "floor",
+    "bounds_source": "measured_from_normalised_glb",
+    "geometry_bounds_status": "measured",
+    "local_aabb": {
+      "min": [
+        -500.0,
+        -310.0,
+        0.0
+      ],
+      "max": [
+        500.0,
+        310.0,
+        1202.0
+      ]
+    },
+    "footprint": [
+      [
+        -500.0,
+        -310.0
+      ],
+      [
+        500.0,
+        -310.0
+      ],
+      [
+        500.0,
+        310.0
+      ],
+      [
+        -500.0,
+        310.0
+      ]
+    ],
+    "clearance_mm": {
+      "front": 1000,
+      "back": 0,
+      "left": 0,
+      "right": 0
+    },
+    "collision_shape": "oriented_box",
+    "placement_priority": "fixed"
+  },
+  "materials": [
+    {
+      "material_id": "aluminium-anodized",
+      "objects": [
+        "gen-kitchen-sink-unit-1_part1"
+      ]
+    },
+    {
+      "material_id": "plaster-white",
+      "objects": [
+        "gen-kitchen-sink-unit-1_part2"
+      ]
+    },
+    {
+      "material_id": "steel-painted-charcoal",
+      "objects": [
+        "gen-kitchen-sink-unit-1_part3"
+      ]
+    },
+    {
+      "material_id": "stone-granite-paving",
+      "objects": [
+        "gen-kitchen-sink-unit-1_part4"
+      ]
+    }
+  ],
+  "object_count": 4,
+  "license": "CC-BY-4.0",
+  "passport": {
+    "schema_version": 1,
+    "asset_id": "gen-kitchen-sink-unit-1",
+    "library_id": "generated_assets",
+    "name": "Kitchen sink unit (1000 module, undermounted bowl and tap)",
+    "category": "storage",
+    "tags": [
+      "kitchen",
+      "sink",
+      "base unit",
+      "cabinet",
+      "tap"
+    ],
+    "dimensions_mm": {
+      "width": 1000.0,
+      "depth": 620.0,
+      "height": 1202.0
+    },
+    "nominal_dimensions_mm": {
+      "width": 1000.0,
+      "depth": 620.0,
+      "height": 1202.0
+    },
+    "coordinate_convention": {
+      "contract_axes": "X width, Y depth, Z up",
+      "glb_axes": "X width, Y up, Z depth",
+      "glb_numeric_units": "mm",
+      "contract_units": "mm",
+      "note": "Legacy Almond GLBs use numeric millimetres; generic glTF readers assume metres. Apply 0.001 outside the Almond import workflow."
+    },
+    "spatial": {
+      "metadata_version": 1,
+      "units": "mm",
+      "anchor": "bottom_center",
+      "support_plane": "floor",
+      "bounds_source": "measured_from_normalised_glb",
+      "geometry_bounds_status": "measured",
+      "local_aabb": {
+        "min": [
+          -500.0,
+          -310.0,
+          0.0
+        ],
+        "max": [
+          500.0,
+          310.0,
+          1202.0
+        ]
+      },
+      "footprint": [
+        [
+          -500.0,
+          -310.0
+        ],
+        [
+          500.0,
+          -310.0
+        ],
+        [
+          500.0,
+          310.0
+        ],
+        [
+          -500.0,
+          310.0
+        ]
+      ],
+      "clearance_mm": {
+        "front": 1000,
+        "back": 0,
+        "left": 0,
+        "right": 0
+      },
+      "collision_shape": "oriented_box",
+      "placement_priority": "fixed"
+    },
+    "materials": [
+      {
+        "material_id": "aluminium-anodized",
+        "objects": [
+          "gen-kitchen-sink-unit-1_part1"
+        ]
+      },
+      {
+        "material_id": "plaster-white",
+        "objects": [
+          "gen-kitchen-sink-unit-1_part2"
+        ]
+      },
+      {
+        "material_id": "steel-painted-charcoal",
+        "objects": [
+          "gen-kitchen-sink-unit-1_part3"
+        ]
+      },
+      {
+        "material_id": "stone-granite-paving",
+        "objects": [
+          "gen-kitchen-sink-unit-1_part4"
+        ]
+      }
+    ],
+    "provenance": {
+      "type": "parametric",
+      "format": "glb",
+      "generator": "almond_parametric",
+      "parameters": {
+        "prompt": "Kitchen sink unit: 1000 module, undermounted bowl and tap.",
+        "definition": "tools/authored_blocks/furniture.py#kitchen_sink",
+        "definition_sha256": "cc3cc27e1821c670fbe124ab6871330d62c78c2cad2c86f0e8d720ebf8d9e8a3",
+        "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+        "generated_at": "2026-12-07"
+      }
+    },
+    "usage": {
+      "suggested_rooms": [
+        "kitchen"
+      ],
+      "basis": "category_and_label_heuristic",
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "intended_use": [
+        "visualisation",
+        "concept_layout"
+      ],
+      "clearance_basis": "authored_design_allowance_not_code_certification"
+    },
+    "quality": {
+      "dimension_basis": "measured_normalised_geometry",
+      "plan_dimension_deviation": 0.0,
+      "triangle_count": 1508,
+      "topology_review": "not_performed",
+      "warnings": [
+        "Generated representation; not a manufacturer-verified product."
+      ]
+    },
+    "rights": {
+      "model_license": "CC-BY-4.0",
+      "metadata_license": "MIT",
+      "attribution": "Almond generated asset library (github.com/liangjunglj-cpu/almond-mcp)"
+    }
+  },
+  "model_sha256": "A33E21761D5F5079130B335287B95EFAF0FD432B76143E1A4E91BF7B6706D7D9"
+}

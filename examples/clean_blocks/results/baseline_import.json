@@ -1,0 +1,4 @@
+[{"id":"gen-dining-table-rect-1","import_ok":true,"objects":1,"types":"Mesh","scale":0.00100,"verts":9868,"faces":4347,"ngons":0,"disjoint_pieces":9,"naked_edges":35,"nonmanifold_edges":0,"bbox":[1536.0,822.0,750.0],"x_offset":0},
+{"id":"gen-dining-chair-1","import_ok":true,"objects":1,"types":"Mesh","scale":0.00100,"verts":10551,"faces":4295,"ngons":0,"disjoint_pieces":12,"naked_edges":104,"nonmanifold_edges":5,"bbox":[462.3,566.0,900.0],"x_offset":2536},
+{"id":"gen-sofa-3-seat-1","import_ok":true,"objects":1,"types":"Mesh","scale":0.00100,"verts":11685,"faces":4087,"ngons":0,"disjoint_pieces":14,"naked_edges":137,"nonmanifold_edges":0,"bbox":[2346.1,982.9,850.0],"x_offset":3998.3},
+{"id":"gen-lounge-chair-bent-plywood-1","import_ok":true,"objects":1,"types":"Mesh","scale":0.00100,"verts":40942,"faces":79999,"ngons":0,"disjoint_pieces":142,"naked_edges":3358,"nonmanifold_edges":1,"bbox":[564.6,910.7,640.0],"x_offset":7344.4}]

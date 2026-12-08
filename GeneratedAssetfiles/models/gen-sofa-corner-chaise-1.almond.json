@@ -1,0 +1,213 @@
+{
+  "schema_version": 1,
+  "asset_id": "gen-sofa-corner-chaise-1",
+  "library_id": "generated_assets",
+  "name": "Sofa, corner with chaise (three back cushions, chaise on the right)",
+  "source_app": "almond",
+  "source_units": "m",
+  "file": "gen-sofa-corner-chaise-1.glb",
+  "dimensions_mm": {
+    "width": 2706.8,
+    "depth": 1691.8,
+    "height": 851.2
+  },
+  "spatial": {
+    "metadata_version": 1,
+    "units": "mm",
+    "anchor": "bottom_center",
+    "support_plane": "floor",
+    "bounds_source": "measured_from_normalised_glb",
+    "geometry_bounds_status": "measured",
+    "local_aabb": {
+      "min": [
+        -1353.4,
+        -845.9,
+        0.0
+      ],
+      "max": [
+        1353.4,
+        845.9,
+        851.2
+      ]
+    },
+    "footprint": [
+      [
+        -1353.4,
+        -845.9
+      ],
+      [
+        1353.4,
+        -845.9
+      ],
+      [
+        1353.4,
+        845.9
+      ],
+      [
+        -1353.4,
+        845.9
+      ]
+    ],
+    "clearance_mm": {
+      "front": 500,
+      "back": 0,
+      "left": 0,
+      "right": 0
+    },
+    "collision_shape": "oriented_box",
+    "placement_priority": "primary"
+  },
+  "materials": [
+    {
+      "material_id": "fabric-linen",
+      "objects": [
+        "gen-sofa-corner-chaise-1_part1"
+      ]
+    },
+    {
+      "material_id": "steel-painted-charcoal",
+      "objects": [
+        "gen-sofa-corner-chaise-1_part2"
+      ]
+    }
+  ],
+  "object_count": 2,
+  "license": "CC-BY-4.0",
+  "passport": {
+    "schema_version": 1,
+    "asset_id": "gen-sofa-corner-chaise-1",
+    "library_id": "generated_assets",
+    "name": "Sofa, corner with chaise (three back cushions, chaise on the right)",
+    "category": "seating",
+    "tags": [
+      "sofa",
+      "sectional",
+      "corner",
+      "chaise",
+      "couch",
+      "seating",
+      "living room"
+    ],
+    "dimensions_mm": {
+      "width": 2706.8,
+      "depth": 1691.8,
+      "height": 851.2
+    },
+    "nominal_dimensions_mm": {
+      "width": 2706.9,
+      "depth": 1691.9,
+      "height": 851.2
+    },
+    "coordinate_convention": {
+      "contract_axes": "X width, Y depth, Z up",
+      "glb_axes": "X width, Y up, Z depth",
+      "glb_numeric_units": "mm",
+      "contract_units": "mm",
+      "note": "Legacy Almond GLBs use numeric millimetres; generic glTF readers assume metres. Apply 0.001 outside the Almond import workflow."
+    },
+    "spatial": {
+      "metadata_version": 1,
+      "units": "mm",
+      "anchor": "bottom_center",
+      "support_plane": "floor",
+      "bounds_source": "measured_from_normalised_glb",
+      "geometry_bounds_status": "measured",
+      "local_aabb": {
+        "min": [
+          -1353.4,
+          -845.9,
+          0.0
+        ],
+        "max": [
+          1353.4,
+          845.9,
+          851.2
+        ]
+      },
+      "footprint": [
+        [
+          -1353.4,
+          -845.9
+        ],
+        [
+          1353.4,
+          -845.9
+        ],
+        [
+          1353.4,
+          845.9
+        ],
+        [
+          -1353.4,
+          845.9
+        ]
+      ],
+      "clearance_mm": {
+        "front": 500,
+        "back": 0,
+        "left": 0,
+        "right": 0
+      },
+      "collision_shape": "oriented_box",
+      "placement_priority": "primary"
+    },
+    "materials": [
+      {
+        "material_id": "fabric-linen",
+        "objects": [
+          "gen-sofa-corner-chaise-1_part1"
+        ]
+      },
+      {
+        "material_id": "steel-painted-charcoal",
+        "objects": [
+          "gen-sofa-corner-chaise-1_part2"
+        ]
+      }
+    ],
+    "provenance": {
+      "type": "parametric",
+      "format": "glb",
+      "generator": "almond_parametric",
+      "parameters": {
+        "prompt": "Sofa, corner with chaise: three back cushions, chaise on the right.",
+        "definition": "tools/authored_blocks/furniture.py#sofa_corner",
+        "definition_sha256": "dc37d5fe230bca025d88f4f4973c64e78b2682f8f04455d684c737ff728b45bb",
+        "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+        "generated_at": "2026-12-07"
+      }
+    },
+    "usage": {
+      "suggested_rooms": [
+        "living_room"
+      ],
+      "basis": "category_and_label_heuristic",
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "intended_use": [
+        "visualisation",
+        "concept_layout"
+      ],
+      "clearance_basis": "authored_design_allowance_not_code_certification"
+    },
+    "quality": {
+      "dimension_basis": "measured_normalised_geometry",
+      "plan_dimension_deviation": 0.0,
+      "triangle_count": 45120,
+      "topology_review": "not_performed",
+      "warnings": [
+        "Generated representation; not a manufacturer-verified product."
+      ]
+    },
+    "rights": {
+      "model_license": "CC-BY-4.0",
+      "metadata_license": "MIT",
+      "attribution": "Almond generated asset library (github.com/liangjunglj-cpu/almond-mcp)"
+    }
+  },
+  "model_sha256": "149E86082FB15E7D147AF1ACF06521530B74E2E192298BAE1D3075C06FB8D404"
+}

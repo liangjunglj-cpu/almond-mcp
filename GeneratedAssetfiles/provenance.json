@@ -14476,6 +14476,118 @@
           ]
         }
       }
+    },
+    "gen-bed-single-1": {
+      "generator": "almond_parametric",
+      "definition": "tools/authored_blocks/furniture.py#bed_single",
+      "definition_sha256": "9d6dfe69870bd1414ff03d377c95af92b3ec7e1418aa6d3334472b35e23b14ed",
+      "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+      "generated_at": "2026-12-07"
+    },
+    "gen-bed-queen-1": {
+      "generator": "almond_parametric",
+      "definition": "tools/authored_blocks/furniture.py#bed_queen",
+      "definition_sha256": "8da3cac5a78c4cdcfa107dda0a9a56382da073bcf779885ebf3007ff81a0fcc3",
+      "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+      "generated_at": "2026-12-07"
+    },
+    "gen-bedside-table-1": {
+      "generator": "almond_parametric",
+      "definition": "tools/authored_blocks/furniture.py#bedside_table",
+      "definition_sha256": "b838a3b7b65cc0b953bc21d4c5c99e26ad6a83254fe7160b373dde61aed06458",
+      "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+      "generated_at": "2026-12-07"
+    },
+    "gen-wardrobe-sliding-1": {
+      "generator": "almond_parametric",
+      "definition": "tools/authored_blocks/furniture.py#wardrobe_sliding",
+      "definition_sha256": "902d07df87a22cfa5e6913390ac69fedecaf1d7f4190d9fd7354f2e8489d1cb6",
+      "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+      "generated_at": "2026-12-07"
+    },
+    "gen-dresser-6-drawer-1": {
+      "generator": "almond_parametric",
+      "definition": "tools/authored_blocks/furniture.py#dresser",
+      "definition_sha256": "0db66ce2c91301b1fb394b2d69eff429774a77b55e9f009edc2891fbfa4d5241",
+      "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+      "generated_at": "2026-12-07"
+    },
+    "gen-armchair-upholstered-1": {
+      "generator": "almond_parametric",
+      "definition": "tools/authored_blocks/furniture.py#armchair_upholstered",
+      "definition_sha256": "41e701866ce93ad87ba400ab5559878c2a4aaeb87381903af8cdd2f7fcf4d3f7",
+      "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+      "generated_at": "2026-12-07"
+    },
+    "gen-sofa-corner-chaise-1": {
+      "generator": "almond_parametric",
+      "definition": "tools/authored_blocks/furniture.py#sofa_corner",
+      "definition_sha256": "dc37d5fe230bca025d88f4f4973c64e78b2682f8f04455d684c737ff728b45bb",
+      "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+      "generated_at": "2026-12-07"
+    },
+    "gen-coffee-table-rect-1": {
+      "generator": "almond_parametric",
+      "definition": "tools/authored_blocks/furniture.py#coffee_table_rect",
+      "definition_sha256": "3286f684e3b77f03e94d8d500b39ebb80575dea7977bb6bd0d9c41802f2a7715",
+      "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+      "generated_at": "2026-12-07"
+    },
+    "gen-bookcase-tall-1": {
+      "generator": "almond_parametric",
+      "definition": "tools/authored_blocks/furniture.py#bookcase",
+      "definition_sha256": "5300b0ce31b81ce9b16ba8bb8cef2805dde3afce12e643b194f77dd0b398ac43",
+      "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+      "generated_at": "2026-12-07"
+    },
+    "gen-bar-stool-1": {
+      "generator": "almond_parametric",
+      "definition": "tools/authored_blocks/furniture.py#bar_stool",
+      "definition_sha256": "647cebf9d6a433fb175ab226f0b2d26f49e935edc010131aaf3c3669073a727c",
+      "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+      "generated_at": "2026-12-07"
+    },
+    "gen-meeting-table-1": {
+      "generator": "almond_parametric",
+      "definition": "tools/authored_blocks/furniture.py#meeting_table",
+      "definition_sha256": "3bb042f68340aaa56fba311e86c529f35a7d5c27b0b2ceeea5b15d7fffbe06e3",
+      "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+      "generated_at": "2026-12-07"
+    },
+    "gen-kitchen-base-unit-1": {
+      "generator": "almond_parametric",
+      "definition": "tools/authored_blocks/furniture.py#kitchen_base",
+      "definition_sha256": "6314c9008829a27a02ffaf940e9162d15d109fa87a6a2022c4a4d97f6b2aed90",
+      "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+      "generated_at": "2026-12-07"
+    },
+    "gen-kitchen-sink-unit-1": {
+      "generator": "almond_parametric",
+      "definition": "tools/authored_blocks/furniture.py#kitchen_sink",
+      "definition_sha256": "cc3cc27e1821c670fbe124ab6871330d62c78c2cad2c86f0e8d720ebf8d9e8a3",
+      "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+      "generated_at": "2026-12-07"
+    },
+    "gen-kitchen-tall-oven-unit-1": {
+      "generator": "almond_parametric",
+      "definition": "tools/authored_blocks/furniture.py#kitchen_tall",
+      "definition_sha256": "f16adc277d844d6c2b604e7190628b6ca30bd10dc53f01d7d3b7e5bb2da6b9aa",
+      "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+      "generated_at": "2026-12-07"
+    },
+    "gen-kitchen-wall-unit-1": {
+      "generator": "almond_parametric",
+      "definition": "tools/authored_blocks/furniture.py#kitchen_wall",
+      "definition_sha256": "8e58b31483b3818a33b58328828028047f4adf9e8bd553b2cc10d1c391452f4e",
+      "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+      "generated_at": "2026-12-07"
+    },
+    "gen-vanity-basin-1": {
+      "generator": "almond_parametric",
+      "definition": "tools/authored_blocks/furniture.py#vanity",
+      "definition_sha256": "bd4c15eccac97933057db8e832b6727d9098b3c1433f6e6effb247e6b374ba98",
+      "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+      "generated_at": "2026-12-07"
     }
   }
 }

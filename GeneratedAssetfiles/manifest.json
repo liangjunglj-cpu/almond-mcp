@@ -1,12 +1,12 @@
 {
   "library_id": "generated_assets",
   "library_name": "Almond Generated Architectural Asset Library",
-  "catalogue_region": "Generated (Meshy) - no vendor catalogue",
+  "catalogue_region": "Generated (Meshy, or Almond's own parametric models) - no vendor catalogue",
   "catalogue_checked": "2026-09-16",
   "schema_version": "2.0",
   "purpose": "Redistributable 3D architectural entourage, building components, fixtures and unbranded furniture placeholders, generated with Meshy and normalised to real-world millimetre dimensions with authored Almond spatial contracts.",
   "license": "CC-BY-4.0",
-  "license_note": "Generated with Meshy (meshy.ai) on a paid plan, whose terms assign the output to the generating account; released under CC BY 4.0. Attribute 'Almond generated asset library'.",
+  "license_note": "Generated with Meshy (meshy.ai) on a paid plan, whose terms assign the output to the generating account, except assets whose geometry_source generator is almond_parametric, which this project's own scripts model; released under CC BY 4.0. Attribute 'Almond generated asset library'.",
   "generation_recipe": {
     "image_stage": {
       "tool": "meshy_text_to_image",
@@ -62260,6 +62260,3947 @@
       },
       "contract_sha256": "7885ADD063DF880458C74152C286E17934DDF46D1A766B204D558D7589819321",
       "license_note": "Procedural geometry built by a Blender script in the owner's Project Y2K game repository (private); see each script's authoring record for the Claude Code session that wrote it, or that none was found. The owner's own project geometry: no generation provider, account or credits are involved, and the scripts build every piece from Blender primitives (no imported or third-party geometry in these pieces). Owner approved release in the Almond library under CC BY 4.0 on 2026-11-20 (\"increase the range of models, from the ones i used for my project y2k games, (except for the operatives and bosses)\") and chose the procedural kit pieces on 2026-11-20. Kit material colours and textures are not distributed; Almond materials are assigned."
+    },
+    {
+      "asset_id": "gen-bed-single-1",
+      "brand": "Generic",
+      "source_class": "generated_asset",
+      "catalogue_status": "generated",
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "lod": "medium",
+      "category": "bed",
+      "series": "ALMOND-GEN",
+      "product": "Bed, single",
+      "variant": "oak frame, 900 x 2000 mattress, duvet and one pillow",
+      "dimensions_mm": {
+        "width": 988.4,
+        "depth": 2096.0,
+        "height": 1000.0
+      },
+      "nominal_dimensions_mm": {
+        "width": 988.4,
+        "depth": 2096.0,
+        "height": 1000.0
+      },
+      "match_status": "modelled_to_size",
+      "plan_dimension_deviation": 0.0,
+      "warehouse_title": null,
+      "warehouse_publisher": null,
+      "warehouse_status": "generated",
+      "warehouse_url": "",
+      "file": "models/gen-bed-single-1.glb",
+      "contract_file": "models/gen-bed-single-1.almond.json",
+      "download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-bed-single-1.glb",
+      "contract_download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-bed-single-1.almond.json",
+      "sha256": "C8A9521BEFC622EE6142D4FE4BA5A44704761B552F348C48A86141A3663EC84B",
+      "file_size_bytes": 318472,
+      "triangle_count": 17424,
+      "tags": [
+        "bed",
+        "single",
+        "bedroom",
+        "mattress",
+        "furniture"
+      ],
+      "render_material_id": "wood-oak",
+      "license": "CC-BY-4.0",
+      "geometry_source": {
+        "type": "parametric",
+        "format": "glb",
+        "generator": "almond_parametric",
+        "parameters": {
+          "prompt": "Bed, single: oak frame, 900 x 2000 mattress, duvet and one pillow.",
+          "definition": "tools/authored_blocks/furniture.py#bed_single",
+          "definition_sha256": "9d6dfe69870bd1414ff03d377c95af92b3ec7e1418aa6d3334472b35e23b14ed",
+          "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+          "generated_at": "2026-12-07"
+        }
+      },
+      "spatial": {
+        "metadata_version": 1,
+        "units": "mm",
+        "anchor": "bottom_center",
+        "support_plane": "floor",
+        "bounds_source": "measured_from_normalised_glb",
+        "geometry_bounds_status": "measured",
+        "local_aabb": {
+          "min": [
+            -494.2,
+            -1048.0,
+            0.0
+          ],
+          "max": [
+            494.2,
+            1048.0,
+            1000.0
+          ]
+        },
+        "footprint": [
+          [
+            -494.2,
+            -1048.0
+          ],
+          [
+            494.2,
+            -1048.0
+          ],
+          [
+            494.2,
+            1048.0
+          ],
+          [
+            -494.2,
+            1048.0
+          ]
+        ],
+        "clearance_mm": {
+          "front": 700,
+          "back": 0,
+          "left": 0,
+          "right": 600
+        },
+        "collision_shape": "oriented_box",
+        "placement_priority": "primary"
+      },
+      "passport": {
+        "schema_version": 1,
+        "asset_id": "gen-bed-single-1",
+        "library_id": "generated_assets",
+        "name": "Bed, single (oak frame, 900 x 2000 mattress, duvet and one pillow)",
+        "category": "bed",
+        "tags": [
+          "bed",
+          "single",
+          "bedroom",
+          "mattress",
+          "furniture"
+        ],
+        "dimensions_mm": {
+          "width": 988.4,
+          "depth": 2096.0,
+          "height": 1000.0
+        },
+        "nominal_dimensions_mm": {
+          "width": 988.4,
+          "depth": 2096.0,
+          "height": 1000.0
+        },
+        "coordinate_convention": {
+          "contract_axes": "X width, Y depth, Z up",
+          "glb_axes": "X width, Y up, Z depth",
+          "glb_numeric_units": "mm",
+          "contract_units": "mm",
+          "note": "Legacy Almond GLBs use numeric millimetres; generic glTF readers assume metres. Apply 0.001 outside the Almond import workflow."
+        },
+        "spatial": {
+          "metadata_version": 1,
+          "units": "mm",
+          "anchor": "bottom_center",
+          "support_plane": "floor",
+          "bounds_source": "measured_from_normalised_glb",
+          "geometry_bounds_status": "measured",
+          "local_aabb": {
+            "min": [
+              -494.2,
+              -1048.0,
+              0.0
+            ],
+            "max": [
+              494.2,
+              1048.0,
+              1000.0
+            ]
+          },
+          "footprint": [
+            [
+              -494.2,
+              -1048.0
+            ],
+            [
+              494.2,
+              -1048.0
+            ],
+            [
+              494.2,
+              1048.0
+            ],
+            [
+              -494.2,
+              1048.0
+            ]
+          ],
+          "clearance_mm": {
+            "front": 700,
+            "back": 0,
+            "left": 0,
+            "right": 600
+          },
+          "collision_shape": "oriented_box",
+          "placement_priority": "primary"
+        },
+        "materials": [
+          {
+            "material_id": "fabric-linen",
+            "objects": [
+              "gen-bed-single-1_part1"
+            ]
+          },
+          {
+            "material_id": "wood-oak",
+            "objects": [
+              "gen-bed-single-1_part2"
+            ]
+          }
+        ],
+        "provenance": {
+          "type": "parametric",
+          "format": "glb",
+          "generator": "almond_parametric",
+          "parameters": {
+            "prompt": "Bed, single: oak frame, 900 x 2000 mattress, duvet and one pillow.",
+            "definition": "tools/authored_blocks/furniture.py#bed_single",
+            "definition_sha256": "9d6dfe69870bd1414ff03d377c95af92b3ec7e1418aa6d3334472b35e23b14ed",
+            "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+            "generated_at": "2026-12-07"
+          }
+        },
+        "usage": {
+          "suggested_rooms": [
+            "bedroom"
+          ],
+          "basis": "category_and_label_heuristic",
+          "drawing_roles": [
+            "plan",
+            "section",
+            "interior_axonometric",
+            "interior_perspective"
+          ],
+          "intended_use": [
+            "visualisation",
+            "concept_layout"
+          ],
+          "clearance_basis": "authored_design_allowance_not_code_certification"
+        },
+        "quality": {
+          "dimension_basis": "measured_normalised_geometry",
+          "plan_dimension_deviation": 0.0,
+          "triangle_count": 17424,
+          "topology_review": "not_performed",
+          "warnings": [
+            "Generated representation; not a manufacturer-verified product."
+          ]
+        },
+        "rights": {
+          "model_license": "CC-BY-4.0",
+          "metadata_license": "MIT",
+          "attribution": "Almond generated asset library (github.com/liangjunglj-cpu/almond-mcp)"
+        }
+      },
+      "contract_sha256": "C72EFAAEF2333B0A98E1AE53C63A1016AB6860BE29983F3272BF3CDEC8843542"
+    },
+    {
+      "asset_id": "gen-bed-queen-1",
+      "brand": "Generic",
+      "source_class": "generated_asset",
+      "catalogue_status": "generated",
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "lod": "medium",
+      "category": "bed",
+      "series": "ALMOND-GEN",
+      "product": "Bed, queen",
+      "variant": "oak frame, 1500 x 2000 mattress, duvet and two pillows",
+      "dimensions_mm": {
+        "width": 1588.4,
+        "depth": 2096.4,
+        "height": 1000.0
+      },
+      "nominal_dimensions_mm": {
+        "width": 1588.4,
+        "depth": 2096.4,
+        "height": 1000.0
+      },
+      "match_status": "modelled_to_size",
+      "plan_dimension_deviation": 0.0,
+      "warehouse_title": null,
+      "warehouse_publisher": null,
+      "warehouse_status": "generated",
+      "warehouse_url": "",
+      "file": "models/gen-bed-queen-1.glb",
+      "contract_file": "models/gen-bed-queen-1.almond.json",
+      "download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-bed-queen-1.glb",
+      "contract_download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-bed-queen-1.almond.json",
+      "sha256": "776C5A4A51D26366C33518FE1697BDD25AC6752D6FE92BB62A392C3303A7AC21",
+      "file_size_bytes": 442916,
+      "triangle_count": 24336,
+      "tags": [
+        "bed",
+        "queen",
+        "double",
+        "bedroom",
+        "mattress",
+        "furniture"
+      ],
+      "render_material_id": "wood-oak",
+      "license": "CC-BY-4.0",
+      "geometry_source": {
+        "type": "parametric",
+        "format": "glb",
+        "generator": "almond_parametric",
+        "parameters": {
+          "prompt": "Bed, queen: oak frame, 1500 x 2000 mattress, duvet and two pillows.",
+          "definition": "tools/authored_blocks/furniture.py#bed_queen",
+          "definition_sha256": "8da3cac5a78c4cdcfa107dda0a9a56382da073bcf779885ebf3007ff81a0fcc3",
+          "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+          "generated_at": "2026-12-07"
+        }
+      },
+      "spatial": {
+        "metadata_version": 1,
+        "units": "mm",
+        "anchor": "bottom_center",
+        "support_plane": "floor",
+        "bounds_source": "measured_from_normalised_glb",
+        "geometry_bounds_status": "measured",
+        "local_aabb": {
+          "min": [
+            -794.2,
+            -1048.2,
+            0.0
+          ],
+          "max": [
+            794.2,
+            1048.2,
+            1000.0
+          ]
+        },
+        "footprint": [
+          [
+            -794.2,
+            -1048.2
+          ],
+          [
+            794.2,
+            -1048.2
+          ],
+          [
+            794.2,
+            1048.2
+          ],
+          [
+            -794.2,
+            1048.2
+          ]
+        ],
+        "clearance_mm": {
+          "front": 700,
+          "back": 0,
+          "left": 600,
+          "right": 600
+        },
+        "collision_shape": "oriented_box",
+        "placement_priority": "primary"
+      },
+      "passport": {
+        "schema_version": 1,
+        "asset_id": "gen-bed-queen-1",
+        "library_id": "generated_assets",
+        "name": "Bed, queen (oak frame, 1500 x 2000 mattress, duvet and two pillows)",
+        "category": "bed",
+        "tags": [
+          "bed",
+          "queen",
+          "double",
+          "bedroom",
+          "mattress",
+          "furniture"
+        ],
+        "dimensions_mm": {
+          "width": 1588.4,
+          "depth": 2096.4,
+          "height": 1000.0
+        },
+        "nominal_dimensions_mm": {
+          "width": 1588.4,
+          "depth": 2096.4,
+          "height": 1000.0
+        },
+        "coordinate_convention": {
+          "contract_axes": "X width, Y depth, Z up",
+          "glb_axes": "X width, Y up, Z depth",
+          "glb_numeric_units": "mm",
+          "contract_units": "mm",
+          "note": "Legacy Almond GLBs use numeric millimetres; generic glTF readers assume metres. Apply 0.001 outside the Almond import workflow."
+        },
+        "spatial": {
+          "metadata_version": 1,
+          "units": "mm",
+          "anchor": "bottom_center",
+          "support_plane": "floor",
+          "bounds_source": "measured_from_normalised_glb",
+          "geometry_bounds_status": "measured",
+          "local_aabb": {
+            "min": [
+              -794.2,
+              -1048.2,
+              0.0
+            ],
+            "max": [
+              794.2,
+              1048.2,
+              1000.0
+            ]
+          },
+          "footprint": [
+            [
+              -794.2,
+              -1048.2
+            ],
+            [
+              794.2,
+              -1048.2
+            ],
+            [
+              794.2,
+              1048.2
+            ],
+            [
+              -794.2,
+              1048.2
+            ]
+          ],
+          "clearance_mm": {
+            "front": 700,
+            "back": 0,
+            "left": 600,
+            "right": 600
+          },
+          "collision_shape": "oriented_box",
+          "placement_priority": "primary"
+        },
+        "materials": [
+          {
+            "material_id": "fabric-linen",
+            "objects": [
+              "gen-bed-queen-1_part1"
+            ]
+          },
+          {
+            "material_id": "wood-oak",
+            "objects": [
+              "gen-bed-queen-1_part2"
+            ]
+          }
+        ],
+        "provenance": {
+          "type": "parametric",
+          "format": "glb",
+          "generator": "almond_parametric",
+          "parameters": {
+            "prompt": "Bed, queen: oak frame, 1500 x 2000 mattress, duvet and two pillows.",
+            "definition": "tools/authored_blocks/furniture.py#bed_queen",
+            "definition_sha256": "8da3cac5a78c4cdcfa107dda0a9a56382da073bcf779885ebf3007ff81a0fcc3",
+            "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+            "generated_at": "2026-12-07"
+          }
+        },
+        "usage": {
+          "suggested_rooms": [
+            "bedroom"
+          ],
+          "basis": "category_and_label_heuristic",
+          "drawing_roles": [
+            "plan",
+            "section",
+            "interior_axonometric",
+            "interior_perspective"
+          ],
+          "intended_use": [
+            "visualisation",
+            "concept_layout"
+          ],
+          "clearance_basis": "authored_design_allowance_not_code_certification"
+        },
+        "quality": {
+          "dimension_basis": "measured_normalised_geometry",
+          "plan_dimension_deviation": 0.0,
+          "triangle_count": 24336,
+          "topology_review": "not_performed",
+          "warnings": [
+            "Generated representation; not a manufacturer-verified product."
+          ]
+        },
+        "rights": {
+          "model_license": "CC-BY-4.0",
+          "metadata_license": "MIT",
+          "attribution": "Almond generated asset library (github.com/liangjunglj-cpu/almond-mcp)"
+        }
+      },
+      "contract_sha256": "6B063F82A8F5D57343A8710DA9FBC45AAFF623AD5629CB59DDA9A0EBBB0BD6ED"
+    },
+    {
+      "asset_id": "gen-bedside-table-1",
+      "brand": "Generic",
+      "source_class": "generated_asset",
+      "catalogue_status": "generated",
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "lod": "medium",
+      "category": "storage",
+      "series": "ALMOND-GEN",
+      "product": "Bedside table",
+      "variant": "oak, two drawers on tapered legs",
+      "dimensions_mm": {
+        "width": 450.0,
+        "depth": 424.0,
+        "height": 520.0
+      },
+      "nominal_dimensions_mm": {
+        "width": 450.0,
+        "depth": 424.0,
+        "height": 520.0
+      },
+      "match_status": "modelled_to_size",
+      "plan_dimension_deviation": 0.0,
+      "warehouse_title": null,
+      "warehouse_publisher": null,
+      "warehouse_status": "generated",
+      "warehouse_url": "",
+      "file": "models/gen-bedside-table-1.glb",
+      "contract_file": "models/gen-bedside-table-1.almond.json",
+      "download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-bedside-table-1.glb",
+      "contract_download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-bedside-table-1.almond.json",
+      "sha256": "78E5B3C585D20BBB114FC3290539DE1436ABAD9CE00A2CC621A8C44700C67FE7",
+      "file_size_bytes": 23044,
+      "triangle_count": 1008,
+      "tags": [
+        "bedside",
+        "nightstand",
+        "bedroom",
+        "drawers",
+        "storage"
+      ],
+      "render_material_id": "wood-oak",
+      "license": "CC-BY-4.0",
+      "geometry_source": {
+        "type": "parametric",
+        "format": "glb",
+        "generator": "almond_parametric",
+        "parameters": {
+          "prompt": "Bedside table: oak, two drawers on tapered legs.",
+          "definition": "tools/authored_blocks/furniture.py#bedside_table",
+          "definition_sha256": "b838a3b7b65cc0b953bc21d4c5c99e26ad6a83254fe7160b373dde61aed06458",
+          "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+          "generated_at": "2026-12-07"
+        }
+      },
+      "spatial": {
+        "metadata_version": 1,
+        "units": "mm",
+        "anchor": "bottom_center",
+        "support_plane": "floor",
+        "bounds_source": "measured_from_normalised_glb",
+        "geometry_bounds_status": "measured",
+        "local_aabb": {
+          "min": [
+            -225.0,
+            -212.0,
+            0.0
+          ],
+          "max": [
+            225.0,
+            212.0,
+            520.0
+          ]
+        },
+        "footprint": [
+          [
+            -225.0,
+            -212.0
+          ],
+          [
+            225.0,
+            -212.0
+          ],
+          [
+            225.0,
+            212.0
+          ],
+          [
+            -225.0,
+            212.0
+          ]
+        ],
+        "clearance_mm": {
+          "front": 500,
+          "back": 0,
+          "left": 0,
+          "right": 0
+        },
+        "collision_shape": "oriented_box",
+        "placement_priority": "secondary"
+      },
+      "passport": {
+        "schema_version": 1,
+        "asset_id": "gen-bedside-table-1",
+        "library_id": "generated_assets",
+        "name": "Bedside table (oak, two drawers on tapered legs)",
+        "category": "storage",
+        "tags": [
+          "bedside",
+          "nightstand",
+          "bedroom",
+          "drawers",
+          "storage"
+        ],
+        "dimensions_mm": {
+          "width": 450.0,
+          "depth": 424.0,
+          "height": 520.0
+        },
+        "nominal_dimensions_mm": {
+          "width": 450.0,
+          "depth": 424.0,
+          "height": 520.0
+        },
+        "coordinate_convention": {
+          "contract_axes": "X width, Y depth, Z up",
+          "glb_axes": "X width, Y up, Z depth",
+          "glb_numeric_units": "mm",
+          "contract_units": "mm",
+          "note": "Legacy Almond GLBs use numeric millimetres; generic glTF readers assume metres. Apply 0.001 outside the Almond import workflow."
+        },
+        "spatial": {
+          "metadata_version": 1,
+          "units": "mm",
+          "anchor": "bottom_center",
+          "support_plane": "floor",
+          "bounds_source": "measured_from_normalised_glb",
+          "geometry_bounds_status": "measured",
+          "local_aabb": {
+            "min": [
+              -225.0,
+              -212.0,
+              0.0
+            ],
+            "max": [
+              225.0,
+              212.0,
+              520.0
+            ]
+          },
+          "footprint": [
+            [
+              -225.0,
+              -212.0
+            ],
+            [
+              225.0,
+              -212.0
+            ],
+            [
+              225.0,
+              212.0
+            ],
+            [
+              -225.0,
+              212.0
+            ]
+          ],
+          "clearance_mm": {
+            "front": 500,
+            "back": 0,
+            "left": 0,
+            "right": 0
+          },
+          "collision_shape": "oriented_box",
+          "placement_priority": "secondary"
+        },
+        "materials": [
+          {
+            "material_id": "aluminium-anodized",
+            "objects": [
+              "gen-bedside-table-1_part1"
+            ]
+          },
+          {
+            "material_id": "wood-oak",
+            "objects": [
+              "gen-bedside-table-1_part2"
+            ]
+          }
+        ],
+        "provenance": {
+          "type": "parametric",
+          "format": "glb",
+          "generator": "almond_parametric",
+          "parameters": {
+            "prompt": "Bedside table: oak, two drawers on tapered legs.",
+            "definition": "tools/authored_blocks/furniture.py#bedside_table",
+            "definition_sha256": "b838a3b7b65cc0b953bc21d4c5c99e26ad6a83254fe7160b373dde61aed06458",
+            "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+            "generated_at": "2026-12-07"
+          }
+        },
+        "usage": {
+          "suggested_rooms": [
+            "bedroom"
+          ],
+          "basis": "category_and_label_heuristic",
+          "drawing_roles": [
+            "plan",
+            "section",
+            "interior_axonometric",
+            "interior_perspective"
+          ],
+          "intended_use": [
+            "visualisation",
+            "concept_layout"
+          ],
+          "clearance_basis": "authored_design_allowance_not_code_certification"
+        },
+        "quality": {
+          "dimension_basis": "measured_normalised_geometry",
+          "plan_dimension_deviation": 0.0,
+          "triangle_count": 1008,
+          "topology_review": "not_performed",
+          "warnings": [
+            "Generated representation; not a manufacturer-verified product."
+          ]
+        },
+        "rights": {
+          "model_license": "CC-BY-4.0",
+          "metadata_license": "MIT",
+          "attribution": "Almond generated asset library (github.com/liangjunglj-cpu/almond-mcp)"
+        }
+      },
+      "contract_sha256": "A972F5CDA5AE7193DFFCBB265B6B2501661EEADEA1F046BDF8D0CA613925265F"
+    },
+    {
+      "asset_id": "gen-wardrobe-sliding-1",
+      "brand": "Generic",
+      "source_class": "generated_asset",
+      "catalogue_status": "generated",
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "lod": "medium",
+      "category": "storage",
+      "series": "ALMOND-GEN",
+      "product": "Wardrobe, sliding doors",
+      "variant": "two doors, 1800 wide",
+      "dimensions_mm": {
+        "width": 1800.0,
+        "depth": 620.0,
+        "height": 2200.0
+      },
+      "nominal_dimensions_mm": {
+        "width": 1800.0,
+        "depth": 620.0,
+        "height": 2200.0
+      },
+      "match_status": "modelled_to_size",
+      "plan_dimension_deviation": 0.0,
+      "warehouse_title": null,
+      "warehouse_publisher": null,
+      "warehouse_status": "generated",
+      "warehouse_url": "",
+      "file": "models/gen-wardrobe-sliding-1.glb",
+      "contract_file": "models/gen-wardrobe-sliding-1.almond.json",
+      "download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-wardrobe-sliding-1.glb",
+      "contract_download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-wardrobe-sliding-1.almond.json",
+      "sha256": "B99C3D0A2415055D3437265AC9244B85E73BC4D1E4DDCAB2CF97F8DBEC1AC52B",
+      "file_size_bytes": 7624,
+      "triangle_count": 108,
+      "tags": [
+        "wardrobe",
+        "closet",
+        "bedroom",
+        "sliding",
+        "storage"
+      ],
+      "render_material_id": "wood-oak",
+      "license": "CC-BY-4.0",
+      "geometry_source": {
+        "type": "parametric",
+        "format": "glb",
+        "generator": "almond_parametric",
+        "parameters": {
+          "prompt": "Wardrobe, sliding doors: two doors, 1800 wide.",
+          "definition": "tools/authored_blocks/furniture.py#wardrobe_sliding",
+          "definition_sha256": "902d07df87a22cfa5e6913390ac69fedecaf1d7f4190d9fd7354f2e8489d1cb6",
+          "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+          "generated_at": "2026-12-07"
+        }
+      },
+      "spatial": {
+        "metadata_version": 1,
+        "units": "mm",
+        "anchor": "bottom_center",
+        "support_plane": "floor",
+        "bounds_source": "measured_from_normalised_glb",
+        "geometry_bounds_status": "measured",
+        "local_aabb": {
+          "min": [
+            -900.0,
+            -310.0,
+            0.0
+          ],
+          "max": [
+            900.0,
+            310.0,
+            2200.0
+          ]
+        },
+        "footprint": [
+          [
+            -900.0,
+            -310.0
+          ],
+          [
+            900.0,
+            -310.0
+          ],
+          [
+            900.0,
+            310.0
+          ],
+          [
+            -900.0,
+            310.0
+          ]
+        ],
+        "clearance_mm": {
+          "front": 800,
+          "back": 0,
+          "left": 0,
+          "right": 0
+        },
+        "collision_shape": "oriented_box",
+        "placement_priority": "primary"
+      },
+      "passport": {
+        "schema_version": 1,
+        "asset_id": "gen-wardrobe-sliding-1",
+        "library_id": "generated_assets",
+        "name": "Wardrobe, sliding doors (two doors, 1800 wide)",
+        "category": "storage",
+        "tags": [
+          "wardrobe",
+          "closet",
+          "bedroom",
+          "sliding",
+          "storage"
+        ],
+        "dimensions_mm": {
+          "width": 1800.0,
+          "depth": 620.0,
+          "height": 2200.0
+        },
+        "nominal_dimensions_mm": {
+          "width": 1800.0,
+          "depth": 620.0,
+          "height": 2200.0
+        },
+        "coordinate_convention": {
+          "contract_axes": "X width, Y depth, Z up",
+          "glb_axes": "X width, Y up, Z depth",
+          "glb_numeric_units": "mm",
+          "contract_units": "mm",
+          "note": "Legacy Almond GLBs use numeric millimetres; generic glTF readers assume metres. Apply 0.001 outside the Almond import workflow."
+        },
+        "spatial": {
+          "metadata_version": 1,
+          "units": "mm",
+          "anchor": "bottom_center",
+          "support_plane": "floor",
+          "bounds_source": "measured_from_normalised_glb",
+          "geometry_bounds_status": "measured",
+          "local_aabb": {
+            "min": [
+              -900.0,
+              -310.0,
+              0.0
+            ],
+            "max": [
+              900.0,
+              310.0,
+              2200.0
+            ]
+          },
+          "footprint": [
+            [
+              -900.0,
+              -310.0
+            ],
+            [
+              900.0,
+              -310.0
+            ],
+            [
+              900.0,
+              310.0
+            ],
+            [
+              -900.0,
+              310.0
+            ]
+          ],
+          "clearance_mm": {
+            "front": 800,
+            "back": 0,
+            "left": 0,
+            "right": 0
+          },
+          "collision_shape": "oriented_box",
+          "placement_priority": "primary"
+        },
+        "materials": [
+          {
+            "material_id": "aluminium-anodized",
+            "objects": [
+              "gen-wardrobe-sliding-1_part1"
+            ]
+          },
+          {
+            "material_id": "plaster-white",
+            "objects": [
+              "gen-wardrobe-sliding-1_part2"
+            ]
+          },
+          {
+            "material_id": "wood-oak",
+            "objects": [
+              "gen-wardrobe-sliding-1_part3"
+            ]
+          }
+        ],
+        "provenance": {
+          "type": "parametric",
+          "format": "glb",
+          "generator": "almond_parametric",
+          "parameters": {
+            "prompt": "Wardrobe, sliding doors: two doors, 1800 wide.",
+            "definition": "tools/authored_blocks/furniture.py#wardrobe_sliding",
+            "definition_sha256": "902d07df87a22cfa5e6913390ac69fedecaf1d7f4190d9fd7354f2e8489d1cb6",
+            "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+            "generated_at": "2026-12-07"
+          }
+        },
+        "usage": {
+          "suggested_rooms": [
+            "bedroom"
+          ],
+          "basis": "category_and_label_heuristic",
+          "drawing_roles": [
+            "plan",
+            "section",
+            "interior_axonometric",
+            "interior_perspective"
+          ],
+          "intended_use": [
+            "visualisation",
+            "concept_layout"
+          ],
+          "clearance_basis": "authored_design_allowance_not_code_certification"
+        },
+        "quality": {
+          "dimension_basis": "measured_normalised_geometry",
+          "plan_dimension_deviation": 0.0,
+          "triangle_count": 108,
+          "topology_review": "not_performed",
+          "warnings": [
+            "Generated representation; not a manufacturer-verified product."
+          ]
+        },
+        "rights": {
+          "model_license": "CC-BY-4.0",
+          "metadata_license": "MIT",
+          "attribution": "Almond generated asset library (github.com/liangjunglj-cpu/almond-mcp)"
+        }
+      },
+      "contract_sha256": "2A67B3C4B73D3982887FB81ECF9987223DE2A20B1EF49388667C4E9443CC15F8"
+    },
+    {
+      "asset_id": "gen-dresser-6-drawer-1",
+      "brand": "Generic",
+      "source_class": "generated_asset",
+      "catalogue_status": "generated",
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "lod": "medium",
+      "category": "storage",
+      "series": "ALMOND-GEN",
+      "product": "Dresser, six drawers",
+      "variant": "walnut on tapered legs",
+      "dimensions_mm": {
+        "width": 1400.0,
+        "depth": 508.0,
+        "height": 800.0
+      },
+      "nominal_dimensions_mm": {
+        "width": 1400.0,
+        "depth": 508.0,
+        "height": 800.0
+      },
+      "match_status": "modelled_to_size",
+      "plan_dimension_deviation": 0.0,
+      "warehouse_title": null,
+      "warehouse_publisher": null,
+      "warehouse_status": "generated",
+      "warehouse_url": "",
+      "file": "models/gen-dresser-6-drawer-1.glb",
+      "contract_file": "models/gen-dresser-6-drawer-1.almond.json",
+      "download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-dresser-6-drawer-1.glb",
+      "contract_download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-dresser-6-drawer-1.almond.json",
+      "sha256": "379E0199FD35DEA3DEE1AE13151163022ED3970EE6FDD4357D333CC8CA4BE543",
+      "file_size_bytes": 19640,
+      "triangle_count": 808,
+      "tags": [
+        "dresser",
+        "chest",
+        "drawers",
+        "bedroom",
+        "storage"
+      ],
+      "render_material_id": "wood-walnut",
+      "license": "CC-BY-4.0",
+      "geometry_source": {
+        "type": "parametric",
+        "format": "glb",
+        "generator": "almond_parametric",
+        "parameters": {
+          "prompt": "Dresser, six drawers: walnut on tapered legs.",
+          "definition": "tools/authored_blocks/furniture.py#dresser",
+          "definition_sha256": "0db66ce2c91301b1fb394b2d69eff429774a77b55e9f009edc2891fbfa4d5241",
+          "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+          "generated_at": "2026-12-07"
+        }
+      },
+      "spatial": {
+        "metadata_version": 1,
+        "units": "mm",
+        "anchor": "bottom_center",
+        "support_plane": "floor",
+        "bounds_source": "measured_from_normalised_glb",
+        "geometry_bounds_status": "measured",
+        "local_aabb": {
+          "min": [
+            -700.0,
+            -254.0,
+            0.0
+          ],
+          "max": [
+            700.0,
+            254.0,
+            800.0
+          ]
+        },
+        "footprint": [
+          [
+            -700.0,
+            -254.0
+          ],
+          [
+            700.0,
+            -254.0
+          ],
+          [
+            700.0,
+            254.0
+          ],
+          [
+            -700.0,
+            254.0
+          ]
+        ],
+        "clearance_mm": {
+          "front": 800,
+          "back": 0,
+          "left": 0,
+          "right": 0
+        },
+        "collision_shape": "oriented_box",
+        "placement_priority": "primary"
+      },
+      "passport": {
+        "schema_version": 1,
+        "asset_id": "gen-dresser-6-drawer-1",
+        "library_id": "generated_assets",
+        "name": "Dresser, six drawers (walnut on tapered legs)",
+        "category": "storage",
+        "tags": [
+          "dresser",
+          "chest",
+          "drawers",
+          "bedroom",
+          "storage"
+        ],
+        "dimensions_mm": {
+          "width": 1400.0,
+          "depth": 508.0,
+          "height": 800.0
+        },
+        "nominal_dimensions_mm": {
+          "width": 1400.0,
+          "depth": 508.0,
+          "height": 800.0
+        },
+        "coordinate_convention": {
+          "contract_axes": "X width, Y depth, Z up",
+          "glb_axes": "X width, Y up, Z depth",
+          "glb_numeric_units": "mm",
+          "contract_units": "mm",
+          "note": "Legacy Almond GLBs use numeric millimetres; generic glTF readers assume metres. Apply 0.001 outside the Almond import workflow."
+        },
+        "spatial": {
+          "metadata_version": 1,
+          "units": "mm",
+          "anchor": "bottom_center",
+          "support_plane": "floor",
+          "bounds_source": "measured_from_normalised_glb",
+          "geometry_bounds_status": "measured",
+          "local_aabb": {
+            "min": [
+              -700.0,
+              -254.0,
+              0.0
+            ],
+            "max": [
+              700.0,
+              254.0,
+              800.0
+            ]
+          },
+          "footprint": [
+            [
+              -700.0,
+              -254.0
+            ],
+            [
+              700.0,
+              -254.0
+            ],
+            [
+              700.0,
+              254.0
+            ],
+            [
+              -700.0,
+              254.0
+            ]
+          ],
+          "clearance_mm": {
+            "front": 800,
+            "back": 0,
+            "left": 0,
+            "right": 0
+          },
+          "collision_shape": "oriented_box",
+          "placement_priority": "primary"
+        },
+        "materials": [
+          {
+            "material_id": "aluminium-anodized",
+            "objects": [
+              "gen-dresser-6-drawer-1_part1"
+            ]
+          },
+          {
+            "material_id": "wood-walnut",
+            "objects": [
+              "gen-dresser-6-drawer-1_part2"
+            ]
+          }
+        ],
+        "provenance": {
+          "type": "parametric",
+          "format": "glb",
+          "generator": "almond_parametric",
+          "parameters": {
+            "prompt": "Dresser, six drawers: walnut on tapered legs.",
+            "definition": "tools/authored_blocks/furniture.py#dresser",
+            "definition_sha256": "0db66ce2c91301b1fb394b2d69eff429774a77b55e9f009edc2891fbfa4d5241",
+            "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+            "generated_at": "2026-12-07"
+          }
+        },
+        "usage": {
+          "suggested_rooms": [
+            "bedroom"
+          ],
+          "basis": "category_and_label_heuristic",
+          "drawing_roles": [
+            "plan",
+            "section",
+            "interior_axonometric",
+            "interior_perspective"
+          ],
+          "intended_use": [
+            "visualisation",
+            "concept_layout"
+          ],
+          "clearance_basis": "authored_design_allowance_not_code_certification"
+        },
+        "quality": {
+          "dimension_basis": "measured_normalised_geometry",
+          "plan_dimension_deviation": 0.0,
+          "triangle_count": 808,
+          "topology_review": "not_performed",
+          "warnings": [
+            "Generated representation; not a manufacturer-verified product."
+          ]
+        },
+        "rights": {
+          "model_license": "CC-BY-4.0",
+          "metadata_license": "MIT",
+          "attribution": "Almond generated asset library (github.com/liangjunglj-cpu/almond-mcp)"
+        }
+      },
+      "contract_sha256": "F102C9EAF456EA06888F97CDA305DA05B1741A300CD4F8B6423222CD108A0A3D"
+    },
+    {
+      "asset_id": "gen-armchair-upholstered-1",
+      "brand": "Generic",
+      "source_class": "generated_asset",
+      "catalogue_status": "generated",
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "lod": "medium",
+      "category": "seating",
+      "series": "ALMOND-GEN",
+      "product": "Armchair, upholstered",
+      "variant": "loose seat and back cushion, oak legs",
+      "dimensions_mm": {
+        "width": 835.6,
+        "depth": 902.8,
+        "height": 859.3
+      },
+      "nominal_dimensions_mm": {
+        "width": 835.7,
+        "depth": 902.9,
+        "height": 859.3
+      },
+      "match_status": "modelled_to_size",
+      "plan_dimension_deviation": 0.0,
+      "warehouse_title": null,
+      "warehouse_publisher": null,
+      "warehouse_status": "generated",
+      "warehouse_url": "",
+      "file": "models/gen-armchair-upholstered-1.glb",
+      "contract_file": "models/gen-armchair-upholstered-1.almond.json",
+      "download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-armchair-upholstered-1.glb",
+      "contract_download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-armchair-upholstered-1.almond.json",
+      "sha256": "2975F89A7D7B43C3F811A6C50285D3F2740F180023A76B41E3EA33A21169BFBA",
+      "file_size_bytes": 357576,
+      "triangle_count": 19584,
+      "tags": [
+        "armchair",
+        "lounge",
+        "upholstered",
+        "seating",
+        "living room"
+      ],
+      "render_material_id": "fabric-linen",
+      "license": "CC-BY-4.0",
+      "geometry_source": {
+        "type": "parametric",
+        "format": "glb",
+        "generator": "almond_parametric",
+        "parameters": {
+          "prompt": "Armchair, upholstered: loose seat and back cushion, oak legs.",
+          "definition": "tools/authored_blocks/furniture.py#armchair_upholstered",
+          "definition_sha256": "41e701866ce93ad87ba400ab5559878c2a4aaeb87381903af8cdd2f7fcf4d3f7",
+          "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+          "generated_at": "2026-12-07"
+        }
+      },
+      "spatial": {
+        "metadata_version": 1,
+        "units": "mm",
+        "anchor": "bottom_center",
+        "support_plane": "floor",
+        "bounds_source": "measured_from_normalised_glb",
+        "geometry_bounds_status": "measured",
+        "local_aabb": {
+          "min": [
+            -417.8,
+            -451.4,
+            0.0
+          ],
+          "max": [
+            417.8,
+            451.4,
+            859.3
+          ]
+        },
+        "footprint": [
+          [
+            -417.8,
+            -451.4
+          ],
+          [
+            417.8,
+            -451.4
+          ],
+          [
+            417.8,
+            451.4
+          ],
+          [
+            -417.8,
+            451.4
+          ]
+        ],
+        "clearance_mm": {
+          "front": 500,
+          "back": 0,
+          "left": 100,
+          "right": 100
+        },
+        "collision_shape": "oriented_box",
+        "placement_priority": "primary"
+      },
+      "passport": {
+        "schema_version": 1,
+        "asset_id": "gen-armchair-upholstered-1",
+        "library_id": "generated_assets",
+        "name": "Armchair, upholstered (loose seat and back cushion, oak legs)",
+        "category": "seating",
+        "tags": [
+          "armchair",
+          "lounge",
+          "upholstered",
+          "seating",
+          "living room"
+        ],
+        "dimensions_mm": {
+          "width": 835.6,
+          "depth": 902.8,
+          "height": 859.3
+        },
+        "nominal_dimensions_mm": {
+          "width": 835.7,
+          "depth": 902.9,
+          "height": 859.3
+        },
+        "coordinate_convention": {
+          "contract_axes": "X width, Y depth, Z up",
+          "glb_axes": "X width, Y up, Z depth",
+          "glb_numeric_units": "mm",
+          "contract_units": "mm",
+          "note": "Legacy Almond GLBs use numeric millimetres; generic glTF readers assume metres. Apply 0.001 outside the Almond import workflow."
+        },
+        "spatial": {
+          "metadata_version": 1,
+          "units": "mm",
+          "anchor": "bottom_center",
+          "support_plane": "floor",
+          "bounds_source": "measured_from_normalised_glb",
+          "geometry_bounds_status": "measured",
+          "local_aabb": {
+            "min": [
+              -417.8,
+              -451.4,
+              0.0
+            ],
+            "max": [
+              417.8,
+              451.4,
+              859.3
+            ]
+          },
+          "footprint": [
+            [
+              -417.8,
+              -451.4
+            ],
+            [
+              417.8,
+              -451.4
+            ],
+            [
+              417.8,
+              451.4
+            ],
+            [
+              -417.8,
+              451.4
+            ]
+          ],
+          "clearance_mm": {
+            "front": 500,
+            "back": 0,
+            "left": 100,
+            "right": 100
+          },
+          "collision_shape": "oriented_box",
+          "placement_priority": "primary"
+        },
+        "materials": [
+          {
+            "material_id": "fabric-linen",
+            "objects": [
+              "gen-armchair-upholstered-1_part1"
+            ]
+          },
+          {
+            "material_id": "wood-oak",
+            "objects": [
+              "gen-armchair-upholstered-1_part2"
+            ]
+          }
+        ],
+        "provenance": {
+          "type": "parametric",
+          "format": "glb",
+          "generator": "almond_parametric",
+          "parameters": {
+            "prompt": "Armchair, upholstered: loose seat and back cushion, oak legs.",
+            "definition": "tools/authored_blocks/furniture.py#armchair_upholstered",
+            "definition_sha256": "41e701866ce93ad87ba400ab5559878c2a4aaeb87381903af8cdd2f7fcf4d3f7",
+            "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+            "generated_at": "2026-12-07"
+          }
+        },
+        "usage": {
+          "suggested_rooms": [
+            "living_room"
+          ],
+          "basis": "category_and_label_heuristic",
+          "drawing_roles": [
+            "plan",
+            "section",
+            "interior_axonometric",
+            "interior_perspective"
+          ],
+          "intended_use": [
+            "visualisation",
+            "concept_layout"
+          ],
+          "clearance_basis": "authored_design_allowance_not_code_certification"
+        },
+        "quality": {
+          "dimension_basis": "measured_normalised_geometry",
+          "plan_dimension_deviation": 0.0,
+          "triangle_count": 19584,
+          "topology_review": "not_performed",
+          "warnings": [
+            "Generated representation; not a manufacturer-verified product."
+          ]
+        },
+        "rights": {
+          "model_license": "CC-BY-4.0",
+          "metadata_license": "MIT",
+          "attribution": "Almond generated asset library (github.com/liangjunglj-cpu/almond-mcp)"
+        }
+      },
+      "contract_sha256": "0624FB5A87CAF3B0E89DBACD378615EB2B3BAB8D27C0C8A4EBE6C2A1D427E9ED"
+    },
+    {
+      "asset_id": "gen-sofa-corner-chaise-1",
+      "brand": "Generic",
+      "source_class": "generated_asset",
+      "catalogue_status": "generated",
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "lod": "medium",
+      "category": "seating",
+      "series": "ALMOND-GEN",
+      "product": "Sofa, corner with chaise",
+      "variant": "three back cushions, chaise on the right",
+      "dimensions_mm": {
+        "width": 2706.8,
+        "depth": 1691.8,
+        "height": 851.2
+      },
+      "nominal_dimensions_mm": {
+        "width": 2706.9,
+        "depth": 1691.9,
+        "height": 851.2
+      },
+      "match_status": "modelled_to_size",
+      "plan_dimension_deviation": 0.0,
+      "warehouse_title": null,
+      "warehouse_publisher": null,
+      "warehouse_status": "generated",
+      "warehouse_url": "",
+      "file": "models/gen-sofa-corner-chaise-1.glb",
+      "contract_file": "models/gen-sofa-corner-chaise-1.almond.json",
+      "download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-sofa-corner-chaise-1.glb",
+      "contract_download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-sofa-corner-chaise-1.almond.json",
+      "sha256": "149E86082FB15E7D147AF1ACF06521530B74E2E192298BAE1D3075C06FB8D404",
+      "file_size_bytes": 817444,
+      "triangle_count": 45120,
+      "tags": [
+        "sofa",
+        "sectional",
+        "corner",
+        "chaise",
+        "couch",
+        "seating",
+        "living room"
+      ],
+      "render_material_id": "fabric-linen",
+      "license": "CC-BY-4.0",
+      "geometry_source": {
+        "type": "parametric",
+        "format": "glb",
+        "generator": "almond_parametric",
+        "parameters": {
+          "prompt": "Sofa, corner with chaise: three back cushions, chaise on the right.",
+          "definition": "tools/authored_blocks/furniture.py#sofa_corner",
+          "definition_sha256": "dc37d5fe230bca025d88f4f4973c64e78b2682f8f04455d684c737ff728b45bb",
+          "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+          "generated_at": "2026-12-07"
+        }
+      },
+      "spatial": {
+        "metadata_version": 1,
+        "units": "mm",
+        "anchor": "bottom_center",
+        "support_plane": "floor",
+        "bounds_source": "measured_from_normalised_glb",
+        "geometry_bounds_status": "measured",
+        "local_aabb": {
+          "min": [
+            -1353.4,
+            -845.9,
+            0.0
+          ],
+          "max": [
+            1353.4,
+            845.9,
+            851.2
+          ]
+        },
+        "footprint": [
+          [
+            -1353.4,
+            -845.9
+          ],
+          [
+            1353.4,
+            -845.9
+          ],
+          [
+            1353.4,
+            845.9
+          ],
+          [
+            -1353.4,
+            845.9
+          ]
+        ],
+        "clearance_mm": {
+          "front": 500,
+          "back": 0,
+          "left": 0,
+          "right": 0
+        },
+        "collision_shape": "oriented_box",
+        "placement_priority": "primary"
+      },
+      "passport": {
+        "schema_version": 1,
+        "asset_id": "gen-sofa-corner-chaise-1",
+        "library_id": "generated_assets",
+        "name": "Sofa, corner with chaise (three back cushions, chaise on the right)",
+        "category": "seating",
+        "tags": [
+          "sofa",
+          "sectional",
+          "corner",
+          "chaise",
+          "couch",
+          "seating",
+          "living room"
+        ],
+        "dimensions_mm": {
+          "width": 2706.8,
+          "depth": 1691.8,
+          "height": 851.2
+        },
+        "nominal_dimensions_mm": {
+          "width": 2706.9,
+          "depth": 1691.9,
+          "height": 851.2
+        },
+        "coordinate_convention": {
+          "contract_axes": "X width, Y depth, Z up",
+          "glb_axes": "X width, Y up, Z depth",
+          "glb_numeric_units": "mm",
+          "contract_units": "mm",
+          "note": "Legacy Almond GLBs use numeric millimetres; generic glTF readers assume metres. Apply 0.001 outside the Almond import workflow."
+        },
+        "spatial": {
+          "metadata_version": 1,
+          "units": "mm",
+          "anchor": "bottom_center",
+          "support_plane": "floor",
+          "bounds_source": "measured_from_normalised_glb",
+          "geometry_bounds_status": "measured",
+          "local_aabb": {
+            "min": [
+              -1353.4,
+              -845.9,
+              0.0
+            ],
+            "max": [
+              1353.4,
+              845.9,
+              851.2
+            ]
+          },
+          "footprint": [
+            [
+              -1353.4,
+              -845.9
+            ],
+            [
+              1353.4,
+              -845.9
+            ],
+            [
+              1353.4,
+              845.9
+            ],
+            [
+              -1353.4,
+              845.9
+            ]
+          ],
+          "clearance_mm": {
+            "front": 500,
+            "back": 0,
+            "left": 0,
+            "right": 0
+          },
+          "collision_shape": "oriented_box",
+          "placement_priority": "primary"
+        },
+        "materials": [
+          {
+            "material_id": "fabric-linen",
+            "objects": [
+              "gen-sofa-corner-chaise-1_part1"
+            ]
+          },
+          {
+            "material_id": "steel-painted-charcoal",
+            "objects": [
+              "gen-sofa-corner-chaise-1_part2"
+            ]
+          }
+        ],
+        "provenance": {
+          "type": "parametric",
+          "format": "glb",
+          "generator": "almond_parametric",
+          "parameters": {
+            "prompt": "Sofa, corner with chaise: three back cushions, chaise on the right.",
+            "definition": "tools/authored_blocks/furniture.py#sofa_corner",
+            "definition_sha256": "dc37d5fe230bca025d88f4f4973c64e78b2682f8f04455d684c737ff728b45bb",
+            "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+            "generated_at": "2026-12-07"
+          }
+        },
+        "usage": {
+          "suggested_rooms": [
+            "living_room"
+          ],
+          "basis": "category_and_label_heuristic",
+          "drawing_roles": [
+            "plan",
+            "section",
+            "interior_axonometric",
+            "interior_perspective"
+          ],
+          "intended_use": [
+            "visualisation",
+            "concept_layout"
+          ],
+          "clearance_basis": "authored_design_allowance_not_code_certification"
+        },
+        "quality": {
+          "dimension_basis": "measured_normalised_geometry",
+          "plan_dimension_deviation": 0.0,
+          "triangle_count": 45120,
+          "topology_review": "not_performed",
+          "warnings": [
+            "Generated representation; not a manufacturer-verified product."
+          ]
+        },
+        "rights": {
+          "model_license": "CC-BY-4.0",
+          "metadata_license": "MIT",
+          "attribution": "Almond generated asset library (github.com/liangjunglj-cpu/almond-mcp)"
+        }
+      },
+      "contract_sha256": "FFE16F959498AE1800EE358DF86E472A67A061A681B1A273815E134680AB5068"
+    },
+    {
+      "asset_id": "gen-coffee-table-rect-1",
+      "brand": "Generic",
+      "source_class": "generated_asset",
+      "catalogue_status": "generated",
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "lod": "medium",
+      "category": "table",
+      "series": "ALMOND-GEN",
+      "product": "Coffee table, rectangular",
+      "variant": "oak top and shelf, round steel legs",
+      "dimensions_mm": {
+        "width": 1200.0,
+        "depth": 600.0,
+        "height": 400.0
+      },
+      "nominal_dimensions_mm": {
+        "width": 1200.0,
+        "depth": 600.0,
+        "height": 400.0
+      },
+      "match_status": "modelled_to_size",
+      "plan_dimension_deviation": 0.0,
+      "warehouse_title": null,
+      "warehouse_publisher": null,
+      "warehouse_status": "generated",
+      "warehouse_url": "",
+      "file": "models/gen-coffee-table-rect-1.glb",
+      "contract_file": "models/gen-coffee-table-rect-1.almond.json",
+      "download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-coffee-table-rect-1.glb",
+      "contract_download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-coffee-table-rect-1.almond.json",
+      "sha256": "A9DF287D211B70DBAC6FE05830BCFC7DC28915E47BDA1FF2582B8D70EEFEB45E",
+      "file_size_bytes": 20048,
+      "triangle_count": 840,
+      "tags": [
+        "coffee table",
+        "low table",
+        "living room",
+        "table"
+      ],
+      "render_material_id": "wood-oak",
+      "license": "CC-BY-4.0",
+      "geometry_source": {
+        "type": "parametric",
+        "format": "glb",
+        "generator": "almond_parametric",
+        "parameters": {
+          "prompt": "Coffee table, rectangular: oak top and shelf, round steel legs.",
+          "definition": "tools/authored_blocks/furniture.py#coffee_table_rect",
+          "definition_sha256": "3286f684e3b77f03e94d8d500b39ebb80575dea7977bb6bd0d9c41802f2a7715",
+          "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+          "generated_at": "2026-12-07"
+        }
+      },
+      "spatial": {
+        "metadata_version": 1,
+        "units": "mm",
+        "anchor": "bottom_center",
+        "support_plane": "floor",
+        "bounds_source": "measured_from_normalised_glb",
+        "geometry_bounds_status": "measured",
+        "local_aabb": {
+          "min": [
+            -600.0,
+            -300.0,
+            0.0
+          ],
+          "max": [
+            600.0,
+            300.0,
+            400.0
+          ]
+        },
+        "footprint": [
+          [
+            -600.0,
+            -300.0
+          ],
+          [
+            600.0,
+            -300.0
+          ],
+          [
+            600.0,
+            300.0
+          ],
+          [
+            -600.0,
+            300.0
+          ]
+        ],
+        "clearance_mm": {
+          "front": 400,
+          "back": 400,
+          "left": 300,
+          "right": 300
+        },
+        "collision_shape": "oriented_box",
+        "placement_priority": "secondary"
+      },
+      "passport": {
+        "schema_version": 1,
+        "asset_id": "gen-coffee-table-rect-1",
+        "library_id": "generated_assets",
+        "name": "Coffee table, rectangular (oak top and shelf, round steel legs)",
+        "category": "table",
+        "tags": [
+          "coffee table",
+          "low table",
+          "living room",
+          "table"
+        ],
+        "dimensions_mm": {
+          "width": 1200.0,
+          "depth": 600.0,
+          "height": 400.0
+        },
+        "nominal_dimensions_mm": {
+          "width": 1200.0,
+          "depth": 600.0,
+          "height": 400.0
+        },
+        "coordinate_convention": {
+          "contract_axes": "X width, Y depth, Z up",
+          "glb_axes": "X width, Y up, Z depth",
+          "glb_numeric_units": "mm",
+          "contract_units": "mm",
+          "note": "Legacy Almond GLBs use numeric millimetres; generic glTF readers assume metres. Apply 0.001 outside the Almond import workflow."
+        },
+        "spatial": {
+          "metadata_version": 1,
+          "units": "mm",
+          "anchor": "bottom_center",
+          "support_plane": "floor",
+          "bounds_source": "measured_from_normalised_glb",
+          "geometry_bounds_status": "measured",
+          "local_aabb": {
+            "min": [
+              -600.0,
+              -300.0,
+              0.0
+            ],
+            "max": [
+              600.0,
+              300.0,
+              400.0
+            ]
+          },
+          "footprint": [
+            [
+              -600.0,
+              -300.0
+            ],
+            [
+              600.0,
+              -300.0
+            ],
+            [
+              600.0,
+              300.0
+            ],
+            [
+              -600.0,
+              300.0
+            ]
+          ],
+          "clearance_mm": {
+            "front": 400,
+            "back": 400,
+            "left": 300,
+            "right": 300
+          },
+          "collision_shape": "oriented_box",
+          "placement_priority": "secondary"
+        },
+        "materials": [
+          {
+            "material_id": "steel-painted-charcoal",
+            "objects": [
+              "gen-coffee-table-rect-1_part1"
+            ]
+          },
+          {
+            "material_id": "wood-oak",
+            "objects": [
+              "gen-coffee-table-rect-1_part2"
+            ]
+          }
+        ],
+        "provenance": {
+          "type": "parametric",
+          "format": "glb",
+          "generator": "almond_parametric",
+          "parameters": {
+            "prompt": "Coffee table, rectangular: oak top and shelf, round steel legs.",
+            "definition": "tools/authored_blocks/furniture.py#coffee_table_rect",
+            "definition_sha256": "3286f684e3b77f03e94d8d500b39ebb80575dea7977bb6bd0d9c41802f2a7715",
+            "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+            "generated_at": "2026-12-07"
+          }
+        },
+        "usage": {
+          "suggested_rooms": [
+            "living_room",
+            "dining_room"
+          ],
+          "basis": "category_and_label_heuristic",
+          "drawing_roles": [
+            "plan",
+            "section",
+            "interior_axonometric",
+            "interior_perspective"
+          ],
+          "intended_use": [
+            "visualisation",
+            "concept_layout"
+          ],
+          "clearance_basis": "authored_design_allowance_not_code_certification"
+        },
+        "quality": {
+          "dimension_basis": "measured_normalised_geometry",
+          "plan_dimension_deviation": 0.0,
+          "triangle_count": 840,
+          "topology_review": "not_performed",
+          "warnings": [
+            "Generated representation; not a manufacturer-verified product."
+          ]
+        },
+        "rights": {
+          "model_license": "CC-BY-4.0",
+          "metadata_license": "MIT",
+          "attribution": "Almond generated asset library (github.com/liangjunglj-cpu/almond-mcp)"
+        }
+      },
+      "contract_sha256": "532F2550B6F4E494E76B777DBDE300F16D9A9374788BC7DF0CBA878BCF420FA6"
+    },
+    {
+      "asset_id": "gen-bookcase-tall-1",
+      "brand": "Generic",
+      "source_class": "generated_asset",
+      "catalogue_status": "generated",
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "lod": "medium",
+      "category": "storage",
+      "series": "ALMOND-GEN",
+      "product": "Bookcase, tall",
+      "variant": "open, oak, six shelves",
+      "dimensions_mm": {
+        "width": 900.0,
+        "depth": 300.0,
+        "height": 2000.0
+      },
+      "nominal_dimensions_mm": {
+        "width": 900.0,
+        "depth": 300.0,
+        "height": 2000.0
+      },
+      "match_status": "modelled_to_size",
+      "plan_dimension_deviation": 0.0,
+      "warehouse_title": null,
+      "warehouse_publisher": null,
+      "warehouse_status": "generated",
+      "warehouse_url": "",
+      "file": "models/gen-bookcase-tall-1.glb",
+      "contract_file": "models/gen-bookcase-tall-1.almond.json",
+      "download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-bookcase-tall-1.glb",
+      "contract_download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-bookcase-tall-1.almond.json",
+      "sha256": "EDDD9A34AED6A380981C8395D50E4D039DC15C3130316A625EC786AF7D3FA43C",
+      "file_size_bytes": 6304,
+      "triangle_count": 132,
+      "tags": [
+        "bookcase",
+        "shelving",
+        "bookshelf",
+        "living room",
+        "office",
+        "storage"
+      ],
+      "render_material_id": "wood-oak",
+      "license": "CC-BY-4.0",
+      "geometry_source": {
+        "type": "parametric",
+        "format": "glb",
+        "generator": "almond_parametric",
+        "parameters": {
+          "prompt": "Bookcase, tall: open, oak, six shelves.",
+          "definition": "tools/authored_blocks/furniture.py#bookcase",
+          "definition_sha256": "5300b0ce31b81ce9b16ba8bb8cef2805dde3afce12e643b194f77dd0b398ac43",
+          "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+          "generated_at": "2026-12-07"
+        }
+      },
+      "spatial": {
+        "metadata_version": 1,
+        "units": "mm",
+        "anchor": "bottom_center",
+        "support_plane": "floor",
+        "bounds_source": "measured_from_normalised_glb",
+        "geometry_bounds_status": "measured",
+        "local_aabb": {
+          "min": [
+            -450.0,
+            -150.0,
+            0.0
+          ],
+          "max": [
+            450.0,
+            150.0,
+            2000.0
+          ]
+        },
+        "footprint": [
+          [
+            -450.0,
+            -150.0
+          ],
+          [
+            450.0,
+            -150.0
+          ],
+          [
+            450.0,
+            150.0
+          ],
+          [
+            -450.0,
+            150.0
+          ]
+        ],
+        "clearance_mm": {
+          "front": 800,
+          "back": 0,
+          "left": 0,
+          "right": 0
+        },
+        "collision_shape": "oriented_box",
+        "placement_priority": "primary"
+      },
+      "passport": {
+        "schema_version": 1,
+        "asset_id": "gen-bookcase-tall-1",
+        "library_id": "generated_assets",
+        "name": "Bookcase, tall (open, oak, six shelves)",
+        "category": "storage",
+        "tags": [
+          "bookcase",
+          "shelving",
+          "bookshelf",
+          "living room",
+          "office",
+          "storage"
+        ],
+        "dimensions_mm": {
+          "width": 900.0,
+          "depth": 300.0,
+          "height": 2000.0
+        },
+        "nominal_dimensions_mm": {
+          "width": 900.0,
+          "depth": 300.0,
+          "height": 2000.0
+        },
+        "coordinate_convention": {
+          "contract_axes": "X width, Y depth, Z up",
+          "glb_axes": "X width, Y up, Z depth",
+          "glb_numeric_units": "mm",
+          "contract_units": "mm",
+          "note": "Legacy Almond GLBs use numeric millimetres; generic glTF readers assume metres. Apply 0.001 outside the Almond import workflow."
+        },
+        "spatial": {
+          "metadata_version": 1,
+          "units": "mm",
+          "anchor": "bottom_center",
+          "support_plane": "floor",
+          "bounds_source": "measured_from_normalised_glb",
+          "geometry_bounds_status": "measured",
+          "local_aabb": {
+            "min": [
+              -450.0,
+              -150.0,
+              0.0
+            ],
+            "max": [
+              450.0,
+              150.0,
+              2000.0
+            ]
+          },
+          "footprint": [
+            [
+              -450.0,
+              -150.0
+            ],
+            [
+              450.0,
+              -150.0
+            ],
+            [
+              450.0,
+              150.0
+            ],
+            [
+              -450.0,
+              150.0
+            ]
+          ],
+          "clearance_mm": {
+            "front": 800,
+            "back": 0,
+            "left": 0,
+            "right": 0
+          },
+          "collision_shape": "oriented_box",
+          "placement_priority": "primary"
+        },
+        "materials": [
+          {
+            "material_id": "wood-oak",
+            "objects": [
+              "gen-bookcase-tall-1_part1"
+            ]
+          }
+        ],
+        "provenance": {
+          "type": "parametric",
+          "format": "glb",
+          "generator": "almond_parametric",
+          "parameters": {
+            "prompt": "Bookcase, tall: open, oak, six shelves.",
+            "definition": "tools/authored_blocks/furniture.py#bookcase",
+            "definition_sha256": "5300b0ce31b81ce9b16ba8bb8cef2805dde3afce12e643b194f77dd0b398ac43",
+            "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+            "generated_at": "2026-12-07"
+          }
+        },
+        "usage": {
+          "suggested_rooms": [
+            "living_room",
+            "office"
+          ],
+          "basis": "category_and_label_heuristic",
+          "drawing_roles": [
+            "plan",
+            "section",
+            "interior_axonometric",
+            "interior_perspective"
+          ],
+          "intended_use": [
+            "visualisation",
+            "concept_layout"
+          ],
+          "clearance_basis": "authored_design_allowance_not_code_certification"
+        },
+        "quality": {
+          "dimension_basis": "measured_normalised_geometry",
+          "plan_dimension_deviation": 0.0,
+          "triangle_count": 132,
+          "topology_review": "not_performed",
+          "warnings": [
+            "Generated representation; not a manufacturer-verified product."
+          ]
+        },
+        "rights": {
+          "model_license": "CC-BY-4.0",
+          "metadata_license": "MIT",
+          "attribution": "Almond generated asset library (github.com/liangjunglj-cpu/almond-mcp)"
+        }
+      },
+      "contract_sha256": "89DCA36B1F4D6FAE4DD03046DF3D43D113E71F7CF5BECCD10536E262D46843B8"
+    },
+    {
+      "asset_id": "gen-bar-stool-1",
+      "brand": "Generic",
+      "source_class": "generated_asset",
+      "catalogue_status": "generated",
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "lod": "medium",
+      "category": "seating",
+      "series": "ALMOND-GEN",
+      "product": "Bar stool",
+      "variant": "round padded seat, splayed oak legs, foot rail",
+      "dimensions_mm": {
+        "width": 383.9,
+        "depth": 383.9,
+        "height": 751.9
+      },
+      "nominal_dimensions_mm": {
+        "width": 383.9,
+        "depth": 383.9,
+        "height": 751.9
+      },
+      "match_status": "modelled_to_size",
+      "plan_dimension_deviation": 0.0,
+      "warehouse_title": null,
+      "warehouse_publisher": null,
+      "warehouse_status": "generated",
+      "warehouse_url": "",
+      "file": "models/gen-bar-stool-1.glb",
+      "contract_file": "models/gen-bar-stool-1.almond.json",
+      "download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-bar-stool-1.glb",
+      "contract_download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-bar-stool-1.almond.json",
+      "sha256": "388CB33B3FE93B1FE65D46A8DE3EE045138CB3BF84D26CC5BEEFBF34015A2786",
+      "file_size_bytes": 27864,
+      "triangle_count": 1232,
+      "tags": [
+        "bar stool",
+        "counter stool",
+        "kitchen",
+        "seating"
+      ],
+      "render_material_id": "wood-oak",
+      "license": "CC-BY-4.0",
+      "geometry_source": {
+        "type": "parametric",
+        "format": "glb",
+        "generator": "almond_parametric",
+        "parameters": {
+          "prompt": "Bar stool: round padded seat, splayed oak legs, foot rail.",
+          "definition": "tools/authored_blocks/furniture.py#bar_stool",
+          "definition_sha256": "647cebf9d6a433fb175ab226f0b2d26f49e935edc010131aaf3c3669073a727c",
+          "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+          "generated_at": "2026-12-07"
+        }
+      },
+      "spatial": {
+        "metadata_version": 1,
+        "units": "mm",
+        "anchor": "bottom_center",
+        "support_plane": "floor",
+        "bounds_source": "measured_from_normalised_glb",
+        "geometry_bounds_status": "measured",
+        "local_aabb": {
+          "min": [
+            -191.95,
+            -191.95,
+            0.0
+          ],
+          "max": [
+            191.95,
+            191.95,
+            751.9
+          ]
+        },
+        "footprint": [
+          [
+            -191.95,
+            -191.95
+          ],
+          [
+            191.95,
+            -191.95
+          ],
+          [
+            191.95,
+            191.95
+          ],
+          [
+            -191.95,
+            191.95
+          ]
+        ],
+        "clearance_mm": {
+          "front": 500,
+          "back": 100,
+          "left": 100,
+          "right": 100
+        },
+        "collision_shape": "oriented_box",
+        "placement_priority": "secondary"
+      },
+      "passport": {
+        "schema_version": 1,
+        "asset_id": "gen-bar-stool-1",
+        "library_id": "generated_assets",
+        "name": "Bar stool (round padded seat, splayed oak legs, foot rail)",
+        "category": "seating",
+        "tags": [
+          "bar stool",
+          "counter stool",
+          "kitchen",
+          "seating"
+        ],
+        "dimensions_mm": {
+          "width": 383.9,
+          "depth": 383.9,
+          "height": 751.9
+        },
+        "nominal_dimensions_mm": {
+          "width": 383.9,
+          "depth": 383.9,
+          "height": 751.9
+        },
+        "coordinate_convention": {
+          "contract_axes": "X width, Y depth, Z up",
+          "glb_axes": "X width, Y up, Z depth",
+          "glb_numeric_units": "mm",
+          "contract_units": "mm",
+          "note": "Legacy Almond GLBs use numeric millimetres; generic glTF readers assume metres. Apply 0.001 outside the Almond import workflow."
+        },
+        "spatial": {
+          "metadata_version": 1,
+          "units": "mm",
+          "anchor": "bottom_center",
+          "support_plane": "floor",
+          "bounds_source": "measured_from_normalised_glb",
+          "geometry_bounds_status": "measured",
+          "local_aabb": {
+            "min": [
+              -191.95,
+              -191.95,
+              0.0
+            ],
+            "max": [
+              191.95,
+              191.95,
+              751.9
+            ]
+          },
+          "footprint": [
+            [
+              -191.95,
+              -191.95
+            ],
+            [
+              191.95,
+              -191.95
+            ],
+            [
+              191.95,
+              191.95
+            ],
+            [
+              -191.95,
+              191.95
+            ]
+          ],
+          "clearance_mm": {
+            "front": 500,
+            "back": 100,
+            "left": 100,
+            "right": 100
+          },
+          "collision_shape": "oriented_box",
+          "placement_priority": "secondary"
+        },
+        "materials": [
+          {
+            "material_id": "fabric-linen",
+            "objects": [
+              "gen-bar-stool-1_part1"
+            ]
+          },
+          {
+            "material_id": "steel-painted-charcoal",
+            "objects": [
+              "gen-bar-stool-1_part2"
+            ]
+          },
+          {
+            "material_id": "wood-oak",
+            "objects": [
+              "gen-bar-stool-1_part3"
+            ]
+          }
+        ],
+        "provenance": {
+          "type": "parametric",
+          "format": "glb",
+          "generator": "almond_parametric",
+          "parameters": {
+            "prompt": "Bar stool: round padded seat, splayed oak legs, foot rail.",
+            "definition": "tools/authored_blocks/furniture.py#bar_stool",
+            "definition_sha256": "647cebf9d6a433fb175ab226f0b2d26f49e935edc010131aaf3c3669073a727c",
+            "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+            "generated_at": "2026-12-07"
+          }
+        },
+        "usage": {
+          "suggested_rooms": [
+            "kitchen",
+            "dining_room"
+          ],
+          "basis": "category_and_label_heuristic",
+          "drawing_roles": [
+            "plan",
+            "section",
+            "interior_axonometric",
+            "interior_perspective"
+          ],
+          "intended_use": [
+            "visualisation",
+            "concept_layout"
+          ],
+          "clearance_basis": "authored_design_allowance_not_code_certification"
+        },
+        "quality": {
+          "dimension_basis": "measured_normalised_geometry",
+          "plan_dimension_deviation": 0.0,
+          "triangle_count": 1232,
+          "topology_review": "not_performed",
+          "warnings": [
+            "Generated representation; not a manufacturer-verified product."
+          ]
+        },
+        "rights": {
+          "model_license": "CC-BY-4.0",
+          "metadata_license": "MIT",
+          "attribution": "Almond generated asset library (github.com/liangjunglj-cpu/almond-mcp)"
+        }
+      },
+      "contract_sha256": "80C9207C32F2553CDF4F8CF11B993CC5D12BBABA2747973802E5804087A5F3A4"
+    },
+    {
+      "asset_id": "gen-meeting-table-1",
+      "brand": "Generic",
+      "source_class": "generated_asset",
+      "catalogue_status": "generated",
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "lod": "medium",
+      "category": "table",
+      "series": "ALMOND-GEN",
+      "product": "Meeting table",
+      "variant": "2400 x 1100, rounded walnut top, two pedestals",
+      "dimensions_mm": {
+        "width": 2400.0,
+        "depth": 1100.0,
+        "height": 740.0
+      },
+      "nominal_dimensions_mm": {
+        "width": 2400.0,
+        "depth": 1100.0,
+        "height": 740.0
+      },
+      "match_status": "modelled_to_size",
+      "plan_dimension_deviation": 0.0,
+      "warehouse_title": null,
+      "warehouse_publisher": null,
+      "warehouse_status": "generated",
+      "warehouse_url": "",
+      "file": "models/gen-meeting-table-1.glb",
+      "contract_file": "models/gen-meeting-table-1.almond.json",
+      "download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-meeting-table-1.glb",
+      "contract_download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-meeting-table-1.almond.json",
+      "sha256": "6E38082597E5A40D7527B97821A5B3646B15EC0D5A19F1385D71569F200C6359",
+      "file_size_bytes": 14136,
+      "triangle_count": 512,
+      "tags": [
+        "meeting table",
+        "conference",
+        "boardroom",
+        "office",
+        "table"
+      ],
+      "render_material_id": "wood-walnut",
+      "license": "CC-BY-4.0",
+      "geometry_source": {
+        "type": "parametric",
+        "format": "glb",
+        "generator": "almond_parametric",
+        "parameters": {
+          "prompt": "Meeting table: 2400 x 1100, rounded walnut top, two pedestals.",
+          "definition": "tools/authored_blocks/furniture.py#meeting_table",
+          "definition_sha256": "3bb042f68340aaa56fba311e86c529f35a7d5c27b0b2ceeea5b15d7fffbe06e3",
+          "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+          "generated_at": "2026-12-07"
+        }
+      },
+      "spatial": {
+        "metadata_version": 1,
+        "units": "mm",
+        "anchor": "bottom_center",
+        "support_plane": "floor",
+        "bounds_source": "measured_from_normalised_glb",
+        "geometry_bounds_status": "measured",
+        "local_aabb": {
+          "min": [
+            -1200.0,
+            -550.0,
+            0.0
+          ],
+          "max": [
+            1200.0,
+            550.0,
+            740.0
+          ]
+        },
+        "footprint": [
+          [
+            -1200.0,
+            -550.0
+          ],
+          [
+            1200.0,
+            -550.0
+          ],
+          [
+            1200.0,
+            550.0
+          ],
+          [
+            -1200.0,
+            550.0
+          ]
+        ],
+        "clearance_mm": {
+          "front": 900,
+          "back": 900,
+          "left": 900,
+          "right": 900
+        },
+        "collision_shape": "oriented_box",
+        "placement_priority": "primary"
+      },
+      "passport": {
+        "schema_version": 1,
+        "asset_id": "gen-meeting-table-1",
+        "library_id": "generated_assets",
+        "name": "Meeting table (2400 x 1100, rounded walnut top, two pedestals)",
+        "category": "table",
+        "tags": [
+          "meeting table",
+          "conference",
+          "boardroom",
+          "office",
+          "table"
+        ],
+        "dimensions_mm": {
+          "width": 2400.0,
+          "depth": 1100.0,
+          "height": 740.0
+        },
+        "nominal_dimensions_mm": {
+          "width": 2400.0,
+          "depth": 1100.0,
+          "height": 740.0
+        },
+        "coordinate_convention": {
+          "contract_axes": "X width, Y depth, Z up",
+          "glb_axes": "X width, Y up, Z depth",
+          "glb_numeric_units": "mm",
+          "contract_units": "mm",
+          "note": "Legacy Almond GLBs use numeric millimetres; generic glTF readers assume metres. Apply 0.001 outside the Almond import workflow."
+        },
+        "spatial": {
+          "metadata_version": 1,
+          "units": "mm",
+          "anchor": "bottom_center",
+          "support_plane": "floor",
+          "bounds_source": "measured_from_normalised_glb",
+          "geometry_bounds_status": "measured",
+          "local_aabb": {
+            "min": [
+              -1200.0,
+              -550.0,
+              0.0
+            ],
+            "max": [
+              1200.0,
+              550.0,
+              740.0
+            ]
+          },
+          "footprint": [
+            [
+              -1200.0,
+              -550.0
+            ],
+            [
+              1200.0,
+              -550.0
+            ],
+            [
+              1200.0,
+              550.0
+            ],
+            [
+              -1200.0,
+              550.0
+            ]
+          ],
+          "clearance_mm": {
+            "front": 900,
+            "back": 900,
+            "left": 900,
+            "right": 900
+          },
+          "collision_shape": "oriented_box",
+          "placement_priority": "primary"
+        },
+        "materials": [
+          {
+            "material_id": "steel-painted-charcoal",
+            "objects": [
+              "gen-meeting-table-1_part1"
+            ]
+          },
+          {
+            "material_id": "wood-walnut",
+            "objects": [
+              "gen-meeting-table-1_part2"
+            ]
+          }
+        ],
+        "provenance": {
+          "type": "parametric",
+          "format": "glb",
+          "generator": "almond_parametric",
+          "parameters": {
+            "prompt": "Meeting table: 2400 x 1100, rounded walnut top, two pedestals.",
+            "definition": "tools/authored_blocks/furniture.py#meeting_table",
+            "definition_sha256": "3bb042f68340aaa56fba311e86c529f35a7d5c27b0b2ceeea5b15d7fffbe06e3",
+            "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+            "generated_at": "2026-12-07"
+          }
+        },
+        "usage": {
+          "suggested_rooms": [
+            "office"
+          ],
+          "basis": "category_and_label_heuristic",
+          "drawing_roles": [
+            "plan",
+            "section",
+            "interior_axonometric",
+            "interior_perspective"
+          ],
+          "intended_use": [
+            "visualisation",
+            "concept_layout"
+          ],
+          "clearance_basis": "authored_design_allowance_not_code_certification"
+        },
+        "quality": {
+          "dimension_basis": "measured_normalised_geometry",
+          "plan_dimension_deviation": 0.0,
+          "triangle_count": 512,
+          "topology_review": "not_performed",
+          "warnings": [
+            "Generated representation; not a manufacturer-verified product."
+          ]
+        },
+        "rights": {
+          "model_license": "CC-BY-4.0",
+          "metadata_license": "MIT",
+          "attribution": "Almond generated asset library (github.com/liangjunglj-cpu/almond-mcp)"
+        }
+      },
+      "contract_sha256": "C3C8904EFE7622DE91B95F622445647C42BB7C5CFC600081B254BC891778E261"
+    },
+    {
+      "asset_id": "gen-kitchen-base-unit-1",
+      "brand": "Generic",
+      "source_class": "generated_asset",
+      "catalogue_status": "generated",
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "lod": "medium",
+      "category": "storage",
+      "series": "ALMOND-GEN",
+      "product": "Kitchen base unit",
+      "variant": "600 module, drawer over door, stone worktop",
+      "dimensions_mm": {
+        "width": 600.0,
+        "depth": 620.0,
+        "height": 900.0
+      },
+      "nominal_dimensions_mm": {
+        "width": 600.0,
+        "depth": 620.0,
+        "height": 900.0
+      },
+      "match_status": "modelled_to_size",
+      "plan_dimension_deviation": 0.0,
+      "warehouse_title": null,
+      "warehouse_publisher": null,
+      "warehouse_status": "generated",
+      "warehouse_url": "",
+      "file": "models/gen-kitchen-base-unit-1.glb",
+      "contract_file": "models/gen-kitchen-base-unit-1.almond.json",
+      "download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-kitchen-base-unit-1.glb",
+      "contract_download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-kitchen-base-unit-1.almond.json",
+      "sha256": "094FF5F32735427106436195F0543D247A5D9D71E20D36CA84CE6A8F33204863",
+      "file_size_bytes": 8248,
+      "triangle_count": 84,
+      "tags": [
+        "kitchen",
+        "base unit",
+        "cabinet",
+        "counter",
+        "worktop"
+      ],
+      "render_material_id": "plaster-white",
+      "license": "CC-BY-4.0",
+      "geometry_source": {
+        "type": "parametric",
+        "format": "glb",
+        "generator": "almond_parametric",
+        "parameters": {
+          "prompt": "Kitchen base unit: 600 module, drawer over door, stone worktop.",
+          "definition": "tools/authored_blocks/furniture.py#kitchen_base",
+          "definition_sha256": "6314c9008829a27a02ffaf940e9162d15d109fa87a6a2022c4a4d97f6b2aed90",
+          "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+          "generated_at": "2026-12-07"
+        }
+      },
+      "spatial": {
+        "metadata_version": 1,
+        "units": "mm",
+        "anchor": "bottom_center",
+        "support_plane": "floor",
+        "bounds_source": "measured_from_normalised_glb",
+        "geometry_bounds_status": "measured",
+        "local_aabb": {
+          "min": [
+            -300.0,
+            -310.0,
+            0.0
+          ],
+          "max": [
+            300.0,
+            310.0,
+            900.0
+          ]
+        },
+        "footprint": [
+          [
+            -300.0,
+            -310.0
+          ],
+          [
+            300.0,
+            -310.0
+          ],
+          [
+            300.0,
+            310.0
+          ],
+          [
+            -300.0,
+            310.0
+          ]
+        ],
+        "clearance_mm": {
+          "front": 1000,
+          "back": 0,
+          "left": 0,
+          "right": 0
+        },
+        "collision_shape": "oriented_box",
+        "placement_priority": "fixed"
+      },
+      "passport": {
+        "schema_version": 1,
+        "asset_id": "gen-kitchen-base-unit-1",
+        "library_id": "generated_assets",
+        "name": "Kitchen base unit (600 module, drawer over door, stone worktop)",
+        "category": "storage",
+        "tags": [
+          "kitchen",
+          "base unit",
+          "cabinet",
+          "counter",
+          "worktop"
+        ],
+        "dimensions_mm": {
+          "width": 600.0,
+          "depth": 620.0,
+          "height": 900.0
+        },
+        "nominal_dimensions_mm": {
+          "width": 600.0,
+          "depth": 620.0,
+          "height": 900.0
+        },
+        "coordinate_convention": {
+          "contract_axes": "X width, Y depth, Z up",
+          "glb_axes": "X width, Y up, Z depth",
+          "glb_numeric_units": "mm",
+          "contract_units": "mm",
+          "note": "Legacy Almond GLBs use numeric millimetres; generic glTF readers assume metres. Apply 0.001 outside the Almond import workflow."
+        },
+        "spatial": {
+          "metadata_version": 1,
+          "units": "mm",
+          "anchor": "bottom_center",
+          "support_plane": "floor",
+          "bounds_source": "measured_from_normalised_glb",
+          "geometry_bounds_status": "measured",
+          "local_aabb": {
+            "min": [
+              -300.0,
+              -310.0,
+              0.0
+            ],
+            "max": [
+              300.0,
+              310.0,
+              900.0
+            ]
+          },
+          "footprint": [
+            [
+              -300.0,
+              -310.0
+            ],
+            [
+              300.0,
+              -310.0
+            ],
+            [
+              300.0,
+              310.0
+            ],
+            [
+              -300.0,
+              310.0
+            ]
+          ],
+          "clearance_mm": {
+            "front": 1000,
+            "back": 0,
+            "left": 0,
+            "right": 0
+          },
+          "collision_shape": "oriented_box",
+          "placement_priority": "fixed"
+        },
+        "materials": [
+          {
+            "material_id": "aluminium-anodized",
+            "objects": [
+              "gen-kitchen-base-unit-1_part1"
+            ]
+          },
+          {
+            "material_id": "plaster-white",
+            "objects": [
+              "gen-kitchen-base-unit-1_part2"
+            ]
+          },
+          {
+            "material_id": "steel-painted-charcoal",
+            "objects": [
+              "gen-kitchen-base-unit-1_part3"
+            ]
+          },
+          {
+            "material_id": "stone-granite-paving",
+            "objects": [
+              "gen-kitchen-base-unit-1_part4"
+            ]
+          }
+        ],
+        "provenance": {
+          "type": "parametric",
+          "format": "glb",
+          "generator": "almond_parametric",
+          "parameters": {
+            "prompt": "Kitchen base unit: 600 module, drawer over door, stone worktop.",
+            "definition": "tools/authored_blocks/furniture.py#kitchen_base",
+            "definition_sha256": "6314c9008829a27a02ffaf940e9162d15d109fa87a6a2022c4a4d97f6b2aed90",
+            "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+            "generated_at": "2026-12-07"
+          }
+        },
+        "usage": {
+          "suggested_rooms": [
+            "kitchen"
+          ],
+          "basis": "category_and_label_heuristic",
+          "drawing_roles": [
+            "plan",
+            "section",
+            "interior_axonometric",
+            "interior_perspective"
+          ],
+          "intended_use": [
+            "visualisation",
+            "concept_layout"
+          ],
+          "clearance_basis": "authored_design_allowance_not_code_certification"
+        },
+        "quality": {
+          "dimension_basis": "measured_normalised_geometry",
+          "plan_dimension_deviation": 0.0,
+          "triangle_count": 84,
+          "topology_review": "not_performed",
+          "warnings": [
+            "Generated representation; not a manufacturer-verified product."
+          ]
+        },
+        "rights": {
+          "model_license": "CC-BY-4.0",
+          "metadata_license": "MIT",
+          "attribution": "Almond generated asset library (github.com/liangjunglj-cpu/almond-mcp)"
+        }
+      },
+      "contract_sha256": "2881E4E8BC002C73D810F1E4688D48BDA04AFD5C3DE3DEF395C296562F204E04"
+    },
+    {
+      "asset_id": "gen-kitchen-sink-unit-1",
+      "brand": "Generic",
+      "source_class": "generated_asset",
+      "catalogue_status": "generated",
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "lod": "medium",
+      "category": "storage",
+      "series": "ALMOND-GEN",
+      "product": "Kitchen sink unit",
+      "variant": "1000 module, undermounted bowl and tap",
+      "dimensions_mm": {
+        "width": 1000.0,
+        "depth": 620.0,
+        "height": 1202.0
+      },
+      "nominal_dimensions_mm": {
+        "width": 1000.0,
+        "depth": 620.0,
+        "height": 1202.0
+      },
+      "match_status": "modelled_to_size",
+      "plan_dimension_deviation": 0.0,
+      "warehouse_title": null,
+      "warehouse_publisher": null,
+      "warehouse_status": "generated",
+      "warehouse_url": "",
+      "file": "models/gen-kitchen-sink-unit-1.glb",
+      "contract_file": "models/gen-kitchen-sink-unit-1.almond.json",
+      "download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-kitchen-sink-unit-1.glb",
+      "contract_download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-kitchen-sink-unit-1.almond.json",
+      "sha256": "A33E21761D5F5079130B335287B95EFAF0FD432B76143E1A4E91BF7B6706D7D9",
+      "file_size_bytes": 33864,
+      "triangle_count": 1508,
+      "tags": [
+        "kitchen",
+        "sink",
+        "base unit",
+        "cabinet",
+        "tap"
+      ],
+      "render_material_id": "plaster-white",
+      "license": "CC-BY-4.0",
+      "geometry_source": {
+        "type": "parametric",
+        "format": "glb",
+        "generator": "almond_parametric",
+        "parameters": {
+          "prompt": "Kitchen sink unit: 1000 module, undermounted bowl and tap.",
+          "definition": "tools/authored_blocks/furniture.py#kitchen_sink",
+          "definition_sha256": "cc3cc27e1821c670fbe124ab6871330d62c78c2cad2c86f0e8d720ebf8d9e8a3",
+          "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+          "generated_at": "2026-12-07"
+        }
+      },
+      "spatial": {
+        "metadata_version": 1,
+        "units": "mm",
+        "anchor": "bottom_center",
+        "support_plane": "floor",
+        "bounds_source": "measured_from_normalised_glb",
+        "geometry_bounds_status": "measured",
+        "local_aabb": {
+          "min": [
+            -500.0,
+            -310.0,
+            0.0
+          ],
+          "max": [
+            500.0,
+            310.0,
+            1202.0
+          ]
+        },
+        "footprint": [
+          [
+            -500.0,
+            -310.0
+          ],
+          [
+            500.0,
+            -310.0
+          ],
+          [
+            500.0,
+            310.0
+          ],
+          [
+            -500.0,
+            310.0
+          ]
+        ],
+        "clearance_mm": {
+          "front": 1000,
+          "back": 0,
+          "left": 0,
+          "right": 0
+        },
+        "collision_shape": "oriented_box",
+        "placement_priority": "fixed"
+      },
+      "passport": {
+        "schema_version": 1,
+        "asset_id": "gen-kitchen-sink-unit-1",
+        "library_id": "generated_assets",
+        "name": "Kitchen sink unit (1000 module, undermounted bowl and tap)",
+        "category": "storage",
+        "tags": [
+          "kitchen",
+          "sink",
+          "base unit",
+          "cabinet",
+          "tap"
+        ],
+        "dimensions_mm": {
+          "width": 1000.0,
+          "depth": 620.0,
+          "height": 1202.0
+        },
+        "nominal_dimensions_mm": {
+          "width": 1000.0,
+          "depth": 620.0,
+          "height": 1202.0
+        },
+        "coordinate_convention": {
+          "contract_axes": "X width, Y depth, Z up",
+          "glb_axes": "X width, Y up, Z depth",
+          "glb_numeric_units": "mm",
+          "contract_units": "mm",
+          "note": "Legacy Almond GLBs use numeric millimetres; generic glTF readers assume metres. Apply 0.001 outside the Almond import workflow."
+        },
+        "spatial": {
+          "metadata_version": 1,
+          "units": "mm",
+          "anchor": "bottom_center",
+          "support_plane": "floor",
+          "bounds_source": "measured_from_normalised_glb",
+          "geometry_bounds_status": "measured",
+          "local_aabb": {
+            "min": [
+              -500.0,
+              -310.0,
+              0.0
+            ],
+            "max": [
+              500.0,
+              310.0,
+              1202.0
+            ]
+          },
+          "footprint": [
+            [
+              -500.0,
+              -310.0
+            ],
+            [
+              500.0,
+              -310.0
+            ],
+            [
+              500.0,
+              310.0
+            ],
+            [
+              -500.0,
+              310.0
+            ]
+          ],
+          "clearance_mm": {
+            "front": 1000,
+            "back": 0,
+            "left": 0,
+            "right": 0
+          },
+          "collision_shape": "oriented_box",
+          "placement_priority": "fixed"
+        },
+        "materials": [
+          {
+            "material_id": "aluminium-anodized",
+            "objects": [
+              "gen-kitchen-sink-unit-1_part1"
+            ]
+          },
+          {
+            "material_id": "plaster-white",
+            "objects": [
+              "gen-kitchen-sink-unit-1_part2"
+            ]
+          },
+          {
+            "material_id": "steel-painted-charcoal",
+            "objects": [
+              "gen-kitchen-sink-unit-1_part3"
+            ]
+          },
+          {
+            "material_id": "stone-granite-paving",
+            "objects": [
+              "gen-kitchen-sink-unit-1_part4"
+            ]
+          }
+        ],
+        "provenance": {
+          "type": "parametric",
+          "format": "glb",
+          "generator": "almond_parametric",
+          "parameters": {
+            "prompt": "Kitchen sink unit: 1000 module, undermounted bowl and tap.",
+            "definition": "tools/authored_blocks/furniture.py#kitchen_sink",
+            "definition_sha256": "cc3cc27e1821c670fbe124ab6871330d62c78c2cad2c86f0e8d720ebf8d9e8a3",
+            "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+            "generated_at": "2026-12-07"
+          }
+        },
+        "usage": {
+          "suggested_rooms": [
+            "kitchen"
+          ],
+          "basis": "category_and_label_heuristic",
+          "drawing_roles": [
+            "plan",
+            "section",
+            "interior_axonometric",
+            "interior_perspective"
+          ],
+          "intended_use": [
+            "visualisation",
+            "concept_layout"
+          ],
+          "clearance_basis": "authored_design_allowance_not_code_certification"
+        },
+        "quality": {
+          "dimension_basis": "measured_normalised_geometry",
+          "plan_dimension_deviation": 0.0,
+          "triangle_count": 1508,
+          "topology_review": "not_performed",
+          "warnings": [
+            "Generated representation; not a manufacturer-verified product."
+          ]
+        },
+        "rights": {
+          "model_license": "CC-BY-4.0",
+          "metadata_license": "MIT",
+          "attribution": "Almond generated asset library (github.com/liangjunglj-cpu/almond-mcp)"
+        }
+      },
+      "contract_sha256": "83E9657A10260CC0B4C446DA78D1FA5EAD44EC28E60BB44E7711D94B8C695CEE"
+    },
+    {
+      "asset_id": "gen-kitchen-tall-oven-unit-1",
+      "brand": "Generic",
+      "source_class": "generated_asset",
+      "catalogue_status": "generated",
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "lod": "medium",
+      "category": "storage",
+      "series": "ALMOND-GEN",
+      "product": "Kitchen tall unit with oven",
+      "variant": "600 module, built-in oven, two drawers",
+      "dimensions_mm": {
+        "width": 600.0,
+        "depth": 624.0,
+        "height": 2200.0
+      },
+      "nominal_dimensions_mm": {
+        "width": 600.0,
+        "depth": 624.0,
+        "height": 2200.0
+      },
+      "match_status": "modelled_to_size",
+      "plan_dimension_deviation": 0.0,
+      "warehouse_title": null,
+      "warehouse_publisher": null,
+      "warehouse_status": "generated",
+      "warehouse_url": "",
+      "file": "models/gen-kitchen-tall-oven-unit-1.glb",
+      "contract_file": "models/gen-kitchen-tall-oven-unit-1.almond.json",
+      "download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-kitchen-tall-oven-unit-1.glb",
+      "contract_download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-kitchen-tall-oven-unit-1.almond.json",
+      "sha256": "B50F1120E237064F61D968E41A4C80272D966C45E3C07618294BDE5FFABF343C",
+      "file_size_bytes": 15168,
+      "triangle_count": 500,
+      "tags": [
+        "kitchen",
+        "tall unit",
+        "oven",
+        "larder",
+        "cabinet"
+      ],
+      "render_material_id": "plaster-white",
+      "license": "CC-BY-4.0",
+      "geometry_source": {
+        "type": "parametric",
+        "format": "glb",
+        "generator": "almond_parametric",
+        "parameters": {
+          "prompt": "Kitchen tall unit with oven: 600 module, built-in oven, two drawers.",
+          "definition": "tools/authored_blocks/furniture.py#kitchen_tall",
+          "definition_sha256": "f16adc277d844d6c2b604e7190628b6ca30bd10dc53f01d7d3b7e5bb2da6b9aa",
+          "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+          "generated_at": "2026-12-07"
+        }
+      },
+      "spatial": {
+        "metadata_version": 1,
+        "units": "mm",
+        "anchor": "bottom_center",
+        "support_plane": "floor",
+        "bounds_source": "measured_from_normalised_glb",
+        "geometry_bounds_status": "measured",
+        "local_aabb": {
+          "min": [
+            -300.0,
+            -312.0,
+            0.0
+          ],
+          "max": [
+            300.0,
+            312.0,
+            2200.0
+          ]
+        },
+        "footprint": [
+          [
+            -300.0,
+            -312.0
+          ],
+          [
+            300.0,
+            -312.0
+          ],
+          [
+            300.0,
+            312.0
+          ],
+          [
+            -300.0,
+            312.0
+          ]
+        ],
+        "clearance_mm": {
+          "front": 1000,
+          "back": 0,
+          "left": 0,
+          "right": 0
+        },
+        "collision_shape": "oriented_box",
+        "placement_priority": "fixed"
+      },
+      "passport": {
+        "schema_version": 1,
+        "asset_id": "gen-kitchen-tall-oven-unit-1",
+        "library_id": "generated_assets",
+        "name": "Kitchen tall unit with oven (600 module, built-in oven, two drawers)",
+        "category": "storage",
+        "tags": [
+          "kitchen",
+          "tall unit",
+          "oven",
+          "larder",
+          "cabinet"
+        ],
+        "dimensions_mm": {
+          "width": 600.0,
+          "depth": 624.0,
+          "height": 2200.0
+        },
+        "nominal_dimensions_mm": {
+          "width": 600.0,
+          "depth": 624.0,
+          "height": 2200.0
+        },
+        "coordinate_convention": {
+          "contract_axes": "X width, Y depth, Z up",
+          "glb_axes": "X width, Y up, Z depth",
+          "glb_numeric_units": "mm",
+          "contract_units": "mm",
+          "note": "Legacy Almond GLBs use numeric millimetres; generic glTF readers assume metres. Apply 0.001 outside the Almond import workflow."
+        },
+        "spatial": {
+          "metadata_version": 1,
+          "units": "mm",
+          "anchor": "bottom_center",
+          "support_plane": "floor",
+          "bounds_source": "measured_from_normalised_glb",
+          "geometry_bounds_status": "measured",
+          "local_aabb": {
+            "min": [
+              -300.0,
+              -312.0,
+              0.0
+            ],
+            "max": [
+              300.0,
+              312.0,
+              2200.0
+            ]
+          },
+          "footprint": [
+            [
+              -300.0,
+              -312.0
+            ],
+            [
+              300.0,
+              -312.0
+            ],
+            [
+              300.0,
+              312.0
+            ],
+            [
+              -300.0,
+              312.0
+            ]
+          ],
+          "clearance_mm": {
+            "front": 1000,
+            "back": 0,
+            "left": 0,
+            "right": 0
+          },
+          "collision_shape": "oriented_box",
+          "placement_priority": "fixed"
+        },
+        "materials": [
+          {
+            "material_id": "aluminium-anodized",
+            "objects": [
+              "gen-kitchen-tall-oven-unit-1_part1"
+            ]
+          },
+          {
+            "material_id": "plaster-white",
+            "objects": [
+              "gen-kitchen-tall-oven-unit-1_part2"
+            ]
+          },
+          {
+            "material_id": "steel-painted-charcoal",
+            "objects": [
+              "gen-kitchen-tall-oven-unit-1_part3"
+            ]
+          }
+        ],
+        "provenance": {
+          "type": "parametric",
+          "format": "glb",
+          "generator": "almond_parametric",
+          "parameters": {
+            "prompt": "Kitchen tall unit with oven: 600 module, built-in oven, two drawers.",
+            "definition": "tools/authored_blocks/furniture.py#kitchen_tall",
+            "definition_sha256": "f16adc277d844d6c2b604e7190628b6ca30bd10dc53f01d7d3b7e5bb2da6b9aa",
+            "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+            "generated_at": "2026-12-07"
+          }
+        },
+        "usage": {
+          "suggested_rooms": [
+            "kitchen"
+          ],
+          "basis": "category_and_label_heuristic",
+          "drawing_roles": [
+            "plan",
+            "section",
+            "interior_axonometric",
+            "interior_perspective"
+          ],
+          "intended_use": [
+            "visualisation",
+            "concept_layout"
+          ],
+          "clearance_basis": "authored_design_allowance_not_code_certification"
+        },
+        "quality": {
+          "dimension_basis": "measured_normalised_geometry",
+          "plan_dimension_deviation": 0.0,
+          "triangle_count": 500,
+          "topology_review": "not_performed",
+          "warnings": [
+            "Generated representation; not a manufacturer-verified product."
+          ]
+        },
+        "rights": {
+          "model_license": "CC-BY-4.0",
+          "metadata_license": "MIT",
+          "attribution": "Almond generated asset library (github.com/liangjunglj-cpu/almond-mcp)"
+        }
+      },
+      "contract_sha256": "9717370267DFDCAB56ADE36A8BB9365133FC4E822D3659199C4445033073953D"
+    },
+    {
+      "asset_id": "gen-kitchen-wall-unit-1",
+      "brand": "Generic",
+      "source_class": "generated_asset",
+      "catalogue_status": "generated",
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "lod": "medium",
+      "category": "storage",
+      "series": "ALMOND-GEN",
+      "product": "Kitchen wall unit",
+      "variant": "800 module, two doors",
+      "dimensions_mm": {
+        "width": 800.0,
+        "depth": 378.0,
+        "height": 720.0
+      },
+      "nominal_dimensions_mm": {
+        "width": 800.0,
+        "depth": 378.0,
+        "height": 720.0
+      },
+      "match_status": "modelled_to_size",
+      "plan_dimension_deviation": 0.0,
+      "warehouse_title": null,
+      "warehouse_publisher": null,
+      "warehouse_status": "generated",
+      "warehouse_url": "",
+      "file": "models/gen-kitchen-wall-unit-1.glb",
+      "contract_file": "models/gen-kitchen-wall-unit-1.almond.json",
+      "download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-kitchen-wall-unit-1.glb",
+      "contract_download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-kitchen-wall-unit-1.almond.json",
+      "sha256": "9566169CD0518199374795BB103C2E9E385AFAA37AFF8A24CABCBB4093D1D5AC",
+      "file_size_bytes": 5916,
+      "triangle_count": 60,
+      "tags": [
+        "kitchen",
+        "wall unit",
+        "cabinet",
+        "cupboard"
+      ],
+      "render_material_id": "plaster-white",
+      "license": "CC-BY-4.0",
+      "geometry_source": {
+        "type": "parametric",
+        "format": "glb",
+        "generator": "almond_parametric",
+        "parameters": {
+          "prompt": "Kitchen wall unit: 800 module, two doors.",
+          "definition": "tools/authored_blocks/furniture.py#kitchen_wall",
+          "definition_sha256": "8e58b31483b3818a33b58328828028047f4adf9e8bd553b2cc10d1c391452f4e",
+          "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+          "generated_at": "2026-12-07"
+        }
+      },
+      "spatial": {
+        "metadata_version": 1,
+        "units": "mm",
+        "anchor": "bottom_center",
+        "support_plane": "wall",
+        "bounds_source": "measured_from_normalised_glb",
+        "geometry_bounds_status": "measured",
+        "local_aabb": {
+          "min": [
+            -400.0,
+            -189.0,
+            0.0
+          ],
+          "max": [
+            400.0,
+            189.0,
+            720.0
+          ]
+        },
+        "footprint": [
+          [
+            -400.0,
+            -189.0
+          ],
+          [
+            400.0,
+            -189.0
+          ],
+          [
+            400.0,
+            189.0
+          ],
+          [
+            -400.0,
+            189.0
+          ]
+        ],
+        "clearance_mm": {
+          "front": 1000,
+          "back": 0,
+          "left": 0,
+          "right": 0
+        },
+        "collision_shape": "oriented_box",
+        "placement_priority": "fixed",
+        "mount_height_mm": 1400
+      },
+      "passport": {
+        "schema_version": 1,
+        "asset_id": "gen-kitchen-wall-unit-1",
+        "library_id": "generated_assets",
+        "name": "Kitchen wall unit (800 module, two doors)",
+        "category": "storage",
+        "tags": [
+          "kitchen",
+          "wall unit",
+          "cabinet",
+          "cupboard"
+        ],
+        "dimensions_mm": {
+          "width": 800.0,
+          "depth": 378.0,
+          "height": 720.0
+        },
+        "nominal_dimensions_mm": {
+          "width": 800.0,
+          "depth": 378.0,
+          "height": 720.0
+        },
+        "coordinate_convention": {
+          "contract_axes": "X width, Y depth, Z up",
+          "glb_axes": "X width, Y up, Z depth",
+          "glb_numeric_units": "mm",
+          "contract_units": "mm",
+          "note": "Legacy Almond GLBs use numeric millimetres; generic glTF readers assume metres. Apply 0.001 outside the Almond import workflow."
+        },
+        "spatial": {
+          "metadata_version": 1,
+          "units": "mm",
+          "anchor": "bottom_center",
+          "support_plane": "wall",
+          "bounds_source": "measured_from_normalised_glb",
+          "geometry_bounds_status": "measured",
+          "local_aabb": {
+            "min": [
+              -400.0,
+              -189.0,
+              0.0
+            ],
+            "max": [
+              400.0,
+              189.0,
+              720.0
+            ]
+          },
+          "footprint": [
+            [
+              -400.0,
+              -189.0
+            ],
+            [
+              400.0,
+              -189.0
+            ],
+            [
+              400.0,
+              189.0
+            ],
+            [
+              -400.0,
+              189.0
+            ]
+          ],
+          "clearance_mm": {
+            "front": 1000,
+            "back": 0,
+            "left": 0,
+            "right": 0
+          },
+          "collision_shape": "oriented_box",
+          "placement_priority": "fixed",
+          "mount_height_mm": 1400
+        },
+        "materials": [
+          {
+            "material_id": "aluminium-anodized",
+            "objects": [
+              "gen-kitchen-wall-unit-1_part1"
+            ]
+          },
+          {
+            "material_id": "plaster-white",
+            "objects": [
+              "gen-kitchen-wall-unit-1_part2"
+            ]
+          }
+        ],
+        "provenance": {
+          "type": "parametric",
+          "format": "glb",
+          "generator": "almond_parametric",
+          "parameters": {
+            "prompt": "Kitchen wall unit: 800 module, two doors.",
+            "definition": "tools/authored_blocks/furniture.py#kitchen_wall",
+            "definition_sha256": "8e58b31483b3818a33b58328828028047f4adf9e8bd553b2cc10d1c391452f4e",
+            "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+            "generated_at": "2026-12-07"
+          }
+        },
+        "usage": {
+          "suggested_rooms": [
+            "kitchen"
+          ],
+          "basis": "category_and_label_heuristic",
+          "drawing_roles": [
+            "plan",
+            "section",
+            "interior_axonometric",
+            "interior_perspective"
+          ],
+          "intended_use": [
+            "visualisation",
+            "concept_layout"
+          ],
+          "clearance_basis": "authored_design_allowance_not_code_certification"
+        },
+        "quality": {
+          "dimension_basis": "measured_normalised_geometry",
+          "plan_dimension_deviation": 0.0,
+          "triangle_count": 60,
+          "topology_review": "not_performed",
+          "warnings": [
+            "Generated representation; not a manufacturer-verified product."
+          ]
+        },
+        "rights": {
+          "model_license": "CC-BY-4.0",
+          "metadata_license": "MIT",
+          "attribution": "Almond generated asset library (github.com/liangjunglj-cpu/almond-mcp)"
+        }
+      },
+      "contract_sha256": "54B80C3FC4E859ED4D1BD8E9ED89FA710647F4F9EE9F8CE4C737FD74CB6C6B31"
+    },
+    {
+      "asset_id": "gen-vanity-basin-1",
+      "brand": "Generic",
+      "source_class": "generated_asset",
+      "catalogue_status": "generated",
+      "drawing_roles": [
+        "plan",
+        "section",
+        "axonometric"
+      ],
+      "geometry_mode": "3d_fixture",
+      "lod": "medium",
+      "category": "sanitary",
+      "series": "ALMOND-GEN",
+      "product": "Vanity basin",
+      "variant": "two drawers, inset basin and tap",
+      "dimensions_mm": {
+        "width": 920.0,
+        "depth": 504.0,
+        "height": 1024.0
+      },
+      "nominal_dimensions_mm": {
+        "width": 920.0,
+        "depth": 504.0,
+        "height": 1024.0
+      },
+      "match_status": "modelled_to_size",
+      "plan_dimension_deviation": 0.0,
+      "warehouse_title": null,
+      "warehouse_publisher": null,
+      "warehouse_status": "generated",
+      "warehouse_url": "",
+      "file": "models/gen-vanity-basin-1.glb",
+      "contract_file": "models/gen-vanity-basin-1.almond.json",
+      "download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-vanity-basin-1.glb",
+      "contract_download_url": "https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/GeneratedAssetfiles/models/gen-vanity-basin-1.almond.json",
+      "sha256": "175C7C26B78CBAF0929D3CF1A3FA37D3A979A83AE98D69EF3A9EBA1070EB22C0",
+      "file_size_bytes": 36996,
+      "triangle_count": 1688,
+      "tags": [
+        "vanity",
+        "basin",
+        "washbasin",
+        "bathroom",
+        "sanitary"
+      ],
+      "render_material_id": "wood-oak",
+      "license": "CC-BY-4.0",
+      "geometry_source": {
+        "type": "parametric",
+        "format": "glb",
+        "generator": "almond_parametric",
+        "parameters": {
+          "prompt": "Vanity basin: two drawers, inset basin and tap.",
+          "definition": "tools/authored_blocks/furniture.py#vanity",
+          "definition_sha256": "bd4c15eccac97933057db8e832b6727d9098b3c1433f6e6effb247e6b374ba98",
+          "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+          "generated_at": "2026-12-07"
+        }
+      },
+      "spatial": {
+        "metadata_version": 1,
+        "units": "mm",
+        "anchor": "bottom_center",
+        "support_plane": "floor",
+        "bounds_source": "measured_from_normalised_glb",
+        "geometry_bounds_status": "measured",
+        "local_aabb": {
+          "min": [
+            -460.0,
+            -252.0,
+            0.0
+          ],
+          "max": [
+            460.0,
+            252.0,
+            1024.0
+          ]
+        },
+        "footprint": [
+          [
+            -460.0,
+            -252.0
+          ],
+          [
+            460.0,
+            -252.0
+          ],
+          [
+            460.0,
+            252.0
+          ],
+          [
+            -460.0,
+            252.0
+          ]
+        ],
+        "clearance_mm": {
+          "front": 700,
+          "back": 0,
+          "left": 100,
+          "right": 100
+        },
+        "collision_shape": "oriented_box",
+        "placement_priority": "fixed"
+      },
+      "passport": {
+        "schema_version": 1,
+        "asset_id": "gen-vanity-basin-1",
+        "library_id": "generated_assets",
+        "name": "Vanity basin (two drawers, inset basin and tap)",
+        "category": "sanitary",
+        "tags": [
+          "vanity",
+          "basin",
+          "washbasin",
+          "bathroom",
+          "sanitary"
+        ],
+        "dimensions_mm": {
+          "width": 920.0,
+          "depth": 504.0,
+          "height": 1024.0
+        },
+        "nominal_dimensions_mm": {
+          "width": 920.0,
+          "depth": 504.0,
+          "height": 1024.0
+        },
+        "coordinate_convention": {
+          "contract_axes": "X width, Y depth, Z up",
+          "glb_axes": "X width, Y up, Z depth",
+          "glb_numeric_units": "mm",
+          "contract_units": "mm",
+          "note": "Legacy Almond GLBs use numeric millimetres; generic glTF readers assume metres. Apply 0.001 outside the Almond import workflow."
+        },
+        "spatial": {
+          "metadata_version": 1,
+          "units": "mm",
+          "anchor": "bottom_center",
+          "support_plane": "floor",
+          "bounds_source": "measured_from_normalised_glb",
+          "geometry_bounds_status": "measured",
+          "local_aabb": {
+            "min": [
+              -460.0,
+              -252.0,
+              0.0
+            ],
+            "max": [
+              460.0,
+              252.0,
+              1024.0
+            ]
+          },
+          "footprint": [
+            [
+              -460.0,
+              -252.0
+            ],
+            [
+              460.0,
+              -252.0
+            ],
+            [
+              460.0,
+              252.0
+            ],
+            [
+              -460.0,
+              252.0
+            ]
+          ],
+          "clearance_mm": {
+            "front": 700,
+            "back": 0,
+            "left": 100,
+            "right": 100
+          },
+          "collision_shape": "oriented_box",
+          "placement_priority": "fixed"
+        },
+        "materials": [
+          {
+            "material_id": "aluminium-anodized",
+            "objects": [
+              "gen-vanity-basin-1_part1"
+            ]
+          },
+          {
+            "material_id": "plaster-white",
+            "objects": [
+              "gen-vanity-basin-1_part2"
+            ]
+          },
+          {
+            "material_id": "steel-painted-charcoal",
+            "objects": [
+              "gen-vanity-basin-1_part3"
+            ]
+          },
+          {
+            "material_id": "wood-oak",
+            "objects": [
+              "gen-vanity-basin-1_part4"
+            ]
+          }
+        ],
+        "provenance": {
+          "type": "parametric",
+          "format": "glb",
+          "generator": "almond_parametric",
+          "parameters": {
+            "prompt": "Vanity basin: two drawers, inset basin and tap.",
+            "definition": "tools/authored_blocks/furniture.py#vanity",
+            "definition_sha256": "bd4c15eccac97933057db8e832b6727d9098b3c1433f6e6effb247e6b374ba98",
+            "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+            "generated_at": "2026-12-07"
+          }
+        },
+        "usage": {
+          "suggested_rooms": [
+            "bathroom"
+          ],
+          "basis": "category_and_label_heuristic",
+          "drawing_roles": [
+            "plan",
+            "section",
+            "axonometric"
+          ],
+          "intended_use": [
+            "visualisation",
+            "concept_layout"
+          ],
+          "clearance_basis": "authored_design_allowance_not_code_certification"
+        },
+        "quality": {
+          "dimension_basis": "measured_normalised_geometry",
+          "plan_dimension_deviation": 0.0,
+          "triangle_count": 1688,
+          "topology_review": "not_performed",
+          "warnings": [
+            "Generated representation; not a manufacturer-verified product."
+          ]
+        },
+        "rights": {
+          "model_license": "CC-BY-4.0",
+          "metadata_license": "MIT",
+          "attribution": "Almond generated asset library (github.com/liangjunglj-cpu/almond-mcp)"
+        }
+      },
+      "contract_sha256": "19627E31FAD3ED6E65B8E4EC8ABEB66FAB8EB78A0420D317EBE21F3B9B7AD589"
     }
   ],
   "asset_pack_version": "0.6.0",

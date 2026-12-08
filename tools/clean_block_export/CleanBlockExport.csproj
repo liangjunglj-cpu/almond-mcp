@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Windowless Rhino (Rhino.Inside) that writes the clean blocks as 3dm files and checks that the plug-in's own
+       placement code can use them. Driven by tools/build_clean_block_archive.py. Needs Rhino 8. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>AlmondCleanBlockExport</AssemblyName>
+    <PlatformTarget>x64</PlatformTarget>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Drawing" />
+    <PackageReference Include="RhinoCommon" Version="8.0.23304.9001" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <Compile Include="Program.cs" />
+    <Compile Include="../../RhinoAlmondBridge/ScriptExecutor.cs" Link="ScriptExecutor.cs" />
+    <Compile Include="../../RhinoAlmondBridge/CleanBlockPlacement.cs" Link="CleanBlockPlacement.cs" />
+  </ItemGroup>
+</Project>

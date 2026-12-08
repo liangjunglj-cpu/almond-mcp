@@ -52,6 +52,8 @@ def test_manifest_covers_every_catalogue_entry_with_present_files():
             assert asset["geometry_source"]["generator"] == "procedural_script"
             assert "mesh_task_id" not in parameters and len(parameters["generator_script_sha256"]) == 64
             assert len(parameters["source_sha256"]) == 64
+        elif asset["geometry_source"]["generator"] == "almond_parametric":  # modelled by tools/authored_blocks
+            assert parameters["definition"].startswith("tools/authored_blocks/")
         else:
             # Meshy throughout, except Tripo meshes (Ginkgo refset_1118) whose recorded model says so.
             tripo = parameters["mesh_model"].startswith("tripo")
@@ -66,7 +68,7 @@ def test_contracts_load_and_agree_with_manifest():
         assert contract["asset_id"] == asset["asset_id"]
         assert contract["library_id"] == "generated_assets"
         assert contract["dimensions_mm"] == asset["dimensions_mm"]
-        assert contract["materials"][0]["material_id"] == asset["render_material_id"]
+        assert asset["render_material_id"] in {m["material_id"] for m in contract["materials"]}
         assert contract["spatial"]["clearance_mm"] == asset["spatial"]["clearance_mm"]
 
 
@@ -131,7 +133,7 @@ def test_server_indexes_and_searches_generated_library():
     ids = [row["asset_id"] for row in hits["assets"]]
     assert "gen-park-bench-1" in ids
 
-    low = json.loads(server.search_generated_assets(max_height_mm=1200, limit=50))
+    low = json.loads(server.search_generated_assets(max_height_mm=1200, limit=100))
     low_ids = {row["asset_id"] for row in low["assets"]}
     assert "gen-tree-conifer-1" not in low_ids
     assert "gen-litter-bin-1" in low_ids

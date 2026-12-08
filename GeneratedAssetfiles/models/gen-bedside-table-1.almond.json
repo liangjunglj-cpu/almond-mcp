@@ -1,0 +1,211 @@
+{
+  "schema_version": 1,
+  "asset_id": "gen-bedside-table-1",
+  "library_id": "generated_assets",
+  "name": "Bedside table (oak, two drawers on tapered legs)",
+  "source_app": "almond",
+  "source_units": "m",
+  "file": "gen-bedside-table-1.glb",
+  "dimensions_mm": {
+    "width": 450.0,
+    "depth": 424.0,
+    "height": 520.0
+  },
+  "spatial": {
+    "metadata_version": 1,
+    "units": "mm",
+    "anchor": "bottom_center",
+    "support_plane": "floor",
+    "bounds_source": "measured_from_normalised_glb",
+    "geometry_bounds_status": "measured",
+    "local_aabb": {
+      "min": [
+        -225.0,
+        -212.0,
+        0.0
+      ],
+      "max": [
+        225.0,
+        212.0,
+        520.0
+      ]
+    },
+    "footprint": [
+      [
+        -225.0,
+        -212.0
+      ],
+      [
+        225.0,
+        -212.0
+      ],
+      [
+        225.0,
+        212.0
+      ],
+      [
+        -225.0,
+        212.0
+      ]
+    ],
+    "clearance_mm": {
+      "front": 500,
+      "back": 0,
+      "left": 0,
+      "right": 0
+    },
+    "collision_shape": "oriented_box",
+    "placement_priority": "secondary"
+  },
+  "materials": [
+    {
+      "material_id": "aluminium-anodized",
+      "objects": [
+        "gen-bedside-table-1_part1"
+      ]
+    },
+    {
+      "material_id": "wood-oak",
+      "objects": [
+        "gen-bedside-table-1_part2"
+      ]
+    }
+  ],
+  "object_count": 2,
+  "license": "CC-BY-4.0",
+  "passport": {
+    "schema_version": 1,
+    "asset_id": "gen-bedside-table-1",
+    "library_id": "generated_assets",
+    "name": "Bedside table (oak, two drawers on tapered legs)",
+    "category": "storage",
+    "tags": [
+      "bedside",
+      "nightstand",
+      "bedroom",
+      "drawers",
+      "storage"
+    ],
+    "dimensions_mm": {
+      "width": 450.0,
+      "depth": 424.0,
+      "height": 520.0
+    },
+    "nominal_dimensions_mm": {
+      "width": 450.0,
+      "depth": 424.0,
+      "height": 520.0
+    },
+    "coordinate_convention": {
+      "contract_axes": "X width, Y depth, Z up",
+      "glb_axes": "X width, Y up, Z depth",
+      "glb_numeric_units": "mm",
+      "contract_units": "mm",
+      "note": "Legacy Almond GLBs use numeric millimetres; generic glTF readers assume metres. Apply 0.001 outside the Almond import workflow."
+    },
+    "spatial": {
+      "metadata_version": 1,
+      "units": "mm",
+      "anchor": "bottom_center",
+      "support_plane": "floor",
+      "bounds_source": "measured_from_normalised_glb",
+      "geometry_bounds_status": "measured",
+      "local_aabb": {
+        "min": [
+          -225.0,
+          -212.0,
+          0.0
+        ],
+        "max": [
+          225.0,
+          212.0,
+          520.0
+        ]
+      },
+      "footprint": [
+        [
+          -225.0,
+          -212.0
+        ],
+        [
+          225.0,
+          -212.0
+        ],
+        [
+          225.0,
+          212.0
+        ],
+        [
+          -225.0,
+          212.0
+        ]
+      ],
+      "clearance_mm": {
+        "front": 500,
+        "back": 0,
+        "left": 0,
+        "right": 0
+      },
+      "collision_shape": "oriented_box",
+      "placement_priority": "secondary"
+    },
+    "materials": [
+      {
+        "material_id": "aluminium-anodized",
+        "objects": [
+          "gen-bedside-table-1_part1"
+        ]
+      },
+      {
+        "material_id": "wood-oak",
+        "objects": [
+          "gen-bedside-table-1_part2"
+        ]
+      }
+    ],
+    "provenance": {
+      "type": "parametric",
+      "format": "glb",
+      "generator": "almond_parametric",
+      "parameters": {
+        "prompt": "Bedside table: oak, two drawers on tapered legs.",
+        "definition": "tools/authored_blocks/furniture.py#bedside_table",
+        "definition_sha256": "b838a3b7b65cc0b953bc21d4c5c99e26ad6a83254fe7160b373dde61aed06458",
+        "dimension_basis": "Ordinary nominal sizes from general practice; no standard, catalogue or product was consulted.",
+        "generated_at": "2026-12-07"
+      }
+    },
+    "usage": {
+      "suggested_rooms": [
+        "bedroom"
+      ],
+      "basis": "category_and_label_heuristic",
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "intended_use": [
+        "visualisation",
+        "concept_layout"
+      ],
+      "clearance_basis": "authored_design_allowance_not_code_certification"
+    },
+    "quality": {
+      "dimension_basis": "measured_normalised_geometry",
+      "plan_dimension_deviation": 0.0,
+      "triangle_count": 1008,
+      "topology_review": "not_performed",
+      "warnings": [
+        "Generated representation; not a manufacturer-verified product."
+      ]
+    },
+    "rights": {
+      "model_license": "CC-BY-4.0",
+      "metadata_license": "MIT",
+      "attribution": "Almond generated asset library (github.com/liangjunglj-cpu/almond-mcp)"
+    }
+  },
+  "model_sha256": "78E5B3C585D20BBB114FC3290539DE1436ABAD9CE00A2CC621A8C44700C67FE7"
+}

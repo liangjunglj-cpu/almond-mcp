@@ -58,6 +58,14 @@ def build_passport(asset: dict, contract: dict) -> dict:
         rooms = ["office"]
     elif category in ("seating", "table") and "dining" in label:
         rooms = ["dining_room"]
+    elif category == "storage" and "kitchen" in label:
+        rooms = ["kitchen"]
+    elif category == "storage" and any(t in label for t in ("wardrobe", "dresser", "bedside")):
+        rooms = ["bedroom"]
+    elif category == "seating" and "bar stool" in label:
+        rooms = ["kitchen", "dining_room"]
+    elif category == "table" and "meeting" in label:
+        rooms = ["office"]
     deviation = float(asset.get("plan_dimension_deviation", 0))
     warnings = ["Generated representation; not a manufacturer-verified product."]
     if deviation > 0.25:
