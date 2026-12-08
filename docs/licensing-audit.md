@@ -14,7 +14,7 @@ user-facing summary; this file is the reasoning.
 | Library manifests (IKEA, drawing, diagram) | self-authored metadata | MIT; facts about products/models are not copies of them | yes — bundled in wheel as `almond_mcp/data/` |
 | Spatial contracts, generation plans, `SPATIAL_GENERATION_PLAN.md` | self-authored | MIT | yes |
 | Karamba capsule manifests (`karamba_*.capsule.json`), capsule schema, AUTHORING.md | self-authored contracts | MIT | yes |
-| Drawing recipes (`technical_axon.json`) | self-authored | MIT | yes |
+| Drawing recipes (`technical_axon.json`, `light_section.json`, `light_section.pat`) | self-authored | MIT | yes |
 | IKEA/context `.skp` model files | 3D Warehouse community uploads | 3DW ToU forbids stand-alone redistribution and aggregation for redistribution | **no** — gitignored, excluded from wheel/sdist |
 | Drawing/diagram model files (`.svg`, `.skp`, `.png`) | manifests mark them `downloaded_asset`; three have no recorded source URL | provenance partly unknown → treat as non-redistributable | **no** — same exclusions |
 | `Grasshopperfiles` (Karamba examples, Kangaroo examples, tent/tensile models) | karamba3d.com, Daniel Piker's Kangaroo examples, misc. | no redistribution grant (Karamba examples proprietary; Kangaroo examples repo has no license ⇒ all rights reserved) | **no** — kept out of the standalone repo entirely; local path via `RHINO_MCP_LIBRARY_DIR` |
