@@ -5037,6 +5037,599 @@
       "placement_priority": "fixed",
       "lod": "low",
       "recipe_override": "procedural_script"
+    },
+    {
+      "asset_id": "gen-bed-single-1",
+      "category": "bed",
+      "product": "Bed, single",
+      "variant": "oak frame, 900 x 2000 mattress, duvet and one pillow",
+      "dimensions_mm": {
+        "width": 988.4,
+        "depth": 2096.0,
+        "height": 1000.0
+      },
+      "render_material_id": "wood-oak",
+      "generator": "almond_parametric",
+      "prompt": "Bed, single: oak frame, 900 x 2000 mattress, duvet and one pillow.",
+      "tags": [
+        "bed",
+        "single",
+        "bedroom",
+        "mattress",
+        "furniture"
+      ],
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "support_plane": "floor",
+      "clearance_mm": {
+        "front": 700,
+        "back": 0,
+        "left": 0,
+        "right": 600
+      },
+      "placement_priority": "primary",
+      "lod": "medium"
+    },
+    {
+      "asset_id": "gen-bed-queen-1",
+      "category": "bed",
+      "product": "Bed, queen",
+      "variant": "oak frame, 1500 x 2000 mattress, duvet and two pillows",
+      "dimensions_mm": {
+        "width": 1588.4,
+        "depth": 2096.4,
+        "height": 1000.0
+      },
+      "render_material_id": "wood-oak",
+      "generator": "almond_parametric",
+      "prompt": "Bed, queen: oak frame, 1500 x 2000 mattress, duvet and two pillows.",
+      "tags": [
+        "bed",
+        "queen",
+        "double",
+        "bedroom",
+        "mattress",
+        "furniture"
+      ],
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "support_plane": "floor",
+      "clearance_mm": {
+        "front": 700,
+        "back": 0,
+        "left": 600,
+        "right": 600
+      },
+      "placement_priority": "primary",
+      "lod": "medium"
+    },
+    {
+      "asset_id": "gen-bedside-table-1",
+      "category": "storage",
+      "product": "Bedside table",
+      "variant": "oak, two drawers on tapered legs",
+      "dimensions_mm": {
+        "width": 450.0,
+        "depth": 424.0,
+        "height": 520.0
+      },
+      "render_material_id": "wood-oak",
+      "generator": "almond_parametric",
+      "prompt": "Bedside table: oak, two drawers on tapered legs.",
+      "tags": [
+        "bedside",
+        "nightstand",
+        "bedroom",
+        "drawers",
+        "storage"
+      ],
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "support_plane": "floor",
+      "clearance_mm": {
+        "front": 500,
+        "back": 0,
+        "left": 0,
+        "right": 0
+      },
+      "placement_priority": "secondary",
+      "lod": "medium"
+    },
+    {
+      "asset_id": "gen-wardrobe-sliding-1",
+      "category": "storage",
+      "product": "Wardrobe, sliding doors",
+      "variant": "two doors, 1800 wide",
+      "dimensions_mm": {
+        "width": 1800.0,
+        "depth": 620.0,
+        "height": 2200.0
+      },
+      "render_material_id": "wood-oak",
+      "generator": "almond_parametric",
+      "prompt": "Wardrobe, sliding doors: two doors, 1800 wide.",
+      "tags": [
+        "wardrobe",
+        "closet",
+        "bedroom",
+        "sliding",
+        "storage"
+      ],
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "support_plane": "floor",
+      "clearance_mm": {
+        "front": 800,
+        "back": 0,
+        "left": 0,
+        "right": 0
+      },
+      "placement_priority": "primary",
+      "lod": "medium"
+    },
+    {
+      "asset_id": "gen-dresser-6-drawer-1",
+      "category": "storage",
+      "product": "Dresser, six drawers",
+      "variant": "walnut on tapered legs",
+      "dimensions_mm": {
+        "width": 1400.0,
+        "depth": 508.0,
+        "height": 800.0
+      },
+      "render_material_id": "wood-walnut",
+      "generator": "almond_parametric",
+      "prompt": "Dresser, six drawers: walnut on tapered legs.",
+      "tags": [
+        "dresser",
+        "chest",
+        "drawers",
+        "bedroom",
+        "storage"
+      ],
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "support_plane": "floor",
+      "clearance_mm": {
+        "front": 800,
+        "back": 0,
+        "left": 0,
+        "right": 0
+      },
+      "placement_priority": "primary",
+      "lod": "medium"
+    },
+    {
+      "asset_id": "gen-armchair-upholstered-1",
+      "category": "seating",
+      "product": "Armchair, upholstered",
+      "variant": "loose seat and back cushion, oak legs",
+      "dimensions_mm": {
+        "width": 835.7,
+        "depth": 902.9,
+        "height": 859.3
+      },
+      "render_material_id": "fabric-linen",
+      "generator": "almond_parametric",
+      "prompt": "Armchair, upholstered: loose seat and back cushion, oak legs.",
+      "tags": [
+        "armchair",
+        "lounge",
+        "upholstered",
+        "seating",
+        "living room"
+      ],
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "support_plane": "floor",
+      "clearance_mm": {
+        "front": 500,
+        "back": 0,
+        "left": 100,
+        "right": 100
+      },
+      "placement_priority": "primary",
+      "lod": "medium"
+    },
+    {
+      "asset_id": "gen-sofa-corner-chaise-1",
+      "category": "seating",
+      "product": "Sofa, corner with chaise",
+      "variant": "three back cushions, chaise on the right",
+      "dimensions_mm": {
+        "width": 2706.9,
+        "depth": 1691.9,
+        "height": 851.2
+      },
+      "render_material_id": "fabric-linen",
+      "generator": "almond_parametric",
+      "prompt": "Sofa, corner with chaise: three back cushions, chaise on the right.",
+      "tags": [
+        "sofa",
+        "sectional",
+        "corner",
+        "chaise",
+        "couch",
+        "seating",
+        "living room"
+      ],
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "support_plane": "floor",
+      "clearance_mm": {
+        "front": 500,
+        "back": 0,
+        "left": 0,
+        "right": 0
+      },
+      "placement_priority": "primary",
+      "lod": "medium"
+    },
+    {
+      "asset_id": "gen-coffee-table-rect-1",
+      "category": "table",
+      "product": "Coffee table, rectangular",
+      "variant": "oak top and shelf, round steel legs",
+      "dimensions_mm": {
+        "width": 1200.0,
+        "depth": 600.0,
+        "height": 400.0
+      },
+      "render_material_id": "wood-oak",
+      "generator": "almond_parametric",
+      "prompt": "Coffee table, rectangular: oak top and shelf, round steel legs.",
+      "tags": [
+        "coffee table",
+        "low table",
+        "living room",
+        "table"
+      ],
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "support_plane": "floor",
+      "clearance_mm": {
+        "front": 400,
+        "back": 400,
+        "left": 300,
+        "right": 300
+      },
+      "placement_priority": "secondary",
+      "lod": "medium"
+    },
+    {
+      "asset_id": "gen-bookcase-tall-1",
+      "category": "storage",
+      "product": "Bookcase, tall",
+      "variant": "open, oak, six shelves",
+      "dimensions_mm": {
+        "width": 900.0,
+        "depth": 300.0,
+        "height": 2000.0
+      },
+      "render_material_id": "wood-oak",
+      "generator": "almond_parametric",
+      "prompt": "Bookcase, tall: open, oak, six shelves.",
+      "tags": [
+        "bookcase",
+        "shelving",
+        "bookshelf",
+        "living room",
+        "office",
+        "storage"
+      ],
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "support_plane": "floor",
+      "clearance_mm": {
+        "front": 800,
+        "back": 0,
+        "left": 0,
+        "right": 0
+      },
+      "placement_priority": "primary",
+      "lod": "medium"
+    },
+    {
+      "asset_id": "gen-bar-stool-1",
+      "category": "seating",
+      "product": "Bar stool",
+      "variant": "round padded seat, splayed oak legs, foot rail",
+      "dimensions_mm": {
+        "width": 383.9,
+        "depth": 383.9,
+        "height": 751.9
+      },
+      "render_material_id": "wood-oak",
+      "generator": "almond_parametric",
+      "prompt": "Bar stool: round padded seat, splayed oak legs, foot rail.",
+      "tags": [
+        "bar stool",
+        "counter stool",
+        "kitchen",
+        "seating"
+      ],
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "support_plane": "floor",
+      "clearance_mm": {
+        "front": 500,
+        "back": 100,
+        "left": 100,
+        "right": 100
+      },
+      "placement_priority": "secondary",
+      "lod": "medium"
+    },
+    {
+      "asset_id": "gen-meeting-table-1",
+      "category": "table",
+      "product": "Meeting table",
+      "variant": "2400 x 1100, rounded walnut top, two pedestals",
+      "dimensions_mm": {
+        "width": 2400.0,
+        "depth": 1100.0,
+        "height": 740.0
+      },
+      "render_material_id": "wood-walnut",
+      "generator": "almond_parametric",
+      "prompt": "Meeting table: 2400 x 1100, rounded walnut top, two pedestals.",
+      "tags": [
+        "meeting table",
+        "conference",
+        "boardroom",
+        "office",
+        "table"
+      ],
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "support_plane": "floor",
+      "clearance_mm": {
+        "front": 900,
+        "back": 900,
+        "left": 900,
+        "right": 900
+      },
+      "placement_priority": "primary",
+      "lod": "medium"
+    },
+    {
+      "asset_id": "gen-kitchen-base-unit-1",
+      "category": "storage",
+      "product": "Kitchen base unit",
+      "variant": "600 module, drawer over door, stone worktop",
+      "dimensions_mm": {
+        "width": 600.0,
+        "depth": 620.0,
+        "height": 900.0
+      },
+      "render_material_id": "plaster-white",
+      "generator": "almond_parametric",
+      "prompt": "Kitchen base unit: 600 module, drawer over door, stone worktop.",
+      "tags": [
+        "kitchen",
+        "base unit",
+        "cabinet",
+        "counter",
+        "worktop"
+      ],
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "support_plane": "floor",
+      "clearance_mm": {
+        "front": 1000,
+        "back": 0,
+        "left": 0,
+        "right": 0
+      },
+      "placement_priority": "fixed",
+      "lod": "medium"
+    },
+    {
+      "asset_id": "gen-kitchen-sink-unit-1",
+      "category": "storage",
+      "product": "Kitchen sink unit",
+      "variant": "1000 module, undermounted bowl and tap",
+      "dimensions_mm": {
+        "width": 1000.0,
+        "depth": 620.0,
+        "height": 1202.0
+      },
+      "render_material_id": "plaster-white",
+      "generator": "almond_parametric",
+      "prompt": "Kitchen sink unit: 1000 module, undermounted bowl and tap.",
+      "tags": [
+        "kitchen",
+        "sink",
+        "base unit",
+        "cabinet",
+        "tap"
+      ],
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "support_plane": "floor",
+      "clearance_mm": {
+        "front": 1000,
+        "back": 0,
+        "left": 0,
+        "right": 0
+      },
+      "placement_priority": "fixed",
+      "lod": "medium"
+    },
+    {
+      "asset_id": "gen-kitchen-tall-oven-unit-1",
+      "category": "storage",
+      "product": "Kitchen tall unit with oven",
+      "variant": "600 module, built-in oven, two drawers",
+      "dimensions_mm": {
+        "width": 600.0,
+        "depth": 624.0,
+        "height": 2200.0
+      },
+      "render_material_id": "plaster-white",
+      "generator": "almond_parametric",
+      "prompt": "Kitchen tall unit with oven: 600 module, built-in oven, two drawers.",
+      "tags": [
+        "kitchen",
+        "tall unit",
+        "oven",
+        "larder",
+        "cabinet"
+      ],
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "support_plane": "floor",
+      "clearance_mm": {
+        "front": 1000,
+        "back": 0,
+        "left": 0,
+        "right": 0
+      },
+      "placement_priority": "fixed",
+      "lod": "medium"
+    },
+    {
+      "asset_id": "gen-kitchen-wall-unit-1",
+      "category": "storage",
+      "product": "Kitchen wall unit",
+      "variant": "800 module, two doors",
+      "dimensions_mm": {
+        "width": 800.0,
+        "depth": 378.0,
+        "height": 720.0
+      },
+      "render_material_id": "plaster-white",
+      "generator": "almond_parametric",
+      "prompt": "Kitchen wall unit: 800 module, two doors.",
+      "tags": [
+        "kitchen",
+        "wall unit",
+        "cabinet",
+        "cupboard"
+      ],
+      "drawing_roles": [
+        "plan",
+        "section",
+        "interior_axonometric",
+        "interior_perspective"
+      ],
+      "geometry_mode": "3d_furniture",
+      "support_plane": "wall",
+      "clearance_mm": {
+        "front": 1000,
+        "back": 0,
+        "left": 0,
+        "right": 0
+      },
+      "placement_priority": "fixed",
+      "lod": "medium",
+      "mount_height_mm": 1400
+    },
+    {
+      "asset_id": "gen-vanity-basin-1",
+      "category": "sanitary",
+      "product": "Vanity basin",
+      "variant": "two drawers, inset basin and tap",
+      "dimensions_mm": {
+        "width": 920.0,
+        "depth": 504.0,
+        "height": 1024.0
+      },
+      "render_material_id": "wood-oak",
+      "generator": "almond_parametric",
+      "prompt": "Vanity basin: two drawers, inset basin and tap.",
+      "tags": [
+        "vanity",
+        "basin",
+        "washbasin",
+        "bathroom",
+        "sanitary"
+      ],
+      "drawing_roles": [
+        "plan",
+        "section",
+        "axonometric"
+      ],
+      "geometry_mode": "3d_fixture",
+      "support_plane": "floor",
+      "clearance_mm": {
+        "front": 700,
+        "back": 0,
+        "left": 100,
+        "right": 100
+      },
+      "placement_priority": "fixed",
+      "lod": "medium"
     }
   ],
   "retired": [

@@ -18,7 +18,7 @@ const failed = new Set();
 const maxLiveCards = 8;
 
 function configure(model, asset) {
-  model.src = asset.model;
+  model.src = asset.clean_block?.preview_model || asset.model;
   model.alt = `Preview of ${asset.name}`;
   model.setAttribute('scale', '0.001 0.001 0.001');
   model.setAttribute('camera-orbit', '35deg 70deg auto');

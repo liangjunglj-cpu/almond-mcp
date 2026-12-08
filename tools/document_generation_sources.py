@@ -7,6 +7,38 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 
 
+def parametric_record(asset: dict, brief: dict, generation: dict, history: dict) -> tuple[dict, list[str]]:
+    """An asset modelled by this project's own script: no image, no provider task, no seed."""
+    aid, errors = asset["asset_id"], []
+    missing = [k for k in ("prompt", "definition", "definition_sha256", "dimension_basis", "generated_at") if not generation.get(k)]
+    if missing:
+        errors.append(f"{aid}: missing recorded fields: {', '.join(missing)}")
+    if not brief or brief.get("prompt") != generation.get("prompt"):
+        errors.append(f"{aid}: catalogue prompt missing or differs from manifest")
+    for key in ("definition", "definition_sha256", "dimension_basis", "generated_at"):
+        if history.get(key) != generation.get(key):
+            errors.append(f"{aid}: provenance {key} differs from manifest")
+    if asset.get("passport", {}).get("provenance") != asset.get("geometry_source"):
+        errors.append(f"{aid}: embedded-passport record differs from geometry source")
+    script = REPO / str(generation.get("definition", "")).split("#")[0]
+    if not script.is_file():
+        errors.append(f"{aid}: the script that modelled it is missing")
+    return {
+        "asset_id": aid, "name": asset["product"],
+        "model_file": asset["file"], "model_sha256": asset["sha256"],
+        "contract_file": asset["contract_file"], "contract_sha256": asset["contract_sha256"],
+        "generator": "almond_parametric", "recorded_generation": generation,
+        "recorded_task_history": {}, "image_generation": None, "catalogue_recipe_override": None,
+        "recipe_evidence": "The modelling script named in recorded_generation.definition; the GLB can be rebuilt from it.",
+        "external_reference_status": "none_used",
+        "external_reference_ids": [],
+        "evidence_gaps": ["Dimensions are ordinary nominal sizes, not taken from a cited standard or product."],
+        "declared_license": asset.get("license"),
+        "rights_evidence": "Modelled by this project's own script; no third-party model, image or generator involved.",
+        "missing_recorded_fields": missing,
+    }, errors
+
+
 def build_register(library: Path) -> dict:
     def read(name):
         return json.loads((library / name).read_text(encoding="utf-8"))
@@ -24,6 +56,11 @@ def build_register(library: Path) -> dict:
         brief = briefs.get(aid, {})
         generation = asset.get("geometry_source", {}).get("parameters", {})
         history = provenance.get("assets", {}).get(aid, {})
+        if asset.get("geometry_source", {}).get("generator") == "almond_parametric":
+            record, problems = parametric_record(asset, brief, generation, history)
+            records.append(record)
+            errors += problems
+            continue
         image_id = generation.get("image_task_id") or history.get("image_job_id")
         # Meshy text-to-3D has no image stage: the preview task (which received the prompt) takes its place.
         # Only a recorded route value selects this; image-stage assets keep every image-stage requirement.

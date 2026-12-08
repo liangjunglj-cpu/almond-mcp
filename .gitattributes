@@ -1,6 +1,8 @@
 # Contract hashes must survive Windows checkouts and release builds.
 GeneratedAssetfiles/models/*.almond.json text eol=lf
 GeneratedAssetfiles/models/*.glb binary
+# Clean-block SubD cages are hashed in clean_blocks.json.
+GeneratedAssetfiles/clean_blocks/*.cage text eol=lf
 # Generated drawing hashes cover original bytes (including DXF/SVG line endings).
 Draftingfiles/pilot/** -text whitespace=cr-at-eol
 Draftingfiles/pilot/**/*.dxf -diff linguist-generated=true

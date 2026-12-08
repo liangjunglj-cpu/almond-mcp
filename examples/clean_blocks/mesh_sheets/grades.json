@@ -1,0 +1,1284 @@
+[
+ {
+  "asset": "gen-bed-double-1",
+  "grade": "AAA",
+  "scale": "1:20",
+  "cleaned": true,
+  "failed_checks": [],
+  "size_error_mm": {
+   "width": 0.0,
+   "depth": 0.0,
+   "height": -0.1
+  },
+  "parts": 1,
+  "subd": 0,
+  "views": {
+   "plan": {
+    "curves": 45,
+    "length_m": 23.96,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0,
+    "crowded_share": 0.0,
+    "crowded_1_20_share": 0.0,
+    "crowded_1_50_share": 0.0167,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     2212.9,
+     2288.9
+    ],
+    "closure": 1.0
+   },
+   "front": {
+    "curves": 88,
+    "length_m": 20.07,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0,
+    "crowded_share": 0.0003,
+    "crowded_1_20_share": 0.0003,
+    "crowded_1_50_share": 0.1886,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     2212.5,
+     949.9
+    ]
+   },
+   "side": {
+    "curves": 57,
+    "length_m": 13.54,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0,
+    "crowded_share": 0.0006,
+    "crowded_1_20_share": 0.0006,
+    "crowded_1_50_share": 0.015,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     2288.9,
+     950.0
+    ]
+   }
+  }
+ },
+ {
+  "asset": "gen-bicycle-1",
+  "grade": "AAA",
+  "scale": "1:20",
+  "cleaned": true,
+  "failed_checks": [],
+  "size_error_mm": {
+   "width": 0.0,
+   "depth": 0.0,
+   "height": 0.0
+  },
+  "parts": 1,
+  "subd": 0,
+  "views": {
+   "plan": {
+    "curves": 92,
+    "length_m": 6.92,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0002,
+    "crowded_share": 0.0044,
+    "crowded_1_20_share": 0.0044,
+    "crowded_1_50_share": 0.4517,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     560.5,
+     1654.2
+    ],
+    "closure": 1.0
+   },
+   "front": {
+    "curves": 80,
+    "length_m": 5.45,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0,
+    "crowded_share": 0.0138,
+    "crowded_1_20_share": 0.0138,
+    "crowded_1_50_share": 0.4691,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     560.5,
+     1050.0
+    ]
+   },
+   "side": {
+    "curves": 175,
+    "length_m": 28.71,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0,
+    "crowded_share": 0.0026,
+    "crowded_1_20_share": 0.0026,
+    "crowded_1_50_share": 0.3276,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     1654.2,
+     1050.0
+    ]
+   }
+  }
+ },
+ {
+  "asset": "gen-car-sedan-1",
+  "grade": "AAA",
+  "scale": "1:20",
+  "cleaned": true,
+  "failed_checks": [],
+  "size_error_mm": {
+   "width": 0.0,
+   "depth": 0.0,
+   "height": 0.0
+  },
+  "parts": 1,
+  "subd": 0,
+  "views": {
+   "plan": {
+    "curves": 73,
+    "length_m": 17.74,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0,
+    "crowded_share": 0.0003,
+    "crowded_1_20_share": 0.0003,
+    "crowded_1_50_share": 0.0272,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     2056.6,
+     5050.3
+    ],
+    "closure": 1.0
+   },
+   "front": {
+    "curves": 80,
+    "length_m": 13.71,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0001,
+    "crowded_share": 0.0002,
+    "crowded_1_20_share": 0.0002,
+    "crowded_1_50_share": 0.0088,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     2056.5,
+     1450.0
+    ]
+   },
+   "side": {
+    "curves": 95,
+    "length_m": 19.82,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0,
+    "crowded_share": 0.0013,
+    "crowded_1_20_share": 0.0013,
+    "crowded_1_50_share": 0.0306,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     5050.3,
+     1450.0
+    ]
+   }
+  }
+ },
+ {
+  "asset": "gen-driftwood-1",
+  "grade": "AAA",
+  "scale": "1:20",
+  "cleaned": true,
+  "failed_checks": [],
+  "size_error_mm": {
+   "width": -0.1,
+   "depth": 0.0,
+   "height": -3.4
+  },
+  "parts": 1,
+  "subd": 0,
+  "views": {
+   "plan": {
+    "curves": 314,
+    "length_m": 12.33,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0002,
+    "crowded_share": 0.0042,
+    "crowded_1_20_share": 0.0042,
+    "crowded_1_50_share": 0.1276,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     2044.2,
+     584.8
+    ],
+    "closure": 1.0
+   },
+   "front": {
+    "curves": 267,
+    "length_m": 11.28,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0006,
+    "crowded_share": 0.0048,
+    "crowded_1_20_share": 0.0048,
+    "crowded_1_50_share": 0.0465,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     2044.2,
+     546.6
+    ]
+   },
+   "side": {
+    "curves": 334,
+    "length_m": 7.6,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0008,
+    "crowded_share": 0.0074,
+    "crowded_1_20_share": 0.0074,
+    "crowded_1_50_share": 0.0567,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     581.4,
+     550.0
+    ]
+   }
+  }
+ },
+ {
+  "asset": "gen-folded-throw-1",
+  "grade": "AA",
+  "scale": "1:20",
+  "cleaned": true,
+  "failed_checks": [
+   "doubled_aaa"
+  ],
+  "size_error_mm": {
+   "width": 0.0,
+   "depth": -0.1,
+   "height": -0.2
+  },
+  "parts": 1,
+  "subd": 0,
+  "views": {
+   "plan": {
+    "curves": 97,
+    "length_m": 3.28,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0006,
+    "crowded_share": 0.0215,
+    "crowded_1_20_share": 0.0215,
+    "crowded_1_50_share": 0.2556,
+    "drawing_layers": [
+     "PROFILE"
+    ],
+    "extent_mm": [
+     462.0,
+     407.2
+    ],
+    "closure": 1.0
+   },
+   "front": {
+    "curves": 69,
+    "length_m": 1.78,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0014,
+    "crowded_share": 0.0108,
+    "crowded_1_20_share": 0.0108,
+    "crowded_1_50_share": 0.016,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     461.3,
+     179.8
+    ]
+   },
+   "side": {
+    "curves": 97,
+    "length_m": 2.06,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0013,
+    "crowded_share": 0.0203,
+    "crowded_1_20_share": 0.0203,
+    "crowded_1_50_share": 0.0607,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     406.9,
+     179.9
+    ]
+   }
+  }
+ },
+ {
+  "asset": "gen-lounge-chair-molded-plywood-1",
+  "grade": "AA",
+  "scale": "1:20",
+  "cleaned": true,
+  "failed_checks": [
+   "doubled_aaa",
+   "closed_plan"
+  ],
+  "size_error_mm": {
+   "width": -0.6,
+   "depth": 0.0,
+   "height": -0.3
+  },
+  "parts": 1,
+  "subd": 0,
+  "views": {
+   "plan": {
+    "curves": 43,
+    "length_m": 3.77,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0008,
+    "crowded_share": 0.0,
+    "crowded_1_20_share": 0.0,
+    "crowded_1_50_share": 0.0,
+    "drawing_layers": [
+     "PROFILE"
+    ],
+    "extent_mm": [
+     731.4,
+     830.9
+    ],
+    "closure": 0.949
+   },
+   "front": {
+    "curves": 153,
+    "length_m": 6.1,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0011,
+    "crowded_share": 0.0099,
+    "crowded_1_20_share": 0.0099,
+    "crowded_1_50_share": 0.1576,
+    "drawing_layers": [
+     "PROFILE"
+    ],
+    "extent_mm": [
+     731.6,
+     679.7
+    ]
+   },
+   "side": {
+    "curves": 132,
+    "length_m": 5.14,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0006,
+    "crowded_share": 0.0059,
+    "crowded_1_20_share": 0.0059,
+    "crowded_1_50_share": 0.2672,
+    "drawing_layers": [
+     "PROFILE"
+    ],
+    "extent_mm": [
+     830.2,
+     679.6
+    ]
+   }
+  }
+ },
+ {
+  "asset": "gen-person-sitting-1",
+  "grade": "AAA",
+  "scale": "1:20",
+  "cleaned": true,
+  "failed_checks": [],
+  "size_error_mm": {
+   "width": 0.0,
+   "depth": 0.0,
+   "height": 0.0
+  },
+  "parts": 1,
+  "subd": 0,
+  "views": {
+   "plan": {
+    "curves": 55,
+    "length_m": 6.24,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0,
+    "crowded_share": 0.0066,
+    "crowded_1_20_share": 0.0066,
+    "crowded_1_50_share": 0.0515,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     562.4,
+     587.8
+    ],
+    "closure": 1.0
+   },
+   "front": {
+    "curves": 67,
+    "length_m": 7.3,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0,
+    "crowded_share": 0.001,
+    "crowded_1_20_share": 0.001,
+    "crowded_1_50_share": 0.0278,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     562.4,
+     1300.0
+    ]
+   },
+   "side": {
+    "curves": 52,
+    "length_m": 7.85,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0,
+    "crowded_share": 0.0012,
+    "crowded_1_20_share": 0.0012,
+    "crowded_1_50_share": 0.23,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     587.8,
+     1300.0
+    ]
+   }
+  }
+ },
+ {
+  "asset": "gen-person-standing-1",
+  "grade": "AAA",
+  "scale": "1:20",
+  "cleaned": true,
+  "failed_checks": [],
+  "size_error_mm": {
+   "width": -0.1,
+   "depth": 0.0,
+   "height": 0.0
+  },
+  "parts": 1,
+  "subd": 0,
+  "views": {
+   "plan": {
+    "curves": 55,
+    "length_m": 3.49,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0004,
+    "crowded_share": 0.0028,
+    "crowded_1_20_share": 0.0028,
+    "crowded_1_50_share": 0.0093,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     577.5,
+     284.5
+    ],
+    "closure": 1.0
+   },
+   "front": {
+    "curves": 76,
+    "length_m": 8.78,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0,
+    "crowded_share": 0.0004,
+    "crowded_1_20_share": 0.0004,
+    "crowded_1_50_share": 0.0171,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     577.6,
+     1750.0
+    ]
+   },
+   "side": {
+    "curves": 42,
+    "length_m": 6.34,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0,
+    "crowded_share": 0.0006,
+    "crowded_1_20_share": 0.0006,
+    "crowded_1_50_share": 0.036,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     284.5,
+     1750.0
+    ]
+   }
+  }
+ },
+ {
+  "asset": "gen-person-walking-1",
+  "grade": "AAA",
+  "scale": "1:20",
+  "cleaned": true,
+  "failed_checks": [],
+  "size_error_mm": {
+   "width": 0.0,
+   "depth": -0.1,
+   "height": 0.0
+  },
+  "parts": 1,
+  "subd": 0,
+  "views": {
+   "plan": {
+    "curves": 58,
+    "length_m": 6.64,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0,
+    "crowded_share": 0.0004,
+    "crowded_1_20_share": 0.0004,
+    "crowded_1_50_share": 0.0394,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     584.5,
+     1032.1
+    ],
+    "closure": 1.0
+   },
+   "front": {
+    "curves": 90,
+    "length_m": 9.46,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0002,
+    "crowded_share": 0.0,
+    "crowded_1_20_share": 0.0,
+    "crowded_1_50_share": 0.0124,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     584.5,
+     1750.0
+    ]
+   },
+   "side": {
+    "curves": 80,
+    "length_m": 9.7,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0,
+    "crowded_share": 0.0,
+    "crowded_1_20_share": 0.0,
+    "crowded_1_50_share": 0.0144,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     1032.2,
+     1750.0
+    ]
+   }
+  }
+ },
+ {
+  "asset": "gen-shelving-modular-track-1",
+  "grade": "AAA",
+  "scale": "1:20",
+  "cleaned": true,
+  "failed_checks": [],
+  "size_error_mm": {
+   "width": -2.3,
+   "depth": -0.7,
+   "height": -4.2
+  },
+  "parts": 1,
+  "subd": 0,
+  "views": {
+   "plan": {
+    "curves": 134,
+    "length_m": 8.98,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0005,
+    "crowded_share": 0.0075,
+    "crowded_1_20_share": 0.0075,
+    "crowded_1_50_share": 0.182,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     1964.1,
+     312.4
+    ],
+    "closure": 1.0
+   },
+   "front": {
+    "curves": 1164,
+    "length_m": 50.57,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0006,
+    "crowded_share": 0.0228,
+    "crowded_1_20_share": 0.0228,
+    "crowded_1_50_share": 0.522,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     1966.4,
+     1995.8
+    ]
+   },
+   "side": {
+    "curves": 432,
+    "length_m": 15.67,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0009,
+    "crowded_share": 0.0157,
+    "crowded_1_20_share": 0.0157,
+    "crowded_1_50_share": 0.3773,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     312.6,
+     1999.6
+    ]
+   }
+  }
+ },
+ {
+  "asset": "gen-shower-enclosure-1",
+  "grade": "AAA",
+  "scale": "1:20",
+  "cleaned": true,
+  "failed_checks": [],
+  "size_error_mm": {
+   "width": 0.0,
+   "depth": 0.0,
+   "height": 0.0
+  },
+  "parts": 1,
+  "subd": 0,
+  "views": {
+   "plan": {
+    "curves": 55,
+    "length_m": 14.3,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0,
+    "crowded_share": 0.0011,
+    "crowded_1_20_share": 0.0011,
+    "crowded_1_50_share": 0.7278,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     1035.2,
+     1035.2
+    ],
+    "closure": 1.0
+   },
+   "front": {
+    "curves": 34,
+    "length_m": 12.81,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0,
+    "crowded_share": 0.0025,
+    "crowded_1_20_share": 0.0025,
+    "crowded_1_50_share": 0.28,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     1035.1,
+     2000.0
+    ]
+   },
+   "side": {
+    "curves": 25,
+    "length_m": 7.99,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0001,
+    "crowded_share": 0.0031,
+    "crowded_1_20_share": 0.0031,
+    "crowded_1_50_share": 0.1078,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     1035.2,
+     2000.0
+    ]
+   }
+  }
+ },
+ {
+  "asset": "gen-side-chair-shell-wire-base-1",
+  "grade": "AAA",
+  "scale": "1:20",
+  "cleaned": true,
+  "failed_checks": [],
+  "size_error_mm": {
+   "width": -0.1,
+   "depth": 0.0,
+   "height": -0.3
+  },
+  "parts": 1,
+  "subd": 0,
+  "views": {
+   "plan": {
+    "curves": 15,
+    "length_m": 2.02,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.001,
+    "crowded_share": 0.0,
+    "crowded_1_20_share": 0.0,
+    "crowded_1_50_share": 0.0,
+    "drawing_layers": [
+     "PROFILE"
+    ],
+    "extent_mm": [
+     658.5,
+     594.8
+    ],
+    "closure": 1.0
+   },
+   "front": {
+    "curves": 120,
+    "length_m": 5.38,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0006,
+    "crowded_share": 0.0371,
+    "crowded_1_20_share": 0.0371,
+    "crowded_1_50_share": 0.0554,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     658.5,
+     799.7
+    ]
+   },
+   "side": {
+    "curves": 107,
+    "length_m": 4.68,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0009,
+    "crowded_share": 0.0274,
+    "crowded_1_20_share": 0.0274,
+    "crowded_1_50_share": 0.0774,
+    "drawing_layers": [
+     "PROFILE"
+    ],
+    "extent_mm": [
+     593.9,
+     800.0
+    ]
+   }
+  }
+ },
+ {
+  "asset": "gen-side-table-wire-1",
+  "grade": "AA",
+  "scale": "1:20",
+  "cleaned": true,
+  "failed_checks": [
+   "doubled_aaa"
+  ],
+  "size_error_mm": {
+   "width": 0.0,
+   "depth": -0.9,
+   "height": -0.1
+  },
+  "parts": 1,
+  "subd": 0,
+  "views": {
+   "plan": {
+    "curves": 34,
+    "length_m": 1.33,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0035,
+    "crowded_share": 0.0,
+    "crowded_1_20_share": 0.0,
+    "crowded_1_50_share": 0.0035,
+    "drawing_layers": [
+     "PROFILE"
+    ],
+    "extent_mm": [
+     377.9,
+     377.0
+    ],
+    "closure": 1.0
+   },
+   "front": {
+    "curves": 54,
+    "length_m": 6.57,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0009,
+    "crowded_share": 0.0015,
+    "crowded_1_20_share": 0.0015,
+    "crowded_1_50_share": 0.5442,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     375.9,
+     499.9
+    ]
+   },
+   "side": {
+    "curves": 46,
+    "length_m": 6.56,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0,
+    "crowded_share": 0.0041,
+    "crowded_1_20_share": 0.0041,
+    "crowded_1_50_share": 0.5241,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     377.5,
+     499.9
+    ]
+   }
+  }
+ },
+ {
+  "asset": "gen-street-lamp-1",
+  "grade": "AAA",
+  "scale": "1:20",
+  "cleaned": true,
+  "failed_checks": [],
+  "size_error_mm": {
+   "width": 0.0,
+   "depth": 0.0,
+   "height": 0.0
+  },
+  "parts": 1,
+  "subd": 0,
+  "views": {
+   "plan": {
+    "curves": 46,
+    "length_m": 4.85,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0,
+    "crowded_share": 0.0082,
+    "crowded_1_20_share": 0.0082,
+    "crowded_1_50_share": 0.0369,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     319.7,
+     1441.4
+    ],
+    "closure": 1.0
+   },
+   "front": {
+    "curves": 59,
+    "length_m": 10.8,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0001,
+    "crowded_share": 0.006,
+    "crowded_1_20_share": 0.006,
+    "crowded_1_50_share": 0.0312,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     319.5,
+     4500.0
+    ]
+   },
+   "side": {
+    "curves": 98,
+    "length_m": 13.91,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0,
+    "crowded_share": 0.0029,
+    "crowded_1_20_share": 0.0029,
+    "crowded_1_50_share": 0.0196,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     1441.4,
+     4500.0
+    ]
+   }
+  }
+ },
+ {
+  "asset": "gen-task-chair-mesh-ergonomic-1",
+  "grade": "AA",
+  "scale": "1:20",
+  "cleaned": true,
+  "failed_checks": [
+   "doubled_aaa"
+  ],
+  "size_error_mm": {
+   "width": -0.2,
+   "depth": 0.0,
+   "height": 0.0
+  },
+  "parts": 1,
+  "subd": 0,
+  "views": {
+   "plan": {
+    "curves": 163,
+    "length_m": 7.31,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0012,
+    "crowded_share": 0.014,
+    "crowded_1_20_share": 0.014,
+    "crowded_1_50_share": 0.1887,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     822.5,
+     804.3
+    ],
+    "closure": 1.0
+   },
+   "front": {
+    "curves": 273,
+    "length_m": 13.33,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0,
+    "crowded_share": 0.0059,
+    "crowded_1_20_share": 0.0059,
+    "crowded_1_50_share": 0.1991,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     822.7,
+     1080.0
+    ]
+   },
+   "side": {
+    "curves": 203,
+    "length_m": 9.98,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0007,
+    "crowded_share": 0.0167,
+    "crowded_1_20_share": 0.0167,
+    "crowded_1_50_share": 0.1021,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     802.8,
+     1079.9
+    ]
+   }
+  }
+ },
+ {
+  "asset": "gen-task-lamp-balanced-arm-1",
+  "grade": "AA",
+  "scale": "1:20",
+  "cleaned": true,
+  "failed_checks": [
+   "doubled_aaa"
+  ],
+  "size_error_mm": {
+   "width": -0.1,
+   "depth": -0.1,
+   "height": -0.2
+  },
+  "parts": 1,
+  "subd": 0,
+  "views": {
+   "plan": {
+    "curves": 73,
+    "length_m": 1.74,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.001,
+    "crowded_share": 0.0685,
+    "crowded_1_20_share": 0.0685,
+    "crowded_1_50_share": 0.1413,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     321.3,
+     115.8
+    ],
+    "closure": 1.0
+   },
+   "front": {
+    "curves": 84,
+    "length_m": 2.04,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0049,
+    "crowded_share": 0.0339,
+    "crowded_1_20_share": 0.0339,
+    "crowded_1_50_share": 0.2549,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     317.5,
+     449.8
+    ]
+   },
+   "side": {
+    "curves": 97,
+    "length_m": 1.73,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0042,
+    "crowded_share": 0.0942,
+    "crowded_1_20_share": 0.0942,
+    "crowded_1_50_share": 0.2443,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     115.9,
+     449.6
+    ]
+   }
+  }
+ },
+ {
+  "asset": "gen-tea-trolley-bent-birch-1",
+  "grade": "AAA",
+  "scale": "1:20",
+  "cleaned": true,
+  "failed_checks": [],
+  "size_error_mm": {
+   "width": 0.0,
+   "depth": -0.1,
+   "height": -0.4
+  },
+  "parts": 1,
+  "subd": 0,
+  "views": {
+   "plan": {
+    "curves": 374,
+    "length_m": 18.26,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0002,
+    "crowded_share": 0.0214,
+    "crowded_1_20_share": 0.0214,
+    "crowded_1_50_share": 0.1497,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     771.2,
+     489.8
+    ],
+    "closure": 1.0
+   },
+   "front": {
+    "curves": 409,
+    "length_m": 17.59,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0009,
+    "crowded_share": 0.07,
+    "crowded_1_20_share": 0.07,
+    "crowded_1_50_share": 0.3835,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     771.1,
+     599.6
+    ]
+   },
+   "side": {
+    "curves": 298,
+    "length_m": 12.49,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0004,
+    "crowded_share": 0.0596,
+    "crowded_1_20_share": 0.0596,
+    "crowded_1_50_share": 0.4236,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     489.8,
+     599.7
+    ]
+   }
+  }
+ },
+ {
+  "asset": "gen-weathered-boulder-1",
+  "grade": "AAA",
+  "scale": "1:20",
+  "cleaned": true,
+  "failed_checks": [],
+  "size_error_mm": {
+   "width": 0.0,
+   "depth": 0.0,
+   "height": 0.0
+  },
+  "parts": 1,
+  "subd": 0,
+  "views": {
+   "plan": {
+    "curves": 388,
+    "length_m": 14.34,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0004,
+    "crowded_share": 0.008,
+    "crowded_1_20_share": 0.008,
+    "crowded_1_50_share": 0.0907,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     1551.4,
+     1208.6
+    ],
+    "closure": 1.0
+   },
+   "front": {
+    "curves": 290,
+    "length_m": 11.33,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0003,
+    "crowded_share": 0.0122,
+    "crowded_1_20_share": 0.0122,
+    "crowded_1_50_share": 0.1036,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     1551.4,
+     1000.0
+    ]
+   },
+   "side": {
+    "curves": 364,
+    "length_m": 10.65,
+    "fragments": 0,
+    "fragment_share": 0.0,
+    "doubled_share": 0.0005,
+    "crowded_share": 0.0203,
+    "crowded_1_20_share": 0.0203,
+    "crowded_1_50_share": 0.0698,
+    "drawing_layers": [
+     "PROFILE",
+     "VISIBLE"
+    ],
+    "extent_mm": [
+     1208.6,
+     1000.0
+    ]
+   }
+  }
+ }
+]

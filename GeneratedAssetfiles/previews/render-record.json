@@ -1168,6 +1168,158 @@
       "material_names": [
         "ALMOND::steel-galvanized"
       ]
+    },
+    {
+      "asset_id": "gen-armchair-upholstered-1",
+      "model_sha256": "2975f89a7d7b43c3f811a6c50285d3f2740f180023a76b41e3ea33a21169bfba",
+      "preview_sha256": "7bb90aa46cd1f02ac2f874b522278fda2101a3541183d9c50b18439137c77d75",
+      "material_names": [
+        "ALMOND::fabric-linen",
+        "ALMOND::wood-oak"
+      ]
+    },
+    {
+      "asset_id": "gen-bar-stool-1",
+      "model_sha256": "388cb33b3fe93b1fe65d46a8de3ee045138cb3bf84d26cc5beefbf34015a2786",
+      "preview_sha256": "641fe8bb7e7b1570b5ffb7a687a700999be1fd63cc2650dc0d1d4330ac27d7c5",
+      "material_names": [
+        "ALMOND::fabric-linen",
+        "ALMOND::steel-painted-charcoal",
+        "ALMOND::wood-oak"
+      ]
+    },
+    {
+      "asset_id": "gen-bed-queen-1",
+      "model_sha256": "776c5a4a51d26366c33518fe1697bdd25ac6752d6fe92bb62a392c3303a7ac21",
+      "preview_sha256": "fcd7aacdd07c498e7c45992c9d6df161b5f67fb03a6944cd5836eb29e85b3e25",
+      "material_names": [
+        "ALMOND::fabric-linen",
+        "ALMOND::wood-oak"
+      ]
+    },
+    {
+      "asset_id": "gen-bed-single-1",
+      "model_sha256": "c8a9521befc622ee6142d4fe4ba5a44704761b552f348c48a86141a3663ec84b",
+      "preview_sha256": "379451249bcdd16bd3d57baae79ee72ca0e2f60864eaa9dc7b394b3dc52e2876",
+      "material_names": [
+        "ALMOND::fabric-linen",
+        "ALMOND::wood-oak"
+      ]
+    },
+    {
+      "asset_id": "gen-bedside-table-1",
+      "model_sha256": "78e5b3c585d20bbb114fc3290539de1436abad9ce00a2cc621a8c44700c67fe7",
+      "preview_sha256": "21297a9902c6c43b3858972db128bbee9e4c9f6498130008682cfd0e866803fe",
+      "material_names": [
+        "ALMOND::aluminium-anodized",
+        "ALMOND::wood-oak"
+      ]
+    },
+    {
+      "asset_id": "gen-bookcase-tall-1",
+      "model_sha256": "eddd9a34aed6a380981c8395d50e4d039dc15c3130316a625ec786af7d3fa43c",
+      "preview_sha256": "9d9980e236921cc16b411bb1d77e0284cd80eb783afb038d67f4c27d8dc917b8",
+      "material_names": [
+        "ALMOND::wood-oak"
+      ]
+    },
+    {
+      "asset_id": "gen-coffee-table-rect-1",
+      "model_sha256": "a9df287d211b70dbac6fe05830bcfc7dc28915e47bda1ff2582b8d70eefeb45e",
+      "preview_sha256": "7c5df4641db1acf6c815a842c268f34393ec1665e32aa5e3dd7cdc7913cbe963",
+      "material_names": [
+        "ALMOND::steel-painted-charcoal",
+        "ALMOND::wood-oak"
+      ]
+    },
+    {
+      "asset_id": "gen-dresser-6-drawer-1",
+      "model_sha256": "379e0199fd35dea3dee1ae13151163022ed3970ee6fdd4357d333cc8ca4be543",
+      "preview_sha256": "aec43b99b0f3c97ea07143cd7fd11310ebc32a5fac99501e7f25c32c0e9854fc",
+      "material_names": [
+        "ALMOND::aluminium-anodized",
+        "ALMOND::wood-walnut"
+      ]
+    },
+    {
+      "asset_id": "gen-kitchen-base-unit-1",
+      "model_sha256": "094ff5f32735427106436195f0543d247a5d9d71e20d36ca84ce6a8f33204863",
+      "preview_sha256": "31edee67688cd221a5c3c7c4930ee18f2aa3b74777faa6b2642d9ad4c06a5fa8",
+      "material_names": [
+        "ALMOND::aluminium-anodized",
+        "ALMOND::plaster-white",
+        "ALMOND::steel-painted-charcoal",
+        "ALMOND::stone-granite-paving"
+      ]
+    },
+    {
+      "asset_id": "gen-kitchen-sink-unit-1",
+      "model_sha256": "a33e21761d5f5079130b335287b95efaf0fd432b76143e1a4e91bf7b6706d7d9",
+      "preview_sha256": "d7ef43b0560f2bf0d0652f22e46fcc367e107ca9844be76ca41e3d9c261ee47f",
+      "material_names": [
+        "ALMOND::aluminium-anodized",
+        "ALMOND::plaster-white",
+        "ALMOND::steel-painted-charcoal",
+        "ALMOND::stone-granite-paving"
+      ]
+    },
+    {
+      "asset_id": "gen-kitchen-tall-oven-unit-1",
+      "model_sha256": "b50f1120e237064f61d968e41a4c80272d966c45e3c07618294bde5ffabf343c",
+      "preview_sha256": "1742e0f89ca8db26279be3a2c4062bddf283cadc02af9e6ca70078f0a7ac4090",
+      "material_names": [
+        "ALMOND::aluminium-anodized",
+        "ALMOND::plaster-white",
+        "ALMOND::steel-painted-charcoal"
+      ]
+    },
+    {
+      "asset_id": "gen-kitchen-wall-unit-1",
+      "model_sha256": "9566169cd0518199374795bb103c2e9e385afaa37aff8a24cabcbb4093d1d5ac",
+      "preview_sha256": "3bca50cb81d785bce809f961caf7ad82aad096fafc598f3db90592a24aa3f7ce",
+      "material_names": [
+        "ALMOND::aluminium-anodized",
+        "ALMOND::plaster-white"
+      ]
+    },
+    {
+      "asset_id": "gen-meeting-table-1",
+      "model_sha256": "6e38082597e5a40d7527b97821a5b3646b15ec0d5a19f1385d71569f200c6359",
+      "preview_sha256": "e9734318507ab6cc419cd0363d1c96f02ac94f83a608b9b57ea232c8a59b6405",
+      "material_names": [
+        "ALMOND::steel-painted-charcoal",
+        "ALMOND::wood-walnut"
+      ]
+    },
+    {
+      "asset_id": "gen-sofa-corner-chaise-1",
+      "model_sha256": "149e86082fb15e7d147af1acf06521530b74e2e192298bae1d3075c06fb8d404",
+      "preview_sha256": "59d9bc2c6339a9e7f042c9930941b38585a609e3c3b6ff464127297332dd0cda",
+      "material_names": [
+        "ALMOND::fabric-linen",
+        "ALMOND::steel-painted-charcoal"
+      ]
+    },
+    {
+      "asset_id": "gen-vanity-basin-1",
+      "model_sha256": "175c7c26b78cbaf0929d3cf1a3fa37d3a979a83ae98d69ef3a9eba1070eb22c0",
+      "preview_sha256": "e27f6dde3a719dc339b5d45e5de107111a57c71f50e0731ca0cd3cf6229105fc",
+      "material_names": [
+        "ALMOND::aluminium-anodized",
+        "ALMOND::plaster-white",
+        "ALMOND::steel-painted-charcoal",
+        "ALMOND::wood-oak"
+      ]
+    },
+    {
+      "asset_id": "gen-wardrobe-sliding-1",
+      "model_sha256": "b99c3d0a2415055d3437265ac9244b85e73bc4d1e4ddcab2cf97f8dbec1ac52b",
+      "preview_sha256": "e691dd23753f630bb74e940025ec8ca4edf6578a4e90be395127a5d9a981d99a",
+      "material_names": [
+        "ALMOND::aluminium-anodized",
+        "ALMOND::plaster-white",
+        "ALMOND::wood-oak"
+      ]
     }
   ],
   "additional_batches": [
@@ -1556,6 +1708,44 @@
         "gen-utility-pole-1",
         "gen-vending-row-1",
         "gen-wall-ac-rig-1"
+      ]
+    },
+    {
+      "schema_version": 1,
+      "created_at": "2026-12-07T23:00:25.852269+00:00",
+      "renderer": "Blender 5.1.2",
+      "engine": "BLENDER_WORKBENCH",
+      "script": "tools/render_generated_previews.py",
+      "script_sha256_lf": "0d7a86154a5cf8143512eaead6085ff5f6c4635bb511362b543fc665a730e058",
+      "colour_mode": "embedded_material_base_colour",
+      "transparent_background": true,
+      "resolution": [
+        640,
+        640
+      ],
+      "view_transform": "Standard",
+      "look": "None",
+      "studio_light": "paint.sl",
+      "studio_light_intensity": 1.0,
+      "notes": "Preview-only derivation from the unchanged GLBs. Studio shading of assigned material colours; not photographic textures or a full PBR render.",
+      "batch_id": "parametric-furniture-2026-12",
+      "asset_ids": [
+        "gen-armchair-upholstered-1",
+        "gen-bar-stool-1",
+        "gen-bed-queen-1",
+        "gen-bed-single-1",
+        "gen-bedside-table-1",
+        "gen-bookcase-tall-1",
+        "gen-coffee-table-rect-1",
+        "gen-dresser-6-drawer-1",
+        "gen-kitchen-base-unit-1",
+        "gen-kitchen-sink-unit-1",
+        "gen-kitchen-tall-oven-unit-1",
+        "gen-kitchen-wall-unit-1",
+        "gen-meeting-table-1",
+        "gen-sofa-corner-chaise-1",
+        "gen-vanity-basin-1",
+        "gen-wardrobe-sliding-1"
       ]
     }
   ]

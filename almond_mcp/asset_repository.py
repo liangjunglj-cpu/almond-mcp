@@ -18,7 +18,8 @@ from almond_mcp import __version__, model_store, paths
 
 UI_ROOT = Path(__file__).with_name("library_ui")
 # Link shown as the generated model's provider. Procedural pieces were built by scripts, so they get none.
-GENERATOR_URLS = {"meshy": "https://www.meshy.ai/", "tripo": "https://www.tripo3d.ai/", "procedural_script": ""}
+GENERATOR_URLS = {"meshy": "https://www.meshy.ai/", "tripo": "https://www.tripo3d.ai/", "procedural_script": "",
+                  "almond_parametric": ""}
 
 
 def read_json(path: Path, default=None):

@@ -169,6 +169,22 @@
     "gen-drone-launcher-vehicle-1":        {"self_kg": 1500, "use_kg": 0, "use": "", "ground_only": true, "note": "typical product of this size; estimate"},
     "gen-shuttle-craft-1":                 {"self_kg": 8000, "use_kg": 0, "use": "", "ground_only": true, "note": "typical product of this size; estimate"},
     "gen-planter-box-galvanised-1":        {"self_kg": 60, "use_kg": 600, "use": "soil", "note": "typical product of this size; estimate"},
-    "gen-flower-clump-magenta-1":          {"self_kg": 5, "use_kg": 0, "use": "", "note": "typical product of this size; estimate"}
+    "gen-flower-clump-magenta-1":          {"self_kg": 5, "use_kg": 0, "use": "", "note": "typical product of this size; estimate"},
+    "gen-bed-single-1":                   {"self_kg": 60,  "use_kg": 80,  "use": "one occupant"},
+    "gen-bed-queen-1":                    {"self_kg": 90,  "use_kg": 160, "use": "two occupants"},
+    "gen-bedside-table-1":                {"self_kg": 15,  "use_kg": 10,  "use": "contents"},
+    "gen-wardrobe-sliding-1":             {"self_kg": 140, "use_kg": 120, "use": "clothes"},
+    "gen-dresser-6-drawer-1":             {"self_kg": 60,  "use_kg": 60,  "use": "clothes"},
+    "gen-armchair-upholstered-1":         {"self_kg": 30,  "use_kg": 80,  "use": "one occupant"},
+    "gen-sofa-corner-chaise-1":           {"self_kg": 120, "use_kg": 320, "use": "four occupants"},
+    "gen-coffee-table-rect-1":            {"self_kg": 25,  "use_kg": 20,  "use": "items on the table"},
+    "gen-bookcase-tall-1":                {"self_kg": 45,  "use_kg": 200, "use": "books"},
+    "gen-bar-stool-1":                    {"self_kg": 8,   "use_kg": 80,  "use": "one occupant"},
+    "gen-meeting-table-1":                {"self_kg": 95,  "use_kg": 60,  "use": "items on the table"},
+    "gen-kitchen-base-unit-1":            {"self_kg": 70,  "use_kg": 60,  "use": "contents"},
+    "gen-kitchen-sink-unit-1":            {"self_kg": 90,  "use_kg": 50,  "use": "contents and water"},
+    "gen-kitchen-tall-oven-unit-1":       {"self_kg": 110, "use_kg": 60,  "use": "contents"},
+    "gen-kitchen-wall-unit-1":            {"self_kg": 30,  "use_kg": 50,  "use": "contents"},
+    "gen-vanity-basin-1":                 {"self_kg": 60,  "use_kg": 80,  "use": "one user"}
   }
 }
