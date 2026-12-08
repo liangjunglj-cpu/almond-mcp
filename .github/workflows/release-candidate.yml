@@ -34,5 +34,42 @@ jobs:
           path: dist/release-*/
           if-no-files-found: error
           retention-days: 30
+  # Rhino 8 for Mac cannot run on a CI runner, so this checks everything around it on a real Mac: the net7.0
+  # bridge compiles, the bridge's own platform and token code (compiled into the .NET test host) runs on .NET 7,
+  # and the whole Python suite and doctor run on macOS. docs/macos-test-checklist.md lists what still needs Rhino.
+  macos-bridge:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          # 7.0: the runtime Rhino 8 for Mac loads plug-ins into; 9.0: the SDK that builds them.
+          dotnet-version: |
+            7.0.x
+            9.0.x
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.8.22'
+          enable-cache: true
+      - name: Build the macOS bridge (net7.0)
+        run: dotnet build RhinoAlmondBridge/RhinoAlmondBridge.csproj -c Release -f net7.0
+      - name: Build the .NET test host for net7.0
+        run: dotnet build tests/archive_host/ArchiveHost.csproj -c Release -p:HostFramework=net7.0 -o "$RUNNER_TEMP/host"
+      - name: Record port 5000 (AirPlay Receiver) and system
+        run: |
+          sw_vers; uname -m
+          lsof -nP -iTCP:5000 -sTCP:LISTEN || echo "nothing listening on 5000"
+      - name: Python tests on macOS
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/venv
+          ALMOND_ARCHIVE_TEST_HOST: ${{ runner.temp }}/host/ArchiveHost
+        run: |
+          uv sync --locked
+          uv run pytest -q -rfE
+      - name: doctor on macOS (informational; no Rhino on the runner)
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/venv
+        run: uv run almond-mcp doctor || true
 # Deliberately build-only. See docs/release-0.6.md for the publication procedure.
 # No PyPI, Yak or GitHub write credentials are needed by this workflow.
