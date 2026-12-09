@@ -12,6 +12,8 @@ Subcommands:
                 on stdout (the Rhino panel's solver)
   environment   the Rhino panel's environment engine: rooms, constructions and
                 studies, JSON request on stdin, JSON reply on stdout
+  tools, describe, read, edit, guide, background
+                Almond's tools on the command line (see tool_cli.py)
 """
 from __future__ import annotations
 
@@ -23,7 +25,7 @@ import sys
 import webbrowser
 from pathlib import Path
 
-from almond_mcp import __version__, bridge_client, paths
+from almond_mcp import __version__, bridge_client, paths, tool_cli
 
 BRIDGE_HOST = "127.0.0.1"
 BRIDGE_PORT = 5000
@@ -245,8 +247,12 @@ def cmd_serve(args: argparse.Namespace) -> int:
     # the module-level indexers in server.py find their directories.
     for env_var in paths.LIBRARY_DIRS:
         paths.resolve_dir(env_var)
-    from almond_mcp import server
+    from almond_mcp import compact, server
 
+    if compact.wanted(getattr(args, "compact", False)):
+        import asyncio
+        from almond_mcp import tool_catalogue
+        compact.enable(server.mcp, asyncio.run(tool_catalogue.records(server.mcp)))
     server.mcp.run()
     return 0
 
@@ -295,7 +301,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command")
 
-    sub.add_parser("serve", help="start the MCP server (default)")
+    serve = sub.add_parser("serve", help="start the MCP server (default)")
+    serve.add_argument("--compact", action="store_true",
+                       help="list only the most used tools; the AI looks up the rest (saves tokens)")
+    tool_handlers = tool_cli.add_parsers(sub)
     fetch = sub.add_parser(
         "fetch-assets", help="report missing/invalid model files and their sources"
     )
@@ -336,6 +345,7 @@ def main(argv: list[str] | None = None) -> int:
         "solve": cmd_solve,
         "environment": cmd_environment,
         "design-codes": cmd_design_codes,
+        **tool_handlers,
     }
     return handlers[args.command](args)
 
