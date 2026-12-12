@@ -164,3 +164,8 @@
 .rhino-panel .support-table select{width:100%}
 .rhino-panel .support-table input{width:100%;min-width:70px;box-sizing:border-box;background:var(--field);border:1px solid var(--line);border-radius:2px;padding:4px 3px;font-family:inherit;font-size:11px;color:var(--ink)}
 .rhino-panel .support-table input[aria-invalid=true]{border-color:var(--err)}
+
+/* narrow docks: the wordmark's text gives way first, then the workspace links take a row of their own,
+   so that the browser and reload buttons never leave the panel */
+@media(max-width:440px){.rhino-panel .wordmark{font-size:0;gap:0}}
+@media(max-width:390px){.rhino-panel .masthead{flex-wrap:wrap;row-gap:2px}.rhino-panel .panel-tools{margin-left:auto}.rhino-panel .masthead nav{order:3;width:100%;margin:0;justify-content:space-between}.rhino-panel .masthead nav a{padding:4px 5px}}
