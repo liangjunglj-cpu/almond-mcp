@@ -52,6 +52,10 @@ print(f"Chestnut publish target: {CHESTNUT_URL}", file=sys.stderr)
 
 # ── MCP Server ───────────────────────────────────────────────────────────────
 
+# Looks things up: changes neither the Rhino document, the scene ledger, nor files the user keeps. Apps may
+# run these without asking, and compact mode and the command line sort tools by it (tool_catalogue.py).
+READ_ONLY = {"readOnlyHint": True, "openWorldHint": False}
+
 mcp = FastMCP("Almond", instructions=(
     "Almond combines Rhino modelling with a semantic asset library. "
     "For furnishing: recommend_generated_assets, inspect get_generated_asset_passport "
@@ -711,7 +715,7 @@ def _post_multipart(url: str, fields: dict[str, str], file_path: str) -> dict:
 
 # ── MCP Tools ────────────────────────────────────────────────────────────────
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def list_library() -> str:
     """
     Lists all available physics logic archetypes in the Grasshopper library.
@@ -728,7 +732,7 @@ def list_library() -> str:
     })
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def get_logic_by_id(logic_id: str) -> str:
     """
     Retrieves parsed physics context for a specific Kangaroo2 or Karamba3D archetype.
@@ -776,7 +780,7 @@ def get_logic_by_id(logic_id: str) -> str:
 
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def list_drawing_assets(
     category: str = "",
     limit: int = 20,
@@ -801,7 +805,7 @@ def list_drawing_assets(
     })
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def search_drawing_assets(
     query: str = "",
     category: str = "",
@@ -824,7 +828,7 @@ def search_drawing_assets(
     ))
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def get_drawing_asset(asset_id: str) -> str:
     """Returns one drawing asset's provenance, scale guidance, and availability."""
     asset = retrieval_store.get_asset(asset_id, library_id="drawing_assets")
@@ -836,7 +840,7 @@ def get_drawing_asset(asset_id: str) -> str:
     return json.dumps({"status": "success", "asset": asset})
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def list_generated_assets(
     category: str = "",
     limit: int = 20,
@@ -865,7 +869,7 @@ def list_generated_assets(
     })
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def search_generated_assets(
     query: str = "",
     category: str = "",
@@ -1124,7 +1128,7 @@ def generated_preview_resource(asset_id: str) -> ResourceResult:
     return ResourceResult([ResourceContent(preview.read_bytes(), mime_type="image/png")])
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def get_generated_asset(asset_id: str) -> str:
     """Returns one generated asset's measured dimensions, spatial contract,
     material, generation provenance (Meshy task ids, prompt) and availability."""
@@ -1409,7 +1413,7 @@ def parametric_lesson_resource(definition_id: str) -> ResourceResult:
     return ResourceResult([ResourceContent(get_parametric_definition(definition_id), mime_type="application/json")])
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def list_drawing_recipes() -> str:
     """Lists compact audited layer, lineweight, projection, and export recipes."""
     recipes = []
@@ -1424,7 +1428,7 @@ def list_drawing_recipes() -> str:
     return json.dumps({"total": len(recipes), "recipes": recipes})
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def get_drawing_recipe(recipe_id: str) -> str:
     """Returns one complete audited drawing recipe."""
     recipe = drawing_recipe_indexer.get(recipe_id)
@@ -1439,7 +1443,7 @@ def get_drawing_recipe(recipe_id: str) -> str:
     })
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def get_retrieval_status() -> str:
     """Returns compact diagnostics for the local structured retrieval system."""
     return json.dumps({
@@ -1470,7 +1474,7 @@ def create_design_scene(name: str, units: str = "mm") -> str:
         return json.dumps({"status": "error", "message": str(exc)})
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def get_design_scene(scene_id: str) -> str:
     """Returns a token-efficient scene summary by stable handle."""
     scene = retrieval_store.get_scene(scene_id)
@@ -1569,7 +1573,7 @@ def remove_design_room(scene_id: str, room_id: str) -> str:
         return json.dumps({"status": "error", "message": str(exc)})
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def validate_scene_layout(scene_id: str, detail_limit: int = 50) -> str:
     """
     Runs local R-tree broad-phase collision and room-containment checks.
@@ -1685,7 +1689,7 @@ def create_generation_plan(
         return json.dumps({"status": "error", "message": str(exc)})
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def get_generation_plan(plan_id: str) -> str:
     """Returns a compact dependency graph and current step states."""
     plan = retrieval_store.get_generation_plan(plan_id)
@@ -1879,7 +1883,7 @@ public class Script
 """
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def list_materials(category: str = "", query: str = "") -> str:
     """
     Lists the curated PBR material library used by assign_material.
@@ -1896,7 +1900,7 @@ def list_materials(category: str = "", query: str = "") -> str:
     })
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def get_construction_guidance(
     query: str = "",
     category: str = "",
@@ -1966,7 +1970,7 @@ def get_construction_guidance(
     return json.dumps(payload)
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def get_typology_narrative(
     query: str = "",
     construction_system: str = "",
@@ -2008,7 +2012,7 @@ def get_typology_narrative(
     })
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def check_egress(
     plate_bounds_mm: list[float],
     exits: list[dict],
@@ -2458,7 +2462,7 @@ def import_drawing_hatch_patterns(asset_id: str) -> str:
         })
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def list_diagram_assets(category: str = "", limit: int = 20, offset: int = 0) -> str:
     """Lists available vector and CAD diagram assets (people, trees, symbols)."""
     page = retrieval_store.search_assets(
@@ -2474,7 +2478,7 @@ def list_diagram_assets(category: str = "", limit: int = 20, offset: int = 0) ->
     })
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def search_diagram_assets(
     query: str = "",
     category: str = "",
@@ -2497,7 +2501,7 @@ def search_diagram_assets(
     ))
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def get_diagram_asset(asset_id: str) -> str:
     """Returns one diagram asset's metadata."""
     asset = retrieval_store.get_asset(asset_id, library_id="diagram_assets")
@@ -3024,7 +3028,7 @@ def _native_validation(guids, structure_type, load_kn, material, fixed_supports,
     return result, None
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def list_design_codes() -> str:
     """
     Lists the design code profiles validate_structure / visualize_structure accept as design_code.
@@ -4620,7 +4624,7 @@ def draw_clean_block(
     })
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def get_blender_helper_script(action: str, asset_id: str = "", name: str = "",
                               output_dir: str = "", material_id: str = "",
                               object_names: list[str] | None = None) -> str:
@@ -4668,7 +4672,7 @@ def get_blender_helper_script(action: str, asset_id: str = "", name: str = "",
     return json.dumps({"status": "error", "message": 'action must be "export" or "materials".'})
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def list_capsules(capability: str = "", audited_only: bool = False) -> str:
     """
     Lists Grasshopper capsules: GH definitions with a typed, audited input/output
@@ -5027,7 +5031,7 @@ def publish_to_chestnut(
     )
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def search_asset_repository(query: str = "", kind: str = "all", drawing_ready: bool = False, limit: int = 20) -> dict:
     """Search the unified model/drawing archive. kind: all, model or element.
 

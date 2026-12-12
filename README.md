@@ -55,6 +55,11 @@ Two pieces work together:
 
 ### Unreleased
 
+- **Compact mode: far fewer tokens in AI apps that load every tool.** `almond-mcp serve --compact` lists 15
+  tools instead of 94 and lets the AI look up the rest: about 4,000 to 5,000 tokens instead of 27,000.
+- **Almond on the command line.** AIs that work in a terminal can skip the MCP server and run
+  `almond-mcp read` / `almond-mcp edit`. See [docs/compact-mode-and-command-line.md](docs/compact-mode-and-command-line.md).
+- **More tools are marked read-only** (50 of 94, was 25), so apps can tell look-ups from changes.
 - **Clean blocks for drawings.** `place_clean_block` places 46 library objects as native Rhino
   blocks (closed parts on shared, lineweighted layers) instead of meshes, so Make2D gives clean
   lines. `draw_clean_block` draws a placed block as plan and elevations at a chosen scale.
@@ -255,6 +260,9 @@ archive, and its size (well over 100 MB) is expected; the release notes say why.
 
 ```text
 almond-mcp               start the MCP server (also: almond-mcp serve)
+almond-mcp serve --compact   the same with a short tool list, for AI apps that load every tool
+almond-mcp tools         find one of Almond's tools and run it from a terminal, with almond-mcp describe,
+                         read and edit (docs/compact-mode-and-command-line.md)
 almond-mcp fetch-assets  download generated models; report missing/invalid model files and their sources
                          (--generated: only the generated models, to prefetch for offline use)
 almond-mcp doctor        check directories, manifests, state DB, bridge port
