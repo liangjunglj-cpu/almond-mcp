@@ -32,8 +32,11 @@ profile JSON or binary was opened, copied or linked.** The engine is a clean-roo
 of the publicly documented *behaviour* (what a wall, a shell, a support and a time estimate are),
 with default numbers taken from published guides. Two consequences follow, both deliberate:
 
-* Almond writes **no G-code**. A print is sliced in the printer's own software from Almond's STL
-  or 3MF. Almond's numbers are estimates.
+* Almond's numbers are estimates, and a print is meant to be sliced in the printer's own software
+  from Almond's STL or 3MF. (Amended 2026-12-12: Almond can now also write **experimental**
+  G-code for Marlin and Klipper printers, off by default, from its own tool paths and the public
+  G-code references of those firmwares; still no slicer code. No Bambu `.gcode.3mf`, nothing is
+  sent to a printer. See `docs/3d-print.md`.)
 * Handing the model to an installed Bambu Studio as a separate process is possible later (section 6)
   and would give that slicer's exact time, but its command line is reported unreliable with
   external presets, so it is not what the feature rests on.

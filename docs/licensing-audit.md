@@ -14,6 +14,7 @@ user-facing summary; this file is the reasoning.
 | Library manifests (IKEA, drawing, diagram) | self-authored metadata | MIT; facts about products/models are not copies of them | yes — bundled in wheel as `almond_mcp/data/` |
 | Spatial contracts, generation plans, `SPATIAL_GENERATION_PLAN.md` | self-authored | MIT | yes |
 | Karamba capsule manifests (`karamba_*.capsule.json`), capsule schema, AUTHORING.md | self-authored contracts | MIT | yes |
+| 3D-print engine (`almond_mcp/manufacture/print_3d.py`, `infill.py`, `timeline.py`, `gcode.py`) and the panel's tool-path viewer (`print-viewer.js`, `print-timeline.mjs`) | self-authored, clean room from public documentation (`docs/research-2026-12-fdm-slicers.md`): no code, profile or binary of Bambu Studio, OrcaSlicer, PrusaSlicer or Cura (all AGPL) was read, copied or linked; infill pattern geometry and the G-code dialects from public descriptions | MIT (this repo); the viewer is plain WebGL with no third-party code | yes |
 | Drawing recipes (`technical_axon.json`, `light_section.json`, `light_section.pat`) | self-authored | MIT | yes |
 | IKEA/context `.skp` model files | 3D Warehouse community uploads | 3DW ToU forbids stand-alone redistribution and aggregation for redistribution | **no** — gitignored, excluded from wheel/sdist |
 | Drawing/diagram model files (`.svg`, `.skp`, `.png`) | manifests mark them `downloaded_asset`; three have no recorded source URL | provenance partly unknown → treat as non-redistributable | **no** — same exclusions |
