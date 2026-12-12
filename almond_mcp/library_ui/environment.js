@@ -65,7 +65,35 @@ function studyControls(){
   const s=el('env-study').value;
   document.querySelectorAll('#epane-study [data-for]').forEach(n=>n.hidden=n.dataset.for!==s);
   if(cat)svgInto('env-study-diagram',cat.study[s]);
+  syncStudyTiles();
   checklist();
+}
+// The studies as icon tiles, one tap each. The select stays the one place the choice is kept (hidden), so
+// everything that reads or restores it keeps working.
+const STUDY_ICONS={thermal:'st-thermal',daylight:'st-daylight',view_out:'st-view_out',sunlight:'st-sunlight'};
+function studyTiles(){
+  const sel=el('env-study'),fields=sel.closest('.analysis-fields'),group=document.createElement('div');
+  group.className='study-tiles';group.setAttribute('role','radiogroup');group.setAttribute('aria-label','Study');
+  const choose=v=>{if(sel.value!==v){sel.value=v;sel.dispatchEvent(new Event('change',{bubbles:true}));}};
+  for(const o of sel.options){
+    const [name,note]=o.textContent.split(' · '),b=document.createElement('button');
+    b.type='button';b.className='study-tile';b.dataset.study=o.value;b.setAttribute('role','radio');
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),use=document.createElementNS('http://www.w3.org/2000/svg','use');
+    svg.setAttribute('aria-hidden','true');use.setAttribute('href',`#i-${STUDY_ICONS[o.value]||'e-study'}`);svg.append(use);
+    const label=document.createElement('span');label.textContent=name;b.append(svg,label);
+    if(note){const small=document.createElement('small');small.textContent=note;b.append(small);}
+    b.addEventListener('click',()=>choose(o.value));
+    b.addEventListener('keydown',e=>{   // arrow keys move the choice, as in any radio group
+      const step={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(!step)return;e.preventDefault();
+      const opts=[...sel.options],next=opts[(opts.findIndex(x=>x.value===sel.value)+step+opts.length)%opts.length];
+      choose(next.value);group.querySelector(`[data-study="${next.value}"]`).focus();});
+    group.append(b);
+  }
+  fields.before(group);sel.closest('label').hidden=true;
+}
+function syncStudyTiles(){
+  document.querySelectorAll('.study-tile').forEach(b=>{const on=b.dataset.study===el('env-study').value;
+    b.setAttribute('aria-checked',String(on));b.tabIndex=on?0:-1;});
 }
 function toggles(){document.querySelectorAll('[data-when]').forEach(n=>n.hidden=!el(n.dataset.when).checked);}
 
@@ -199,6 +227,7 @@ document.querySelectorAll('[data-tutorial]').forEach(b=>b.addEventListener('clic
 ['env-kind','env-region'].forEach(id=>el(id).addEventListener('change',fillConstructions));
 el('env-construction').addEventListener('change',showSection);
 el('env-pack').addEventListener('change',fillPackOptions);
+studyTiles();syncStudyTiles();
 el('env-study').addEventListener('change',studyControls);
 el('env-daylight').addEventListener('change',checklist);
 el('env-blinds').addEventListener('change',toggles);

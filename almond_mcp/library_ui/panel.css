@@ -103,7 +103,7 @@
 .rhino-panel .analysis-tabs button{flex:1 1 0;min-width:0;padding:4px 1px 3px;gap:2px;font-size:11px;color:var(--ink);background:var(--tab);border:1px solid var(--line);border-bottom:0;border-radius:3px 3px 0 0;margin-bottom:0}
 .rhino-panel .analysis-tabs button:hover{background:var(--hover)}
 .rhino-panel .analysis-tabs button[aria-selected=true]{background:var(--paper);color:var(--ink);font-weight:600;margin-bottom:-1px;padding-bottom:4px;border-bottom:0;box-shadow:none}
-.rhino-panel .analysis-tabs .tab-icon{width:16px;height:16px;stroke:currentColor}
+.rhino-panel .analysis-tabs .tab-icon{width:18px;height:18px;stroke:currentColor}
 .rhino-panel .analysis-tabs button[aria-selected=true] .tab-icon{stroke:currentColor}
 .rhino-panel .analysis-tabs button>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .rhino-panel .tab-need{top:2px;right:2px;width:11px;height:11px;border-radius:0;font-size:0;background:var(--warn);-webkit-mask:var(--warn-mask) center/contain no-repeat;mask:var(--warn-mask) center/contain no-repeat}
@@ -168,4 +168,7 @@
 /* narrow docks: the wordmark's text gives way first, then the workspace links take a row of their own,
    so that the browser and reload buttons never leave the panel */
 @media(max-width:440px){.rhino-panel .wordmark{font-size:0;gap:0}}
-@media(max-width:390px){.rhino-panel .masthead{flex-wrap:wrap;row-gap:2px}.rhino-panel .panel-tools{margin-left:auto}.rhino-panel .masthead nav{order:3;width:100%;margin:0;justify-content:space-between}.rhino-panel .masthead nav a{padding:4px 5px}}
+@media(max-width:480px){.rhino-panel .masthead{flex-wrap:wrap;row-gap:2px}.rhino-panel .panel-tools{margin-left:auto}.rhino-panel .masthead nav{order:3;width:100%;margin:0;justify-content:space-between}.rhino-panel .masthead nav a{padding:4px 5px}}
+/* workspace icons in the top bar (tools/build_panel_icons.py) */
+.rhino-panel .masthead nav a{display:inline-flex;align-items:center;gap:4px}
+.rhino-panel .nav-icon{width:15px;height:15px;flex:none}
