@@ -40,6 +40,7 @@ namespace RhinoAlmondBridge
                     case "print": { var request = ManufacturePanel.Print(input); work = doc => Make(doc, "print", request); break; }
                     case "clear": { string kind = ManufacturePanel.Kind(input); work = doc => Clear(doc, kind); break; }
                     case "show": { var shown = ManufacturePanel.Shown(input); work = doc => Show(doc, shown); break; }
+                    case "show_upto": { int upto = ManufacturePanel.UpTo(input); work = doc => ShowUpTo(doc, upto); break; }
                     case "open_folder": OpenFolder(ManufacturePanel.Kind(input)); return;
                     default: Send("error", "Unknown action " + action); return;
                 }
@@ -101,7 +102,25 @@ namespace RhinoAlmondBridge
             string folder = (string)reply["folder"];
             if ((string)reply["status"] == "success" && !string.IsNullOrEmpty(folder)) _folders[kind] = folder;
             _send(ManufacturePanel.Reply(kind, reply));
+            if (!laser && (string)reply["status"] == "success" && !string.IsNullOrEmpty(folder)) SendTimeline(folder);
             doc.Views.Redraw();
+        }
+
+        // The tool paths in print order with their times, for the page's viewer: the one file of that name in the
+        // folder the engine just wrote, size-checked before it is read, sent in pieces (see ManufacturePanel).
+        private void SendTimeline(string folder)
+        {
+            string run = Guid.NewGuid().ToString("N");
+            byte[] data = null;
+            try
+            {
+                var file = new FileInfo(Path.Combine(folder, ManufacturePanel.TimelineFile));
+                if (file.Exists && file.Length <= ManufacturePanel.MaxTimelineBytes) data = File.ReadAllBytes(file.FullName);
+                else if (file.Exists) data = new byte[ManufacturePanel.MaxTimelineBytes + 1];   // said to be too large
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            foreach (var message in ManufacturePanel.TimelineMessages(data, run)) _send(message);
         }
 
         // Remove what the runs of one process added: its tagged objects, also hidden or locked ones, and the
@@ -143,6 +162,33 @@ namespace RhinoAlmondBridge
             }
             doc.Views.Redraw();
             Send(found > 0 ? "notice" : "error", found > 0 ? "Preview updated in Rhino." : "There is no 3D-print preview in this document. Slice again.");
+        }
+
+        // Show the print preview in Rhino up to one print layer: the tool paths and layer lines above it are hidden.
+        // The printed body and the supports are one mesh each, so they are hidden while the preview is cut.
+        private void ShowUpTo(RhinoDoc doc, int upto)
+        {
+            var every = new ObjectEnumeratorSettings { NormalObjects = true, LockedObjects = true, HiddenObjects = true,
+                                                       DeletedObjects = false, IncludeLights = false, VisibleFilter = false };
+            var preview = doc.Objects.GetObjectList(every).Where(o => !string.IsNullOrEmpty(o.Attributes.GetUserString("almond:print"))).ToList();
+            if (preview.Count == 0) { Send("error", "There is no 3D-print preview in this document. Slice again."); return; }
+            int last = -1;
+            foreach (var o in preview)
+                if (int.TryParse(o.Attributes.GetUserString("almond:print_layer"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int n))
+                    last = Math.Max(last, n);
+            bool all = upto < 0 || upto >= last;
+            foreach (var o in preview)
+            {
+                bool layered = int.TryParse(o.Attributes.GetUserString("almond:print_layer"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int n);
+                bool whole = !layered && (o.ObjectType == ObjectType.Mesh);
+                bool show = all || (layered ? n <= upto : !whole);
+                if (show && o.IsHidden) doc.Objects.Show(o, true);
+                else if (!show && !o.IsHidden) doc.Objects.Hide(o, true);
+            }
+            doc.Views.Redraw();
+            Send("notice", all ? "Rhino shows the whole print preview again."
+                : string.Format(CultureInfo.InvariantCulture, "Rhino shows the print up to layer {0} of {1}. The printed body and supports are hidden until you show all layers.",
+                                upto + 1, last + 1));
         }
 
         private void OpenFolder(string kind)

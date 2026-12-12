@@ -70,10 +70,15 @@ export function printFacts(reply) {
   if (tree) facts.push(['Tree supports', `${tree.contact_points ?? 0} contact points, ${plural(tree.trunks_on_bed ?? 0, 'trunk')} on the bed` +
     (tree.on_model ? `, ${tree.on_model} resting on the model` : '')]);
   facts.push(['Layers', `${reply?.layers ?? 0} at ${num(reply?.layer_height_mm, 2)} mm`]);
+  if (set.infill_pattern) facts.push(['Infill', `${num(set.infill_percent)} % ${String(set.infill_pattern).replace(/_/g, ' ')}`]);
   if (size.length === 3) facts.push(['Printed size', `${num(size[0])} × ${num(size[1])} × ${num(size[2])} mm (${reply?.scale || '1:1'})`]);
   facts.push(['Printer', String(reply?.printer || '?')]);
   facts.push(['Material', `${reply?.filament || 'filament'}` + (set.nozzle_temperature_c != null
     ? ` · nozzle ${set.nozzle_temperature_c} °C, bed ${set.bed_temperature_c} °C` : '')]);
+  const gcode = reply?.gcode;
+  if (gcode) facts.push(['G-code (experimental)', gcode.written
+    ? `${gcode.flavour === 'klipper' ? 'Klipper' : 'Marlin'}, ` + (gcode.checked ? 'read back and checked' : 'check failed: ' + (gcode.problems || []).join('; '))
+    : String(gcode.message || 'not written')]);
   return facts;
 }
 

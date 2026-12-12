@@ -16,6 +16,8 @@
   <link rel="stylesheet" href="/environment.css">
   <script type="module" src="/manufacture.js"></script>
   <link rel="stylesheet" href="/manufacture.css">
+  <script type="module" src="/print-viewer.js"></script>
+  <link rel="stylesheet" href="/print-viewer.css">
 </head>
 <body>
 <a class="skip" href="#collection">Skip to collection</a>
@@ -387,8 +389,10 @@
       <div class="analysis-fields">
         <label>Wall loops<input id="mk-print-walls" type="number" value="2" min="1" max="20" step="1"></label>
         <label>Infill <span class="unit-label">%</span><input id="mk-print-infill" type="number" value="15" min="0" max="100" step="any"></label>
-        <label>Infill pattern<select id="mk-print-pattern"><option value="Grid">Grid</option><option value="Lines">Lines</option><option value="Triangles">Triangles</option><option value="Gyroid">Gyroid</option></select></label>
+        <label>Infill pattern<select id="mk-print-pattern"><option value="Concentric">Concentric</option><option value="Rectilinear">Rectilinear</option><option value="AlignedRectilinear">Aligned rectilinear</option><option value="Grid" selected>Grid</option><option value="Line">Line</option><option value="Cubic">Cubic</option><option value="AdaptiveCubic">Adaptive cubic</option><option value="Triangles">Triangles</option><option value="TriHexagon">Tri-hexagon</option><option value="Gyroid">Gyroid</option><option value="Honeycomb">Honeycomb</option><option value="Honeycomb3D">3D honeycomb</option><option value="HilbertCurve">Hilbert curve</option><option value="ArchimedeanChords">Archimedean chords</option><option value="OctagramSpiral">Octagram spiral</option><option value="CrossHatch">Cross hatch</option><option value="Lightning">Lightning · tops only</option></select></label>
       </div>
+      <div id="mk-print-patterns" class="pv-patterns" role="group" aria-label="Infill patterns"></div>
+      <p class="field-help">The infill percentage is the share of the inside that is filled, for every pattern. Adaptive cubic is denser only near walls and tops; lightning fills only under tops.</p>
     </details>
     <details class="analysis-details advanced"><summary>Support angle and brim</summary>
       <div class="analysis-fields">
@@ -400,7 +404,14 @@
     <details class="analysis-details advanced"><summary>Tool paths in the preview</summary>
       <label>Draw<select id="mk-print-paths"><option value="Auto">Auto · thinned to stay light</option><option value="All">Every layer</option><option value="None">None</option></select></label>
     </details>
+    <details class="analysis-details advanced"><summary>G-code · EXPERIMENTAL</summary>
+      <label class="analysis-toggle"><input id="mk-print-gcode" type="checkbox"><span>Also write G-code (EXPERIMENTAL)</span></label>
+      <label>Firmware<select id="mk-print-flavour"><option value="Marlin">Marlin</option><option value="Klipper">Klipper</option></select></label>
+      <p class="field-help">For Marlin and Klipper printers only, uncalibrated, at your own risk: read it before you print. Almond never sends anything to a printer. Bambu Lab printers: open the 3MF in Bambu Studio and print from there.</p>
+    </details>
     <div id="mk-print-result" class="make-result" hidden>
+      <h3 class="pane-subhead">Tool paths</h3>
+      <div id="mk-print-viewer" class="pv" hidden></div>
       <h3 class="pane-subhead">Print estimate</h3>
       <dl id="mk-print-facts" class="env-facts"></dl>
       <table id="mk-print-lines" class="env-table"><thead><tr><th>Line type</th><th>Length</th><th>Filament</th><th>Time</th></tr></thead><tbody></tbody></table>
@@ -409,7 +420,7 @@
       <div class="diagram-toggles make-show"><label><input type="checkbox" data-show="body" checked>Printed body</label><label><input type="checkbox" data-show="lines" checked>Layer lines</label><label><input type="checkbox" data-show="support" checked>Supports</label><label><input type="checkbox" data-show="paths" checked>Tool paths</label><label><input type="checkbox" data-show="bed" checked>Bed</label></div>
       <div id="mk-print-flagged" hidden><h3 class="pane-subhead">Needs attention</h3><ul id="mk-print-flags" class="env-warnings"></ul></div>
       <details class="analysis-details advanced"><summary>What was decided</summary><ul id="mk-print-decisions" class="env-warnings env-plain"></ul></details>
-      <p class="field-help">An estimate, not a promise: Almond writes no machine code. Slice the STL or 3MF in the printer's own software to print.</p>
+      <p class="field-help">An estimate, not a promise. Slice the STL or 3MF in the printer's own software to print; the experimental G-code, when asked for, is uncalibrated.</p>
       <div class="analysis-fields"><button type="button" class="analysis-button" data-make="open_folder" data-kind="print">Open STL and 3MF folder ↗</button><button type="button" class="analysis-button" data-make="clear" data-kind="print">Remove preview from Rhino</button></div>
     </div>
   </section>

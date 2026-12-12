@@ -18,7 +18,7 @@ const FIELDS={
   print:{printer:['mk-print-printer','text'],filament:['mk-print-filament','text'],layer_height_mm:['mk-print-layer','number'],
     scale:['mk-print-scale','number'],supports:['mk-print-supports','text'],wall_loops:['mk-print-walls','number'],
     infill_percent:['mk-print-infill','number'],infill_pattern:['mk-print-pattern','text'],support_angle:['mk-print-angle','number'],
-    brim:['mk-print-brim','text'],toolpaths:['mk-print-paths','text']},
+    brim:['mk-print-brim','text'],toolpaths:['mk-print-paths','text'],gcode:['mk-print-gcode','check'],gcode_flavour:['mk-print-flavour','text']},
 };
 let busy=false,active='laser';
 
@@ -126,6 +126,7 @@ function showPrint(p){
   document.querySelectorAll('#manufacture-page [data-show]').forEach(n=>{
     n.dataset.off=parts[n.dataset.show]?'0':'1';n.checked=!!parts[n.dataset.show];});
   message(printHeadline(p),common('print',p)?'warn':'ok');
+  window.almondPrintResult?.(p);       // print-viewer.js: the tool-path viewer, whose timeline follows
 }
 
 el('mk-run').addEventListener('click',()=>{
@@ -142,13 +143,16 @@ document.querySelectorAll('#manufacture-page [data-show]').forEach(n=>n.addEvent
 }));
 for(const kind of TABS)for(const [id] of Object.values(FIELDS[kind]))el(id).addEventListener('change',()=>remember(kind));
 
+window.almondManufactureRequest=request;     // for print-viewer.js
 window.almondManufactureReceive=p=>{
   if(p.kind==='progress'){message(p.message,'busy');return;}
+  if(p.kind==='timeline'){window.almondPrintTimeline?.(p);return;}       // pieces of the tool-path timeline
   try{
     if(p.kind==='error')message(errorText(p),'error');
     else if(p.kind==='cancelled')message(p.message||'Cancelled. Nothing was added.','info');
     else if(p.kind==='notice'){
       if(p.cleared==='laser'||p.cleared==='print')el(`mk-${p.cleared}-result`).hidden=true;
+      if(p.cleared==='print')window.almondPrintResult?.(null);
       message(p.message,'ok');
     }
     else if(p.kind==='laser')showLaser(p);

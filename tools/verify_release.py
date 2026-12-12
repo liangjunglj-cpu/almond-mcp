@@ -206,7 +206,7 @@ def verify(wheel: Path, sdist: Path | None = None, stage_models: Path | None = N
             counts = archive_catalogue.catalogue()["counts"]
             if counts != {"assets":167, "models":160, "elements":7, "drawing_packages":10, "views":60}:
                 raise ValueError(f"Unified archive coverage changed: {counts}")
-            for filename in ("index.html", "style.css", "app.js", "karamba.js", "karamba-help.js", "panel-theme.js", "panel.css", "analysis-view.mjs", "environment.js", "environment.css", "manufacture.js", "manufacture-view.mjs", "manufacture.css", "favicon.svg", "vendor/model-viewer.min.js", "vendor/LICENSE", "vendor/THIRD-PARTY-LICENSES.txt", "vendor/version.json"):
+            for filename in ("index.html", "style.css", "app.js", "karamba.js", "karamba-help.js", "panel-theme.js", "panel.css", "analysis-view.mjs", "environment.js", "environment.css", "manufacture.js", "manufacture-view.mjs", "manufacture.css", "print-viewer.js", "print-viewer.css", "print-timeline.mjs", "print-infill.svg", "favicon.svg", "vendor/model-viewer.min.js", "vendor/LICENSE", "vendor/THIRD-PARTY-LICENSES.txt", "vendor/version.json"):
                 if "almond_mcp/library_ui/" + filename not in names:
                     raise ValueError(f"Archive UI file missing: {filename}")
             if any(a["available"] for a in archive_catalogue.records.values() if a["kind"] == "element"):

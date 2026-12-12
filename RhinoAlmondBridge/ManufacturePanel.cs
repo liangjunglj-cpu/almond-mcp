@@ -19,7 +19,12 @@ namespace RhinoAlmondBridge
             { "Board", "Plywood", "MDF", "Basswood", "Balsa", "Acrylic", "Greyboard", "Cardboard", "FoamBoard", "Card" };
         internal static readonly string[] Printers = { "A1mini", "A1", "P1S", "X1C", "P2S", "H2S", "H2D", "Generic" };
         internal static readonly string[] Filaments = { "PLA", "PETG", "ABS", "TPU" };
-        internal static readonly string[] Patterns = { "Grid", "Lines", "Triangles", "Gyroid" };
+        internal static readonly string[] Patterns =
+        {
+            "Concentric", "Rectilinear", "AlignedRectilinear", "Grid", "Line", "Cubic", "AdaptiveCubic", "Triangles", "TriHexagon",
+            "Gyroid", "Honeycomb", "Honeycomb3D", "HilbertCurve", "ArchimedeanChords", "OctagramSpiral", "CrossHatch", "Lightning",
+        };
+        internal static readonly string[] Flavours = { "Marlin", "Klipper" };
         internal static readonly string[] SupportModes = { "Off", "Normal", "BuildPlate", "Tree" };
         internal static readonly string[] Brims = { "Auto", "On", "Off" };
         internal static readonly string[] PathModes = { "Auto", "All", "None" };
@@ -35,9 +40,16 @@ namespace RhinoAlmondBridge
         private static readonly string[] PrintKeys =
         {
             "printer", "filament", "layer_height_mm", "layers", "size_mm", "scale", "settings", "time", "filament_use",
-            "line_types", "decisions", "tree_supports",
+            "line_types", "decisions", "tree_supports", "gcode", "timeline",
         };
         private const int MaxFlags = 200;
+
+        /// <summary>The tool-path timeline the engine writes beside the print files (almond_mcp/manufacture/timeline.py),
+        /// the largest the page is sent, and the size of the pieces it is sent in.</summary>
+        internal const string TimelineFile = "print_timeline.bin";
+        internal const int MaxTimelineBytes = 24 * 1024 * 1024;
+        internal const int TimelineChunk = 768 * 1024;
+        internal const int MaxLayer = 4000;
 
         /// <summary>The laser-cut request for these settings, without the objects. Throws InvalidOperationException
         /// with a sentence for the user when a setting is not one the command line would take.</summary>
@@ -74,6 +86,8 @@ namespace RhinoAlmondBridge
                 ["brim"] = Choice(input, "brim", "a brim setting", Brims, "Auto"),
                 ["scale"] = Number(input, "scale", "Model scale", 0.001, 100000.0, 1.0),
                 ["toolpaths"] = Choice(input, "toolpaths", "a tool-path setting", PathModes, "Auto"),
+                ["gcode"] = Flag(input, "gcode", false),
+                ["gcode_flavour"] = Choice(input, "gcode_flavour", "a G-code flavour", Flavours, "Marlin"),
                 ["replace"] = true,
             };
         }
@@ -84,6 +98,48 @@ namespace RhinoAlmondBridge
             string kind = input["kind"]?.Type == JTokenType.String ? (string)input["kind"] : null;
             if (kind != "laser" && kind != "print") throw new InvalidOperationException("Unknown manufacture process.");
             return kind;
+        }
+
+        /// <summary>The last print layer Rhino should show (0 is the first), or -1 for all of them.</summary>
+        internal static int UpTo(JObject input)
+        {
+            var token = input["layer"];
+            if (token == null || token.Type == JTokenType.Null) return -1;
+            if (token.Type == JTokenType.Integer)
+            {
+                long value = (long)token;
+                if (value >= 0 && value <= MaxLayer) return (int)value;
+            }
+            throw new InvalidOperationException("Pick a layer from the slider.");
+        }
+
+        /// <summary>
+        /// The timeline as the messages that carry it to the page: base64 pieces of <see cref="TimelineChunk"/> bytes,
+        /// numbered, with the run they belong to. Only a file that starts as a timeline does and is no larger than
+        /// <see cref="MaxTimelineBytes"/> is sent; otherwise one message says why.
+        /// </summary>
+        internal static List<JObject> TimelineMessages(byte[] data, string run)
+        {
+            var messages = new List<JObject>();
+            if (data == null || data.Length < 16 || data[0] != (byte)'A' || data[1] != (byte)'L' || data[2] != (byte)'M' || data[3] != (byte)'T')
+            {
+                messages.Add(new JObject { ["kind"] = "timeline", ["run"] = run, ["error"] = "The tool-path timeline could not be read." });
+                return messages;
+            }
+            if (data.Length > MaxTimelineBytes)
+            {
+                messages.Add(new JObject { ["kind"] = "timeline", ["run"] = run, ["error"] = string.Format(CultureInfo.InvariantCulture,
+                    "The tool-path timeline is {0:0.#} MB, more than the {1} MB the panel shows.", data.Length / 1048576.0, MaxTimelineBytes / 1048576) });
+                return messages;
+            }
+            int parts = (data.Length + TimelineChunk - 1) / TimelineChunk;
+            for (int i = 0; i < parts; i++)
+            {
+                int start = i * TimelineChunk, length = Math.Min(TimelineChunk, data.Length - start);
+                messages.Add(new JObject { ["kind"] = "timeline", ["run"] = run, ["part"] = i, ["parts"] = parts,
+                                           ["bytes"] = data.Length, ["data"] = Convert.ToBase64String(data, start, length) });
+            }
+            return messages;
         }
 
         /// <summary>Preview layer path -> shown, for the boxes of "Show in Rhino" that the request names.</summary>

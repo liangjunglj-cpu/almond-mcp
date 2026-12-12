@@ -1,0 +1,68 @@
+/* 3D-print tool-path viewer and infill-pattern picker (print-viewer.js). The viewport is dark in either theme,
+   like a slicer's, so that the line-type colours read; the controls follow the panel. */
+.pv{margin:4px 0 10px}
+.pv[hidden]{display:none}
+.pv-stage{position:relative;height:clamp(240px,62vw,420px);border:1px solid var(--line);border-radius:3px;overflow:hidden;
+  background:linear-gradient(180deg,#2a2c31 0%,#383b41 100%);color:#e8e9ec;touch-action:none}
+.pv-gl,.pv-overlay{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pv-gl{cursor:grab}
+.pv-gl:active{cursor:grabbing}
+.pv-gl:focus-visible{outline:1px solid var(--accent,#5aa0ff);outline-offset:-2px}
+.pv-overlay{pointer-events:none}
+.pv-message{position:absolute;inset:auto 12px 12px 12px;margin:0;font-size:11px;color:#c9cbd0}
+.pv-message[hidden]{display:none}
+.pv-readout{position:absolute;left:8px;top:8px;right:72px;display:grid;gap:1px;font-size:11px;line-height:1.35;pointer-events:none;
+  text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.pv-row{display:flex;gap:6px;min-width:0}
+.pv-k{color:#a9acb3;flex:0 0 54px}
+.pv-v{color:#f4f5f7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.pv-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:-1px;border:1px solid rgba(0,0,0,.35)}
+.pv-views{position:absolute;left:8px;bottom:8px;display:flex;gap:3px;flex-wrap:wrap}
+.pv-chip{font:inherit;font-size:10px;padding:3px 6px;border-radius:3px;border:1px solid rgba(255,255,255,.18);background:rgba(20,21,24,.55);color:#e8e9ec;cursor:pointer}
+.pv-chip:hover{background:rgba(20,21,24,.8)}
+/* the layer range: a vertical track at the right, the top handle is the layer being printed */
+.pv-layers{position:absolute;right:6px;top:8px;bottom:8px;width:56px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.pv-layer-label{font-size:10px;line-height:1.2;text-align:center;white-space:pre;color:#f4f5f7;font-variant-numeric:tabular-nums;
+  background:rgba(20,21,24,.6);border-radius:3px;padding:2px 4px;min-width:36px}
+.pv-track{position:relative;flex:1;width:6px;border-radius:3px;background:rgba(255,255,255,.14);margin:8px 0}
+.pv-fill{position:absolute;left:0;right:0;border-radius:3px;background:#e3e5ea}
+.pv-handle{position:absolute;left:50%;width:22px;height:14px;margin:-7px 0 0 -11px;border-radius:3px;border:1px solid #15161a;background:#f4f5f7;
+  cursor:ns-resize;padding:0;touch-action:none}
+.pv-handle[data-end="lo"]{background:#b9bcc3}
+.pv-handle:focus-visible{outline:2px solid var(--accent,#5aa0ff);outline-offset:1px}
+/* the time: play, a slider over the whole print, the clock */
+.pv-controls{display:flex;align-items:center;gap:6px;margin:6px 0 4px}
+.pv-play{flex:0 0 auto;width:30px;height:26px;border:1px solid var(--line);border-radius:3px;background:var(--control);color:var(--ink);font-size:11px;cursor:pointer;padding:0}
+.pv-play:hover{background:var(--hover)}
+.pv-time{flex:1;min-width:60px;accent-color:var(--red,#d33)}
+.pv-clock{flex:0 0 auto;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pv-options{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:11px;margin:2px 0 6px}
+.pv-option{display:flex;align-items:center;gap:4px;color:var(--muted)}
+.pv-option select{font-size:11px;padding:3px 2px}
+.pv-check input{margin:0}
+.pv-legend{display:flex;flex-wrap:wrap;gap:3px 4px;margin:0 0 6px}
+.pv-key{display:inline-flex;align-items:center;font:inherit;font-size:11px;padding:2px 6px;border:1px solid var(--line);border-radius:10px;background:var(--control);
+  color:var(--ink);cursor:pointer}
+.pv-key[aria-pressed="false"]{opacity:.45;text-decoration:line-through}
+.pv-key .pv-dot{width:10px;height:10px}
+.pv-scale-title{font-size:11px;color:var(--muted);margin-right:4px;align-self:center}
+.pv-scale{display:flex;align-items:center;gap:6px;flex:1;min-width:160px}
+.pv-bar{flex:1;height:8px;border-radius:4px;border:1px solid var(--line)}
+.pv-end{font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pv-rhino-row{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}
+.pv-rhino-row[hidden]{display:none}
+.pv-rhino{font-size:11px}
+/* the infill pattern picker: one layer of each pattern */
+.pv-patterns{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:4px;margin:6px 0 4px}
+.pv-pattern{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 2px 3px;border:1px solid var(--line);border-radius:3px;
+  background:var(--control);color:var(--ink);font:inherit;font-size:10px;line-height:1.15;cursor:pointer;text-align:center}
+.pv-pattern:hover{background:var(--hover)}
+.pv-pattern[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 -2px var(--red,#d33)}
+.pv-pattern svg{width:34px;height:34px;fill:none;stroke:#b0302a;stroke-width:.55;stroke-linecap:round;stroke-linejoin:round;
+  background:var(--field,#fff);border:1px solid var(--line);border-radius:2px}
+@media (max-width:360px){
+  .pv-readout{right:62px;font-size:10px}
+  .pv-k{flex-basis:44px}
+  .pv-layers{width:48px}
+  .pv-patterns{grid-template-columns:repeat(auto-fill,minmax(54px,1fr))}
+}

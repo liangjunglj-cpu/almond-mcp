@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from almond_mcp.manufacture import gcode as gc
 from almond_mcp.manufacture import laser_cut as lc
 from almond_mcp.manufacture import print_3d as pr
 
@@ -27,7 +28,8 @@ LASER = {"material": "mk-laser-material", "thickness_mm": "mk-laser-thickness", 
 PRINT = {"printer": "mk-print-printer", "filament": "mk-print-filament", "layer_height_mm": "mk-print-layer",
          "scale": "mk-print-scale", "supports": "mk-print-supports", "wall_loops": "mk-print-walls",
          "infill_percent": "mk-print-infill", "infill_pattern": "mk-print-pattern", "support_angle": "mk-print-angle",
-         "brim": "mk-print-brim", "toolpaths": "mk-print-paths"}
+         "brim": "mk-print-brim", "toolpaths": "mk-print-paths", "gcode": "mk-print-gcode",
+         "gcode_flavour": "mk-print-flavour"}
 
 
 def _read(path: Path) -> str:
@@ -114,13 +116,16 @@ def test_panel_routes_every_action_the_page_sends():
     """The panel forwards /almond-action/<session>/manufacture/<action> only for the actions on its list;
     one the page sends but the list lacks would be dropped and leave the page busy."""
     html, script = _read(UI / "index.html"), _read(UI / "manufacture.js")
+    viewer = _read(UI / "print-viewer.js")
     allowed = set(re.search(r"/manufacture/\(([a-z_|]+)\)\$", _read(BRIDGE / "LibraryPanel.cs")).group(1).split("|"))
     handled = set(re.findall(r'case "([a-z_]+)":', _read(BRIDGE / "ManufactureWorkspace.cs")))
     sent = set(re.findall(r'data-make="([a-z_]+)"', html)) | set(re.findall(r"request\('([a-z_]+)'", script))
+    sent |= set(re.findall(r"almondManufactureRequest\?\.\('([a-z_]+)'", viewer))
     sent |= set(re.search(r"const TABS=\[([^\]]+)\]", script).group(1).replace("'", "").split(","))   # request(active, ...)
     assert sent == allowed == handled, (sorted(sent), sorted(allowed), sorted(handled))
     assert "window.almondManufactureReceive" in script and "almondManufactureReceive" in _read(BRIDGE / "LibraryPanel.cs")
     kinds = set(re.findall(r"p\.kind==='(\w+)'", script))
+    assert "window.almondManufactureRequest=request" in script and "window.almondPrintTimeline?.(p)" in script
     told = set(re.findall(r'\["kind"\] = "(\w+)"', _read(BRIDGE / "ManufactureWorkspace.cs") + _read(BRIDGE / "ManufacturePanel.cs")))
     assert told | {"laser", "print", "error", "notice"} <= kinds | {"error", "notice"}, sorted(told - kinds)
 
@@ -130,10 +135,11 @@ def test_the_page_offers_the_engines_choices_and_limits():
     choices = {"material": ("Materials", list(lc.MATERIAL_TYPES)), "printer": ("Printers", list(pr.PRINTERS)),
                "filament": ("Filaments", list(pr.FILAMENTS)), "infill_pattern": ("Patterns", list(pr.PATTERNS)),
                "supports": ("SupportModes", list(pr.SUPPORTS)), "brim": ("Brims", list(pr.BRIMS)),
-               "toolpaths": ("PathModes", ["auto", "all", "none"])}
+               "toolpaths": ("PathModes", ["auto", "all", "none"]), "gcode_flavour": ("Flavours", list(gc.FLAVOURS))}
     for key, (name, engine) in choices.items():
         listed = _cs_list(name)
-        assert sorted(v.lower() for v in listed) == sorted(engine), key        # the panel allows what the engine knows
+        assert sorted(re.sub(r"[^a-z0-9]", "", v.lower()) for v in listed) == sorted(
+            re.sub(r"[^a-z0-9]", "", v) for v in engine), key                  # the panel allows what the engine knows
         control = page[(LASER | PRINT)[key]]
         assert sorted(control["options"]) == sorted(listed), key               # ... and the page offers exactly that
     for kind, fields in (("laser", LASER), ("print", PRINT)):
@@ -156,6 +162,7 @@ def test_the_page_offers_the_engines_choices_and_limits():
                            infill_pattern=start["infill_pattern"], supports=start["supports"],
                            support_angle=number("support_angle"), brim=start["brim"], scale=number("scale"))
     assert settings == pr.settings() and start["toolpaths"] == "Auto"
+    assert start["gcode"] is False and start["gcode_flavour"] == "Marlin"        # G-code is experimental: off unless asked
     # the limits the panel checks are the engines' own: one step outside is refused there too
     for key, (low, high, _) in numbers["laser"].items():
         for value in (low, high):
@@ -223,9 +230,9 @@ def test_panel_checks_what_the_page_asks_for(tmp_path):
                                         "support_angle": 45, "brim": "On", "toolpaths": "All"})
     assert printed == {"printer": "H2D", "filament": "PETG", "layer_height_mm": 0.12, "wall_loops": 3, "infill_percent": 20.0,
                        "infill_pattern": "Gyroid", "supports": "Tree", "support_angle": 45.0, "brim": "On", "scale": 100.0,
-                       "toolpaths": "All", "replace": True}
+                       "toolpaths": "All", "gcode": False, "gcode_flavour": "Marlin", "replace": True}
     assert set(printed) <= set(pr._REQUEST) and isinstance(printed["wall_loops"], int)
-    pr.settings(**{k: v for k, v in printed.items() if k not in ("toolpaths", "replace")})   # the engine takes it as it is
+    pr.settings(**{k: v for k, v in printed.items() if k not in ("toolpaths", "replace", "gcode", "gcode_flavour")})   # the engine takes it as it is
     # nothing sent: the command lines' own defaults
     assert _panel(tmp_path, "laser", {})["thickness_mm"] == 3.0 and _panel(tmp_path, "print", {})["printer"] == "A1"
     # a key the page does not have is not passed on (a folder to write to, objects, a second material list)
@@ -252,6 +259,17 @@ def test_panel_checks_what_the_page_asks_for(tmp_path):
     ]:
         assert _panel(tmp_path, check, bad) == {"error": said}, (check, bad)
     assert _panel(tmp_path, "kind", {"kind": "print"}) == "print"
+    # the experimental G-code: off unless the box is ticked, for the two firmwares the engine writes
+    assert _panel(tmp_path, "print", {})["gcode"] is False and _panel(tmp_path, "print", {})["gcode_flavour"] == "Marlin"
+    assert _panel(tmp_path, "print", {"gcode": True, "gcode_flavour": "Klipper"})["gcode_flavour"] == "Klipper"
+    assert _panel(tmp_path, "print", {"gcode": "yes"}) == {"error": "Tick or clear the option gcode."}
+    assert _panel(tmp_path, "print", {"gcode_flavour": "Bambu"}) == {"error": "Pick a G-code flavour from the list."}
+    for pattern in _cs_list("Patterns"):                                    # every pattern the page offers, the engine takes
+        assert pr.settings(infill_pattern=_panel(tmp_path, "print", {"infill_pattern": pattern})["infill_pattern"])
+    # showing the preview up to a layer: a whole number in range, or null for all of them
+    assert _panel(tmp_path, "upto", {"layer": 12}) == 12 and _panel(tmp_path, "upto", {"layer": None}) == -1
+    for bad in ({"layer": -1}, {"layer": 1.5}, {"layer": "3"}, {"layer": 4001}):
+        assert _panel(tmp_path, "upto", bad) == {"error": "Pick a layer from the slider."}, bad
     assert _panel(tmp_path, "shown", {"layers": {"body": True, "paths": False, "support": False}}) == {
         "ALMOND-PRINT::PRINT": True, "ALMOND-PRINT::PATHS": False, "ALMOND-PRINT::SUPPORT": False}
     layers = dict(re.findall(r'\["(\w+)"\] = "(ALMOND-PRINT::[A-Z ]+)"', _read(BRIDGE / "ManufacturePanel.cs")))
@@ -268,13 +286,16 @@ def test_panel_tells_the_page_only_what_it_shows(tmp_path):
     reply = {"status": "success", **report, "document_units": "Millimeters", "folder": r"C:\Users\someone\Almond\print\1",
              "files": [r"C:\Users\someone\Almond\print\1\almond_print.stl"],
              "rhino": {"layers": "ALMOND-PRINT::PRINT", "path_curves": 321, "layer_lines": 120, "meshes": 2,
-                       "preview_bbox": [0, 0, 0, 1, 1, 1], "note": "thinned"}}
+                       "preview_bbox": [0, 0, 0, 1, 1, 1], "note": "thinned"},
+             "gcode": {"written": True, "flavour": "marlin", "checked": True, "problems": [], "file": "almond_print.gcode"},
+             "timeline": {"file": "print_timeline.bin", "points": 1234, "thinned_mm": 0, "bytes": 20000}}
     told = _panel(tmp_path, "reply-print", reply)
     assert told["kind"] == "print" and told["rhino"] == {"note": "thinned", "path_curves": 321, "layer_lines": 120}
     assert not {"folder", "files", "objects", "status", "document_units", "build_volume_mm"} & set(told)   # no paths, no object list
     for key in ("printer", "filament", "layers", "size_mm", "scale", "settings", "time", "filament_use", "line_types",
                 "decisions", "tree_supports", "flags"):
         assert told[key] == json.loads(json.dumps(report))[key], key
+    assert told["gcode"] == reply["gcode"] and told["timeline"] == reply["timeline"]    # names only, no folder
     used = set(re.findall(r"reply\??\.(\w+)", _read(UI / "manufacture-view.mjs")))
     assert used <= set(told) | {"parts", "pieces_to_cut", "sheets", "truncated", "message"}, sorted(used - set(told))
 
@@ -292,3 +313,21 @@ def test_panel_tells_the_page_only_what_it_shows(tmp_path):
                                               "flags": [{"object": "axis", "fix": "left out: a curve"}], "files": ["C:/x"]})
     assert failed == {"kind": "error", "message": "Nothing to print.", "flags": [{"object": "axis", "fix": "left out: a curve"}]}
     assert _panel(tmp_path, "reply-print", {})["message"] == "The engine returned no result."
+
+
+@pytest.mark.skipif(not HOST, reason="Build the standalone .NET archive host")
+def test_panel_sends_the_timeline_in_pieces_the_page_takes(tmp_path):
+    import base64
+
+    from almond_mcp.manufacture import timeline as tl
+    from test_print_3d import box, job_of
+    made = tl.write_timeline(job_of(box(0, 0, 0, 30, 30, 3)), tmp_path / tl.NAME, budget=200_000)
+    told = _panel(tmp_path, "timeline", {"file": str(tmp_path / tl.NAME)})
+    assert [m["part"] for m in told] == list(range(len(told))) and {m["parts"] for m in told} == {len(told)}
+    assert {m["kind"] for m in told} == {"timeline"} and {m["bytes"] for m in told} == {made["bytes"]}
+    assert b"".join(base64.b64decode(m["data"]) for m in told) == (tmp_path / tl.NAME).read_bytes()
+    (tmp_path / "other.bin").write_bytes(b"MZ" + b"\0" * 100)            # not a timeline: one message says so
+    assert _panel(tmp_path, "timeline", {"file": str(tmp_path / "other.bin")}) == [
+        {"kind": "timeline", "run": "run", "error": "The tool-path timeline could not be read."}]
+    (tmp_path / "big.bin").write_bytes(b"ALMT" + b"\0" * (24 * 1024 * 1024))
+    assert "more than the 24 MB" in _panel(tmp_path, "timeline", {"file": str(tmp_path / "big.bin")})[0]["error"]

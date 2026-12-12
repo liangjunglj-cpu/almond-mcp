@@ -103,6 +103,16 @@ class Program
                     case "shown": result = Newtonsoft.Json.Linq.JObject.FromObject(RhinoAlmondBridge.ManufacturePanel.Shown(input)); break;
                     case "reply-laser": result = RhinoAlmondBridge.ManufacturePanel.Reply("laser", input); break;
                     case "reply-print": result = RhinoAlmondBridge.ManufacturePanel.Reply("print", input); break;
+                    case "upto": result = RhinoAlmondBridge.ManufacturePanel.UpTo(input); break;
+                    case "timeline":
+                    {
+                        // {"file": path} -> the messages that carry it to the page, with each piece's length
+                        var path = (string)input["file"];
+                        var data = path == null ? null : File.ReadAllBytes(path);
+                        var told = RhinoAlmondBridge.ManufacturePanel.TimelineMessages(data, "run");
+                        result = new Newtonsoft.Json.Linq.JArray(told);
+                        break;
+                    }
                     default: throw new InvalidOperationException("unknown check " + args[1]);
                 }
             }

@@ -29,9 +29,11 @@ namespace RhinoAlmondBridge
         {
             internal static readonly string[] Printers = ManufacturePanel.Printers, Filaments = ManufacturePanel.Filaments,
                 Patterns = ManufacturePanel.Patterns, SupportModes = ManufacturePanel.SupportModes,
-                Brims = ManufacturePanel.Brims, PathModes = ManufacturePanel.PathModes;
+                Brims = ManufacturePanel.Brims, PathModes = ManufacturePanel.PathModes, Flavours = ManufacturePanel.Flavours;
 
-            public string Printer = "A1", Filament = "PLA", Pattern = "Grid", Supports = "Normal", Brim = "Auto", Paths = "Auto";
+            public string Printer = "A1", Filament = "PLA", Pattern = "Grid", Supports = "Normal", Brim = "Auto", Paths = "Auto",
+                Flavour = "Marlin";
+            public bool GCode;
             public double LayerHeight = 0.2, Infill = 15.0, SupportAngle = 30.0, Scale = 1.0;
             public int Walls = 2;
 
@@ -41,7 +43,7 @@ namespace RhinoAlmondBridge
                 ["printer"] = Printer, ["filament"] = Filament, ["layer_height_mm"] = LayerHeight,
                 ["wall_loops"] = Walls, ["infill_percent"] = Infill, ["infill_pattern"] = Pattern,
                 ["supports"] = Supports, ["support_angle"] = SupportAngle, ["brim"] = Brim,
-                ["scale"] = Scale, ["toolpaths"] = Paths, ["replace"] = true,
+                ["scale"] = Scale, ["toolpaths"] = Paths, ["gcode"] = GCode, ["gcode_flavour"] = Flavour, ["replace"] = true,
             };
         }
 
@@ -83,12 +85,14 @@ namespace RhinoAlmondBridge
             var infill = new OptionDouble(job.Infill, 0.0, 100.0);
             var angle = new OptionDouble(job.SupportAngle, 0.0, 89.0);
             var scale = new OptionDouble(job.Scale, 0.001, 100000.0);
-            var lists = new[] { Job.Printers, Job.Filaments, Job.Patterns, Job.SupportModes, Job.Brims, Job.PathModes };
-            var names = new[] { "Printer", "Filament", "Pattern", "Supports", "Brim", "Paths" };
+            var gcode = new OptionToggle(job.GCode, "Off", "Experimental");
+            var lists = new[] { Job.Printers, Job.Filaments, Job.Patterns, Job.SupportModes, Job.Brims, Job.PathModes, Job.Flavours };
+            var names = new[] { "Printer", "Filament", "Pattern", "Supports", "Brim", "Paths", "GCodeFlavour" };
             var current = new[]
             {
                 Index(Job.Printers, job.Printer), Index(Job.Filaments, job.Filament), Index(Job.Patterns, job.Pattern),
                 Index(Job.SupportModes, job.Supports), Index(Job.Brims, job.Brim), Index(Job.PathModes, job.Paths),
+                Index(Job.Flavours, job.Flavour),
             };
             using (var get = new GetOption())
             {
@@ -110,6 +114,9 @@ namespace RhinoAlmondBridge
                     option[4] = get.AddOptionList(names[4], lists[4], current[4]);
                     get.AddOptionDouble("Scale", ref scale, "Model scale 1 to (100 prints a 1:100 model; 1 prints at the size drawn)");
                     option[5] = get.AddOptionList(names[5], lists[5], current[5]);
+                    // G-code for Marlin and Klipper printers, uncalibrated: off unless asked for
+                    get.AddOptionToggle("GCode", ref gcode);
+                    if (gcode.CurrentValue) option[6] = get.AddOptionList(names[6], lists[6], current[6]);
                     var answer = get.Get();
                     if (answer == GetResult.Option)
                     {
@@ -124,6 +131,7 @@ namespace RhinoAlmondBridge
             job.Printer = Job.Printers[current[0]]; job.Filament = Job.Filaments[current[1]];
             job.Pattern = Job.Patterns[current[2]]; job.Supports = Job.SupportModes[current[3]];
             job.Brim = Job.Brims[current[4]]; job.Paths = Job.PathModes[current[5]];
+            job.Flavour = Job.Flavours[current[6]]; job.GCode = gcode.CurrentValue;
             job.LayerHeight = layer.CurrentValue; job.Walls = walls.CurrentValue; job.Infill = infill.CurrentValue;
             job.SupportAngle = angle.CurrentValue; job.Scale = scale.CurrentValue;
             return Result.Success;
@@ -145,6 +153,7 @@ namespace RhinoAlmondBridge
                 job.Supports = Known(Job.SupportModes, Settings.GetString("Supports", job.Supports), job.Supports);
                 job.Brim = Known(Job.Brims, Settings.GetString("Brim", job.Brim), job.Brim);
                 job.Paths = Known(Job.PathModes, Settings.GetString("Paths", job.Paths), job.Paths);
+                job.Flavour = Known(Job.Flavours, Settings.GetString("GCodeFlavour", job.Flavour), job.Flavour);
                 job.LayerHeight = Clamp(Settings.GetDouble("LayerHeight", job.LayerHeight), 0.04, 0.32);
                 job.Infill = Clamp(Settings.GetDouble("Infill", job.Infill), 0.0, 100.0);
                 job.SupportAngle = Clamp(Settings.GetDouble("SupportAngle", job.SupportAngle), 0.0, 89.0);
@@ -162,6 +171,7 @@ namespace RhinoAlmondBridge
                 Settings.SetString("Printer", job.Printer); Settings.SetString("Filament", job.Filament);
                 Settings.SetString("Pattern", job.Pattern); Settings.SetString("Supports", job.Supports);
                 Settings.SetString("Brim", job.Brim); Settings.SetString("Paths", job.Paths);
+                Settings.SetString("GCodeFlavour", job.Flavour);
                 Settings.SetDouble("LayerHeight", job.LayerHeight); Settings.SetDouble("Infill", job.Infill);
                 Settings.SetDouble("SupportAngle", job.SupportAngle); Settings.SetDouble("Scale", job.Scale);
                 Settings.SetInteger("Walls", job.Walls);
@@ -198,6 +208,15 @@ namespace RhinoAlmondBridge
             string note = (string)reply["rhino"]?["note"];
             if (!string.IsNullOrEmpty(note)) lines.Add("  Preview: " + note.Replace("toolpaths 'all'", "Paths=All"));
             if (reply["folder"] != null) lines.Add("STL and 3MF files, in millimetres at print size: " + (string)reply["folder"]);
+            if (reply["gcode"] is JObject gcode)
+            {
+                if ((bool?)gcode["written"] == true)
+                    lines.Add("EXPERIMENTAL " + ((string)gcode["flavour"] ?? "") + " G-code: almond_print.gcode, " +
+                              ((bool?)gcode["checked"] == true ? "read back and checked" : "check FAILED: " +
+                               string.Join("; ", (gcode["problems"] as JArray ?? new JArray()).Select(p => (string)p))) +
+                              ". Uncalibrated: for Marlin and Klipper printers, at your own risk. Bambu Lab printers: print the 3MF in Bambu Studio.");
+                else lines.Add("No G-code: " + ((string)gcode["message"] ?? "it could not be written."));
+            }
             var use = reply["filament_use"] as JObject ?? new JObject();
             double support = (double?)use["support_grams"] ?? 0;
             lines.Add(string.Format(CultureInfo.InvariantCulture,

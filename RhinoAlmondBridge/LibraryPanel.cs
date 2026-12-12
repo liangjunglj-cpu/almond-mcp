@@ -174,7 +174,7 @@ namespace RhinoAlmondBridge
                                 _environment.Request(environment.Groups[1].Value,Uri.UnescapeDataString(query.Substring(6)));
                             } catch(Exception ex) { RhinoApp.WriteLine("Almond environment: {0}",ex.Message); }
                         }
-                        var manufacture = Regex.Match(e.Uri.AbsolutePath,"^/almond-action/"+_session+"/manufacture/(laser|print|clear|show|open_folder)$");
+                        var manufacture = Regex.Match(e.Uri.AbsolutePath,"^/almond-action/"+_session+"/manufacture/(laser|print|clear|show|show_upto|open_folder)$");
                         if (_ready && manufacture.Success)
                         {
                             try {
