@@ -365,10 +365,14 @@ def test_sheet_files_are_millimetre_dxf_and_svg(tmp_path):
     doc = ezdxf.readfile(files[0])
     assert doc.units == ezdxf.units.MM
     layers = [e.dxf.layer for e in doc.modelspace()]
-    assert layers.count("CUT") == 2 and "LABEL" in layers and "SHEET" in layers and "ENGRAVE" in layers
-    assert layers.index("ENGRAVE") < layers.index("CUT"), "engraving before cutting"
+    assert layers.count("CUT") == 2 and "LABEL" in layers and "SHEET" in layers and "SCORE" in layers
+    assert layers.index("SCORE") < layers.index("LABEL") < layers.index("CUT"), "scoring and labels before cutting"
+    # LightBurn's palette as true colours on every curve: it makes one layer per colour
+    colours = {e.dxf.layer: e.rgb for e in doc.modelspace()}
+    assert colours == {"CUT": (255, 0, 0), "SCORE": (0, 0, 255), "LABEL": (0, 0, 0), "SHEET": (180, 180, 180)}
     svg = Path(files[1]).read_text(encoding="utf-8")
-    assert 'width="600.000mm"' in svg and 'id="CUT"' in svg and "rgb(255,0,0)" in svg
+    assert 'width="600.000mm"' in svg and 'id="CUT"' in svg and "rgb(255,0,0)" in svg and "rgb(0,0,255)" in svg
+    assert "<text" not in svg and "fill=\"none\"" in svg, "the cut file is strokes only"
 
 
 def test_labels_are_single_strokes():
@@ -394,7 +398,9 @@ def test_scripts_are_filled_in_and_refuse_bad_input(tmp_path):
     placed = lc.write_bake_file(tmp_path / "bake.txt", job, [0, 0, 0, 80, 50, 33])
     rows = (tmp_path / "bake.txt").read_text(encoding="utf-8").splitlines()
     assert sum(r.startswith("B\t") for r in rows) == 2 == placed["assembly_solids"]
-    assert all(len(r.split("\t")) == (7 if r[0] == "C" else 10) for r in rows)
+    assert all(len(r.split("\t")) == {"C": 7, "B": 11, "L": 5}[r[0]] for r in rows)
+    assert sum(r.startswith("L\t") for r in rows) == 1, "a legend dot for the one level"
+    assert all(r.split("\t")[10] == "207,227,245" for r in rows if r[0] == "B"), "the assembly tinted by level"
     bake = lc.bake_script(str(tmp_path / "bake.txt"), str(tmp_path / "report.json"), "run-1", z_mm=0.0)
     assert "@@" not in bake and '{ "CUT", new int[] { 255, 0, 0 } }' in bake
     # replacing also removes layers an earlier run in another material left empty; keeping does not
@@ -451,7 +457,10 @@ def test_prepare_laser_cut_reads_prepares_writes_and_bakes(tmp_path):
     assert not list(Path(tempfile.gettempdir()).glob("almond_laser_*")), "work files are removed"
 
     assert reply["materials"] == [{"name": "3mm board", "type": "board", "thickness_mm": 3.0, "sheet_mm": [600.0, 300.0],
-                                   "kerf_mm": 0.0, "typical_kerf_mm": None, "sheets": 1}]
+                                   "kerf_mm": 0.0, "typical_kerf_mm": None, "sheets": 1, "parts": 2,
+                                   "utilisation": reply["sheets"][0]["used"], "settings": None}]
+    assert Path(reply["cut_list"]["html"]).exists() and Path(reply["cut_list"]["csv"]).exists()
+    assert "sheet_maps" not in reply, "the outlines are only sent to the panel, which asks for them"
 
     files_only = json.loads(server.prepare_laser_cut(output_dir=str(tmp_path), add_to_rhino=False))
     assert files_only["status"] == "success" and "rhino" not in files_only and len(bridge.scripts) == 3

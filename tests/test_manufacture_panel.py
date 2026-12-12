@@ -24,7 +24,8 @@ HOST = os.environ.get("ALMOND_ARCHIVE_TEST_HOST")
 LASER = {"material": "mk-laser-material", "thickness_mm": "mk-laser-thickness", "scale": "mk-laser-scale",
          "sheet_width_mm": "mk-laser-width", "sheet_height_mm": "mk-laser-height", "spacing_mm": "mk-laser-spacing",
          "kerf_mm": "mk-laser-kerf", "living_hinges": "mk-laser-hinges", "engrave_marks": "mk-laser-marks",
-         "assembly_preview": "mk-laser-assembly"}
+         "assembly_preview": "mk-laser-assembly", "labels": "mk-laser-labels", "label_format": "mk-laser-format",
+         "rotation": "mk-laser-rotation", "colour_by": "mk-laser-colour", "laser_power_w": "mk-laser-power"}
 PRINT = {"printer": "mk-print-printer", "filament": "mk-print-filament", "layer_height_mm": "mk-print-layer",
          "scale": "mk-print-scale", "supports": "mk-print-supports", "wall_loops": "mk-print-walls",
          "infill_percent": "mk-print-infill", "infill_pattern": "mk-print-pattern", "support_angle": "mk-print-angle",
@@ -135,7 +136,10 @@ def test_the_page_offers_the_engines_choices_and_limits():
     choices = {"material": ("Materials", list(lc.MATERIAL_TYPES)), "printer": ("Printers", list(pr.PRINTERS)),
                "filament": ("Filaments", list(pr.FILAMENTS)), "infill_pattern": ("Patterns", list(pr.PATTERNS)),
                "supports": ("SupportModes", list(pr.SUPPORTS)), "brim": ("Brims", list(pr.BRIMS)),
-               "toolpaths": ("PathModes", ["auto", "all", "none"]), "gcode_flavour": ("Flavours", list(gc.FLAVOURS))}
+               "toolpaths": ("PathModes", ["auto", "all", "none"]), "labels": ("LabelModes", list(lc.LABEL_MODES)),
+               "label_format": ("LabelFormats", list(lc.LABEL_FORMATS)), "rotation": ("Rotations", list(lc.ROTATIONS)),
+               "colour_by": ("ColourBys", list(lc.COLOUR_BY)),
+               "gcode_flavour": ("Flavours", list(gc.FLAVOURS))}
     for key, (name, engine) in choices.items():
         listed = _cs_list(name)
         assert sorted(re.sub(r"[^a-z0-9]", "", v.lower()) for v in listed) == sorted(
@@ -155,7 +159,9 @@ def test_the_page_offers_the_engines_choices_and_limits():
     options = lc.options(thickness_mm=number("thickness_mm"), scale=1.0, sheet_width_mm=number("sheet_width_mm"),
                          sheet_height_mm=number("sheet_height_mm"), spacing_mm=number("spacing_mm"),
                          kerf_mm=number("kerf_mm"), living_hinges=start["living_hinges"],
-                         engrave_marks=start["engrave_marks"], material=start["material"])
+                         engrave_marks=start["engrave_marks"], material=start["material"], labels=start["labels"],
+                         label_format=start["label_format"], rotation=start["rotation"], colour_by=start["colour_by"],
+                         laser_power_w=number("laser_power_w"))
     assert options == lc.options() and start["assembly_preview"] is True
     settings = pr.settings(printer=start["printer"], filament=start["filament"], layer_height_mm=number("layer_height_mm"),
                            wall_loops=int(number("wall_loops")), infill_percent=number("infill_percent"),
@@ -187,7 +193,7 @@ def test_advanced_settings_start_collapsed():
     primary = {"mk-laser-material", "mk-laser-thickness", "mk-laser-scale", "mk-print-printer", "mk-print-filament",
                "mk-print-layer", "mk-print-scale", "mk-print-supports", "mk-run"}
     assert not primary & folded
-    for advanced in ("mk-laser-kerf", "mk-laser-width", "mk-laser-hinges", "mk-print-walls", "mk-print-infill",
+    for advanced in ("mk-laser-kerf", "mk-laser-width", "mk-laser-hinges", "mk-laser-labels", "mk-laser-power", "mk-print-walls", "mk-print-infill",
                      "mk-print-angle", "mk-print-brim", "mk-print-paths"):
         assert advanced in folded, advanced
 
@@ -195,7 +201,8 @@ def test_advanced_settings_start_collapsed():
 def test_result_presentation():
     node = shutil.which("node")
     assert node, "Node is required for the manufacture presentation checks"
-    run = subprocess.run([node, "--test", str(ROOT / "tests/manufacture_view.test.mjs")],
+    run = subprocess.run([node, "--test", str(ROOT / "tests/manufacture_view.test.mjs"),
+                          str(ROOT / "tests/laser_view.test.mjs")],
                          capture_output=True, text=True, timeout=30)
     assert run.returncode == 0, run.stdout + run.stderr
 
@@ -220,10 +227,14 @@ def test_panel_checks_what_the_page_asks_for(tmp_path):
     """ManufacturePanel (the bridge's own code): page settings in, engine request out, or a sentence."""
     laser = _panel(tmp_path, "laser", {"material": "FoamBoard", "thickness_mm": 5, "scale": 50, "sheet_width_mm": 800,
                                        "sheet_height_mm": 450.5, "spacing_mm": 3, "kerf_mm": 0.15, "living_hinges": False,
-                                       "engrave_marks": True, "assembly_preview": False})
+                                       "engrave_marks": True, "assembly_preview": False, "labels": "score",
+                                       "label_format": "number", "rotation": "grain", "laser_power_w": 40,
+                                       "colour_by": "material"})
     assert laser == {"material": "FoamBoard", "thickness_mm": 5.0, "scale": 50.0, "sheet_width_mm": 800.0,
                      "sheet_height_mm": 450.5, "spacing_mm": 3.0, "kerf_mm": 0.15, "living_hinges": False,
-                     "engrave_marks": True, "assembly_preview": False, "replace": True}
+                     "engrave_marks": True, "assembly_preview": False, "labels": "score", "label_format": "number",
+                     "rotation": "grain", "laser_power_w": 40.0, "colour_by": "material", "sheet_maps": True,
+                     "replace": True}
     assert set(laser) <= set(lc._REQUEST) and "guids" not in laser and "output_dir" not in laser
     printed = _panel(tmp_path, "print", {"printer": "H2D", "filament": "PETG", "layer_height_mm": 0.12, "scale": 100,
                                         "supports": "Tree", "wall_loops": 3, "infill_percent": 20, "infill_pattern": "Gyroid",
@@ -245,6 +256,9 @@ def test_panel_checks_what_the_page_asks_for(tmp_path):
         ("laser", {"thickness_mm": "3"}, "Thickness must be a number from 0.2 to 50."),
         ("laser", {"kerf_mm": 2.5}, "Laser kerf must be a number from 0 to 2."),
         ("laser", {"living_hinges": "yes"}, "Tick or clear the option living_hinges."),
+        ("laser", {"labels": "Engrave"}, "Pick a label setting from the list."),
+        ("laser", {"rotation": "45"}, "Pick a rotation setting from the list."),
+        ("laser", {"laser_power_w": 1000}, "Laser power must be a number from 10 to 400."),
         ("print", {"printer": "../x"}, "Pick a printer from the list."),
         ("print", {"layer_height_mm": 0.5}, "Layer height must be a number from 0.04 to 0.32."),
         ("print", {"wall_loops": 2.5}, "Wall loops must be a whole number from 1 to 20."),
@@ -305,7 +319,8 @@ def test_panel_tells_the_page_only_what_it_shows(tmp_path):
         "flags": [{"object": "roof", "part": None, "fix": "curved"}] * 500, "decisions": ["a"], "part_list": [{}],
         "scale": "1:50", "scale_hint": None, "folder": "C:/x", "files": ["C:/x/a.dxf"], "report": "C:/x/r.json",
         "truncated": "The full part list and every decision are in C:/x/r.json.", "rhino": {"curves_added": 9}})
-    assert set(sheets) == {"kind", "flags", "parts", "pieces_to_cut", "sheets", "decisions", "truncated", "scale"}
+    assert set(sheets) == {"kind", "flags", "parts", "pieces_to_cut", "sheets", "decisions", "truncated", "scale",
+                           "materials"}, "no folder, files or report path"
     assert sheets["kind"] == "laser" and len(sheets["flags"]) == 200
     assert _panel(tmp_path, "reply-laser", {"status": "cancelled", "message": "Cancelled."}) == {
         "kind": "cancelled", "message": "Cancelled. Nothing was added."}

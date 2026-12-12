@@ -3,6 +3,7 @@
 // same preparation as the AlmondLaserCut and AlmondPrint3D commands and the MCP tools.
 import {laserFacts, sheetRows, laserHeadline, printFacts, lineRows, printHeadline, previewParts, previewNote,
         flagLines, decisionLines, errorText} from './manufacture-view.mjs';
+import {showLaserDrawings} from './laser.js';
 
 const el=id=>document.getElementById(id);
 const token=new URLSearchParams(location.search).get('bridge')||'';
@@ -14,7 +15,8 @@ const FIELDS={
   laser:{material:['mk-laser-material','text'],thickness_mm:['mk-laser-thickness','number'],scale:['mk-laser-scale','number'],
     sheet_width_mm:['mk-laser-width','number'],sheet_height_mm:['mk-laser-height','number'],spacing_mm:['mk-laser-spacing','number'],
     kerf_mm:['mk-laser-kerf','number'],living_hinges:['mk-laser-hinges','check'],engrave_marks:['mk-laser-marks','check'],
-    assembly_preview:['mk-laser-assembly','check']},
+    assembly_preview:['mk-laser-assembly','check'],labels:['mk-laser-labels','text'],label_format:['mk-laser-format','text'],
+    rotation:['mk-laser-rotation','text'],colour_by:['mk-laser-colour','text'],laser_power_w:['mk-laser-power','number']},
   print:{printer:['mk-print-printer','text'],filament:['mk-print-filament','text'],layer_height_mm:['mk-print-layer','number'],
     scale:['mk-print-scale','number'],supports:['mk-print-supports','text'],wall_loops:['mk-print-walls','number'],
     infill_percent:['mk-print-infill','number'],infill_pattern:['mk-print-pattern','text'],support_angle:['mk-print-angle','number'],
@@ -113,6 +115,7 @@ function showLaser(p){
   facts('mk-laser-facts',laserFacts(p));
   rows('mk-laser-sheets',sheetRows(p));
   el('mk-laser-hint').hidden=!p.scale_hint;
+  showLaserDrawings(p);
   message(laserHeadline(p),common('laser',p)?'warn':'ok');
 }
 function showPrint(p){
