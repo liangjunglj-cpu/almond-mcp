@@ -4247,6 +4247,8 @@ def prepare_3d_print(
     add_to_rhino: bool = True,
     replace: bool = True,
     output_dir: str = "",
+    gcode: bool = False,
+    gcode_flavour: str = "marlin",
 ) -> str:
     """
     Slices the selected Rhino polysurfaces, extrusions, SubDs, meshes or
@@ -4258,10 +4260,16 @@ def prepare_3d_print(
     "0.20mm Standard" profile. The slicer itself is Almond's own (planar
     layers; walls, top and bottom shells, sparse infill, bridges, brim,
     supports straight down from overhangs; a trapezoid speed model with the
-    filament's flow limit and minimum layer time). It writes no G-code: the
-    time and filament are estimates for comparing options and planning, and
-    the print itself is sliced from the STL or 3MF in the printer's own
-    software. Say so when you report the numbers.
+    filament's flow limit and minimum layer time). The time and filament are
+    estimates for comparing options and planning; say so when you report the
+    numbers. A Bambu Lab printer prints from the STL or 3MF in Bambu Studio.
+    gcode=true also writes EXPERIMENTAL, uncalibrated G-code from Almond's
+    own tool paths for Marlin or Klipper printers (never Bambu .gcode.3mf,
+    never sent to a printer), read back and checked ("gcode" in the reply);
+    only offer it when the user asks, and pass on its warning.
+
+    The folder also holds print_timeline.bin, the tool paths in print order
+    with their times, which the Almond panel's 3D print tab plays back.
 
     The reply has "time" (total, printing, the fixed warm-up), "filament_use"
     (grams, metres, grams of support, cost), "line_types" (time, length and
@@ -4293,7 +4301,11 @@ def prepare_3d_print(
         top_layers, bottom_layers: solid shells; default: as the stock
             profiles (at least 1 mm on top, 3 layers below at 0.2 mm).
         infill_percent: sparse infill density; 100 is solid.
-        infill_pattern: grid, lines, triangles or gyroid.
+        infill_pattern: concentric, rectilinear, aligned_rectilinear, grid,
+            line, cubic, adaptive_cubic (denser near walls and under tops),
+            triangles, tri_hexagon, gyroid, honeycomb, honeycomb_3d,
+            hilbert_curve, archimedean_chords, octagram_spiral, cross_hatch
+            or lightning (only under top surfaces: least filament).
         supports: normal (a block under every overhang), buildplate (only
             where it can stand on the bed), tree (thin branches from contact
             points under the overhang that lean clear of the model, join
@@ -4313,6 +4325,9 @@ def prepare_3d_print(
         replace: delete the earlier print preview in the document first.
         output_dir: folder for the STL, 3MF and print_report.json files;
             default: a new folder in the Almond data directory.
+        gcode: also write almond_print.gcode (EXPERIMENTAL, at the user's
+            own risk; refused when the model is larger than the bed).
+        gcode_flavour: marlin or klipper.
     """
     def execute(script: str, _what: str) -> dict:
         try:
@@ -4326,11 +4341,13 @@ def prepare_3d_print(
         wall_loops=wall_loops, top_layers=top_layers, bottom_layers=bottom_layers, infill_percent=infill_percent,
         infill_pattern=infill_pattern, supports=supports, support_angle=support_angle, brim=brim, scale=scale,
         nozzle_mm=nozzle_mm, cost_per_kg=cost_per_kg, toolpaths=toolpaths, add_to_rhino=add_to_rhino,
-        replace=replace, output_dir=output_dir)
+        replace=replace, output_dir=output_dir, gcode=gcode, gcode_flavour=gcode_flavour)
     if reply["status"] == "success":
         reply["next_step"] = ("Tell the user every flag and what to change, and that the time and filament are "
                               "estimates from Almond's own slicer. To print, open the STL or 3MF in the printer's "
-                              "slicer (Bambu Studio for a Bambu Lab printer).")
+                              "slicer (Bambu Studio for a Bambu Lab printer)."
+                              + (" The G-code is experimental and uncalibrated: say so, and that it is for Marlin or "
+                                 "Klipper printers at the user's own risk." if gcode else ""))
     return json.dumps(reply)
 
 

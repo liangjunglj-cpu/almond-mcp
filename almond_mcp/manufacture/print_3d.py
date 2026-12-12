@@ -16,9 +16,11 @@ The pipeline (docs/3d-print.md):
 
    Whatever a printer would not make as drawn is flagged with what to change: open meshes,
    features thinner than one line, overhangs with supports off, a model larger than the bed.
-3. ``write_files`` writes the STL and 3MF to print from and the report; ``bake_script`` adds the
-   preview to Rhino on ALMOND-PRINT::* layers: the printed body with its layer steps, the
-   supports, the bed, and the tool paths coloured by line type.
+3. ``write_files`` writes the STL and 3MF to print from, the report, the timeline the panel's
+   tool-path viewer plays (timeline.py) and, when asked, EXPERIMENTAL G-code for Marlin and
+   Klipper printers (gcode.py); ``bake_script`` adds the preview to Rhino on ALMOND-PRINT::*
+   layers: the printed body with its layer steps, the supports, the bed, and the tool paths
+   coloured by line type.
 
 ``run`` is the three steps against anything that runs the scripts in Rhino: the bridge for the
 prepare_3d_print MCP tool, the AlmondPrint3D Rhino command for ``main`` (``almond-mcp print``).
@@ -26,8 +28,9 @@ prepare_3d_print MCP tool, the AlmondPrint3D Rhino command for ``main`` (``almon
 The settings carry the names and stock values people know from Bambu Studio, taken from public
 documentation (docs/research-2026-12-fdm-slicers.md). The engine is an independent implementation
 in numpy and shapely: it shares no code with Bambu Studio, OrcaSlicer, PrusaSlicer, Slic3r or
-Cura, all of which are AGPL. It writes no G-code: print from the STL or 3MF in the printer's own
-slicer. The time and filament are estimates, to compare options and to plan, not a promise.
+Cura, all of which are AGPL. The sparse-infill patterns are drawn from their geometric
+definitions (infill.py). G-code is optional and experimental: print a Bambu Lab printer from the
+3MF in Bambu Studio. The time and filament are estimates, to compare options and to plan, not a promise.
 """
 from __future__ import annotations
 
@@ -44,12 +47,13 @@ from pathlib import Path
 
 import numpy as np
 import shapely
-from shapely import affinity
 from shapely.geometry import MultiPolygon, Polygon
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 
 from almond_mcp import __version__, paths
+from almond_mcp.manufacture import infill
+from almond_mcp.manufacture.infill import gyroid, hatch  # noqa: F401  (the tests and older callers use them from here)
 
 LAYER_ROOT = "ALMOND-PRINT"
 MAX_OBJECTS = 2000
@@ -68,18 +72,21 @@ FILAMENT_MM2 = math.pi * (1.75 / 2) ** 2
 
 EMPTY = Polygon()
 
-# Line types, as a slicer's preview names them: (name, colour, speed key, acceleration key, width key)
+# Line types, as a slicer's preview names them: (name, colour, speed key, acceleration key, width key).
+# The colours follow the familiar slicer previews but are pulled apart so that no two neighbours in
+# a print read alike: warm walls, brick infill, purple solid, pink top, blue bottom, sky bridge,
+# green support (dark under the model), brown brim.
 FEATURES = (
     ("Outer wall", (255, 125, 56), "outer_wall", "outer_wall", "outer_wall"),
-    ("Inner wall", (251, 216, 78), "inner_wall", "normal", "inner_wall"),
-    ("Sparse infill", (176, 48, 41), "sparse_infill", "normal", "sparse_infill"),
-    ("Internal solid infill", (150, 84, 204), "solid_infill", "normal", "solid_infill"),
-    ("Top surface", (240, 64, 64), "top_surface", "top_surface", "top_surface"),
-    ("Bottom surface", (102, 92, 199), "solid_infill", "normal", "solid_infill"),
-    ("Bridge", (77, 128, 186), "bridge", "normal", "solid_infill"),
-    ("Support", (0, 200, 60), "support", "normal", "support"),
-    ("Support interface", (0, 130, 40), "support_interface", "normal", "support"),
-    ("Brim", (0, 165, 150), "outer_wall", "normal", "initial_layer"),
+    ("Inner wall", (255, 210, 63), "inner_wall", "normal", "inner_wall"),
+    ("Sparse infill", (176, 48, 42), "sparse_infill", "normal", "sparse_infill"),
+    ("Internal solid infill", (154, 92, 207), "solid_infill", "normal", "solid_infill"),
+    ("Top surface", (255, 92, 157), "top_surface", "top_surface", "top_surface"),
+    ("Bottom surface", (63, 111, 214), "solid_infill", "normal", "solid_infill"),
+    ("Bridge", (79, 209, 232), "bridge", "normal", "solid_infill"),
+    ("Support", (60, 180, 75), "support", "normal", "support"),
+    ("Support interface", (20, 92, 37), "support_interface", "normal", "support"),
+    ("Brim", (150, 110, 70), "outer_wall", "normal", "initial_layer"),
 )
 OUTER, INNER, SPARSE, SOLID, TOP, BOTTOM, BRIDGE, SUPPORT, INTERFACE, BRIM = range(len(FEATURES))
 FEATURE_NAMES = tuple(f[0] for f in FEATURES)
@@ -104,7 +111,7 @@ FILAMENTS = {
     "tpu": ("TPU 95A", 1.22, 230, 35, 12.0, (60, 60, 64)),
 }
 
-PATTERNS = ("grid", "lines", "triangles", "gyroid")
+PATTERNS = infill.PATTERNS
 SUPPORTS = ("off", "normal", "buildplate", "tree")
 TREE_TIPS = 4000              # contact points of a tree before they are spaced wider
 TREE_FOOT_MM = 1.5            # a trunk widens over this height above the bed, to hold on to it
@@ -223,7 +230,8 @@ def settings(printer: str = "A1", filament: str = "PLA", layer_height_mm: float 
         nozzle_mm=nozzle, layer_height_mm=height, initial_layer_mm=min(max(height, 0.2 * nozzle / 0.4), 0.8 * nozzle),
         wall_loops=_whole(wall_loops, "wall_loops", 1, 20),
         infill_percent=_finite(infill_percent, "infill_percent", 0.0, 100.0),
-        infill_pattern=_choice(infill_pattern, "infill_pattern", PATTERNS),
+        infill_pattern=_choice(infill.ALIASES.get(re.sub(r"[^a-z0-9]+", "", str(infill_pattern or "").lower()),
+                                                  infill_pattern), "infill_pattern", PATTERNS),
         supports=_choice(supports, "supports", SUPPORTS),
         support_angle=_finite(support_angle, "support_angle", 0.0, 89.0),
         brim=_choice(brim, "brim", BRIMS), scale=_finite(scale, "scale", 0.001, 100000.0),
@@ -437,111 +445,13 @@ def _inset(geom, distance: float):
     return _clean(geom.buffer(-distance, join_style="mitre", mitre_limit=2.0))
 
 
-def _zigzag(segments: np.ndarray, rows: np.ndarray, reach: float) -> list:
-    """Chain hatch segments (n, 2, 2), already ordered along their rows, into back-and-forth paths."""
-    if len(segments) == 0:
-        return []
-    order = np.lexsort((segments[:, 0, 0], rows))
-    segments, rows = segments[order], rows[order]
-    flip = rows % 2 == 1
-    segments[flip] = segments[flip][:, ::-1]
-    n = len(segments)
-    if reach <= 0 or n == 1:
-        return list(segments)
-    # each segment looks, in the next row, for the start nearest to its own end; a row may hold
-    # several segments (a ring of walls, a region with a hole), so this is a search and not a zip
-    start_x, end_x = segments[:, 0, 0], segments[:, 1, 0]
-    low = min(start_x.min(), end_x.min())
-    stride = 4.0 * (max(start_x.max(), end_x.max()) - low + 1.0)
-    key = (rows - rows[0]) * stride + (start_x - low)
-    by = np.argsort(key)
-    at = np.searchsorted(key[by], (rows - rows[0] + 1) * stride + (end_x - low))
-    follower, distance = np.full(n, -1), np.full(n, np.inf)
-    for shift in (-1, 0):
-        j = by[np.clip(at + shift, 0, n - 1)]
-        d = np.hypot(segments[j, 0, 0] - end_x, segments[j, 0, 1] - segments[:, 1, 1])
-        better = (rows[j] == rows + 1) & (d < distance)
-        follower[better], distance[better] = j[better], d[better]
-    follower[distance > reach] = -1
-    claims = np.flatnonzero(follower >= 0)
-    claims = claims[np.argsort(distance[claims], kind="stable")]         # two ends want one start: the nearer has it
-    _, first = np.unique(follower[claims], return_index=True)
-    winners = claims[first]
-    head = np.arange(n)
-    head[follower[winners]] = winners
-    while True:                                                            # pointer jumping to the start of each chain
-        jumped = head[head]
-        if np.array_equal(jumped, head):
-            break
-        head = jumped
-    chained = np.lexsort((rows, head))
-    cut = np.flatnonzero(np.diff(head[chained]) != 0) + 1
-    return [chunk.reshape(-1, 2) for chunk in np.split(segments[chained], cut)]
-
-
-def hatch(region, spacing: float, angle: float, connect: bool = True) -> list:
-    """Parallel lines across a region at ``angle`` degrees, on a grid fixed to the bed, as paths.
-    Connected, neighbouring lines are joined end to end the way solid infill is printed."""
-    if region.is_empty or spacing <= 0:
-        return []
-    turned = affinity.rotate(region, -angle, origin=(0, 0))
-    x0, y0, x1, y1 = turned.bounds
-    index = np.arange(math.ceil(y0 / spacing), math.floor(y1 / spacing) + 1)
-    if len(index) == 0:
-        return []
-    ys = index * spacing
-    lines = shapely.linestrings(np.stack((np.column_stack((np.full_like(ys, x0 - 1.0), ys)),
-                                          np.column_stack((np.full_like(ys, x1 + 1.0), ys))), axis=1))
-    parts = shapely.get_parts(shapely.intersection(shapely.multilinestrings(lines), turned))
-    parts = parts[shapely.get_type_id(parts) == 1]
-    parts = parts[shapely.get_num_coordinates(parts) == 2]
-    if len(parts) == 0:
-        return []
-    segments = shapely.get_coordinates(parts).reshape(-1, 2, 2)
-    left = segments[:, 0, 0] > segments[:, 1, 0]
-    segments[left] = segments[left][:, ::-1]
-    rows = np.round(segments[:, 0, 1] / spacing).astype(np.int64)
-    c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
-    turn = np.array(((c, s), (-s, c)))
-    return [path @ turn for path in _zigzag(segments, rows, 2.5 * spacing if connect else -1.0)]
-
-
-def gyroid(region, period: float, z: float) -> list:
-    """The cut of a gyroid surface at height z, clipped to a region: wavy lines that turn with z."""
-    from contourpy import contour_generator
-    if region.is_empty:
-        return []
-    x0, y0, x1, y1 = region.bounds
-    step = period / 20.0
-    xs = np.arange(math.floor(x0 / step) - 1, math.ceil(x1 / step) + 2) * step
-    ys = np.arange(math.floor(y0 / step) - 1, math.ceil(y1 / step) + 2) * step
-    if len(xs) * len(ys) > 4_000_000:
-        return hatch(region, period / 3.0, 45.0, connect=False)
-    k = 2 * math.pi / period
-    gx, gy = np.meshgrid(xs * k, ys * k)
-    values = np.sin(gx) * np.cos(gy) + np.sin(gy) * math.cos(z * k) + math.sin(z * k) * np.cos(gx)
-    curves = [c for c in contour_generator(x=xs, y=ys, z=values).lines(0.0) if len(c) >= 2]
-    if not curves:
-        return []
-    cut = shapely.intersection(shapely.multilinestrings([shapely.linestrings(c) for c in curves]), region)
-    return [np.asarray(part.coords)[:, :2] for part in shapely.get_parts(cut)
-            if part.geom_type == "LineString" and part.length > 0.5]
-
-
-def sparse_infill(region, st: Settings, layer: int, z: float) -> list:
-    """Sparse infill lines of the chosen pattern at the chosen density."""
+def sparse_infill(region, st: Settings, layer: int, z: float, dense=None) -> list:
+    """Sparse infill lines of the chosen pattern at the chosen density (see infill.py)."""
     density = st.infill_percent / 100.0
     if region.is_empty or density <= 0:
         return []
-    w = st.width("sparse_infill")
-    if st.infill_pattern == "lines":
-        return hatch(region, w / density, 45.0 if layer % 2 == 0 else 135.0, connect=False)
-    if st.infill_pattern == "triangles":
-        return [p for angle in (0.0, 60.0, 120.0) for p in hatch(region, 3 * w / density, angle, connect=False)]
-    if st.infill_pattern == "gyroid":
-        # the sections of a gyroid hold about 2.5 / period of line per area (pi / 4 of its 3.09 / period of surface)
-        return gyroid(region, 2.5 * w / density, z)
-    return [p for angle in (45.0, 135.0) for p in hatch(region, 2 * w / density, angle, connect=False)]
+    return infill.paths(st.infill_pattern, region, st.width("sparse_infill"), density, layer, z,
+                        centre=(st.bed[0] / 2, st.bed[1] / 2), dense=dense)
 
 
 @dataclass
@@ -843,7 +753,9 @@ def _support_regions(outlines: list, st: Settings, heights=None, tree: dict | No
         if current.is_empty:
             continue
         if not outlines[k].is_empty:
-            current = _clean(current.difference(outlines[k].buffer(st.support_xy_mm, quad_segs=2)))
+            # simplified: the outlines of neighbouring layers differ by a hair, and the cut of each
+            # would otherwise leave its own crumbs of vertices on the edge, layer after layer
+            current = _clean(current.difference(outlines[k].buffer(st.support_xy_mm, quad_segs=2)).simplify(0.01))
         support[k] = current
     if st.supports == "buildplate":       # keep only what stands on the bed
         for k in range(1, n):
@@ -904,10 +816,9 @@ def _move_time(length: np.ndarray, v_in: np.ndarray, v_out: np.ndarray, speed: f
     return np.where(cruise >= 0, full, short)
 
 
-def paths_time(items: list, speed: float, accel: float) -> tuple:
-    """(seconds, millimetres) of printing these paths: every corner is taken slower the sharper it is."""
-    if not items:
-        return 0.0, 0.0
+def _steps(items: list, speed: float, accel: float) -> tuple:
+    """(points, seconds and length of each step, which steps are inside a path) of these paths
+    printed one after the other: every corner is taken slower the sharper it is."""
     points = np.concatenate(items)
     ends = np.cumsum([len(p) for p in items])
     step = np.diff(points, axis=0)
@@ -921,17 +832,27 @@ def paths_time(items: list, speed: float, accel: float) -> tuple:
     carry[1:-1] = np.where(through, np.maximum(speed * np.clip(cos, 0, 1) ** 2, CORNER_SPEED), CORNER_SPEED)
     carry = np.minimum(carry, speed)
     seconds = _move_time(length, carry[:-1], carry[1:], speed, accel)
-    return float(seconds[inside].sum()), float(length[inside].sum())
+    return points, np.where(inside, seconds, 0.0), np.where(inside, length, 0.0), inside
+
+
+def paths_time(items: list, speed: float, accel: float) -> tuple:
+    """(seconds, millimetres) of printing these paths: every corner is taken slower the sharper it is."""
+    if not items:
+        return 0.0, 0.0
+    _points, seconds, length, _inside = _steps(items, speed, accel)
+    return float(seconds.sum()), float(length.sum())
 
 
 def _travel(items: list, at) -> tuple:
-    """(the jumps in mm, where the nozzle ends) of printing these paths nearest first, each from
-    whichever end is nearer, the way a slicer orders them. ``at`` is where the nozzle is."""
+    """(the jumps in mm, where the nozzle ends, the order, which are printed backwards) of printing
+    these paths nearest first, each from whichever end is nearer, the way a slicer orders them.
+    ``at`` is where the nozzle is."""
     n = len(items)
-    jumps = np.zeros(n)
+    jumps, order, flip = np.zeros(n), np.zeros(n, dtype=int), np.zeros(n, dtype=bool)
     if n == 0:
-        return jumps, at
+        return jumps, at, order, flip
     ends = np.array([(p[0], p[-1]) for p in items], dtype=float)          # (n, 2 ends, xy)
+    index = np.arange(n)
     if at is None:
         at = ends[0, 0]
     left = n
@@ -940,10 +861,81 @@ def _travel(items: list, at) -> tuple:
         d2 = np.einsum("ijk,ijk->ij", near, near)
         j, side = divmod(int(d2.argmin()), 2)
         jumps[i] = math.sqrt(d2[j, side])
+        order[i], flip[i] = index[j], side == 1
         at = ends[j, 1 - side].copy()
         left -= 1
-        ends[j] = ends[left]
-    return jumps, at
+        ends[j], index[j] = ends[left], index[left]
+    return jumps, at, order, flip
+
+
+LAYER_CHANGE_S = 0.4          # the step up to the next layer
+JUMP_MM = 0.05                # a jump shorter than this is no travel
+RETRACT_MM = 2.0              # a travel longer than this retracts (except across infill)
+
+
+@dataclass
+class Block:
+    """The paths of one line type in one layer, in the order they are printed."""
+    feature: int
+    points: np.ndarray        # (m, 2): the paths one after the other, each from the end it is printed from
+    starts: np.ndarray        # (n,): the first point of each path
+    seconds: np.ndarray       # (m - 1,): time of each step; 0 for the step from one path to the next
+    length: np.ndarray        # (m - 1,): length of each step; 0 for the step from one path to the next
+    travel_mm: np.ndarray     # (n,): the jump to the start of each path
+    travel_s: np.ndarray      # (n,): ... and its time, with the retraction
+    retract: np.ndarray       # (n,): whether the filament is pulled back for it
+    speed: float
+    accel: float
+    width: float
+    section: float            # mm2 of the line
+
+
+@dataclass
+class LayerPlan:
+    layer: object
+    blocks: list
+    printing_s: float         # extruding
+    moving_s: float           # the step up, travel and retraction
+    layer_s: float            # all of it, after slowing a quick layer down to cool
+
+    @property
+    def stretch(self) -> float:
+        total = self.printing_s + self.moving_s
+        return self.layer_s / total if total > 0 else 1.0
+
+
+def plan(job: Job):
+    """Every layer as it is printed, in order: line types in turn, the paths of each nearest first.
+    The estimate, the timeline of the preview and the G-code are all read from this."""
+    st = job.settings
+    v_travel, a_travel = st.speeds["travel"], st.acceleration("travel")
+    for layer in job.layers:
+        first = layer.index == 0
+        blocks, printing, moving, at = [], 0.0, LAYER_CHANGE_S, None
+        for index in sorted(layer.paths):
+            items = layer.paths[index]
+            speed, accel, width, section = _speed(st, index, first, layer.height)
+            if index == BRIDGE:
+                section = math.pi * (st.nozzle_mm / 2) ** 2     # a bridge is a round thread
+            jump, at, order, flip = _travel(items, at)
+            ordered = [items[i][::-1] if back else items[i] for i, back in zip(order, flip)]
+            points, seconds, length, _inside = _steps(ordered, speed, accel)
+            starts = np.concatenate(([0], np.cumsum([len(p) for p in ordered])[:-1]))
+            jump = np.where(jump > JUMP_MM, jump, 0.0)
+            travel = _move_time(jump, np.zeros_like(jump), np.zeros_like(jump), v_travel, a_travel)
+            retract = (jump > RETRACT_MM) & (index not in (SPARSE, SOLID))   # no retraction on the way across infill
+            travel = travel + RETRACT_S * retract
+            printing += float(seconds.sum())
+            moving += float(travel.sum())
+            blocks.append(Block(index, points, starts, seconds, length, jump, travel, retract, speed, accel, width, section))
+        if not blocks:
+            yield LayerPlan(layer, [], 0.0, 0.0, 0.0)
+            continue
+        total = printing + moving
+        # a quick layer is slowed down to cool, as far as the slowest speed allows
+        slowest = max(1.0, min(b.speed for b in blocks) / MIN_SPEED)
+        layer_s = min(max(total, MIN_LAYER_S), total * slowest) if total < MIN_LAYER_S else total
+        yield LayerPlan(layer, blocks, printing, moving, layer_s)
 
 
 def slice_job(objects: list, st: Settings | None = None) -> Job:
@@ -1018,6 +1010,7 @@ def slice_job(objects: list, st: Settings | None = None) -> Job:
 
     # shells and infill
     w_solid, w_top = st.width("solid_infill"), st.width("top_surface")
+    solids, sparse = [EMPTY] * n, [EMPTY] * n
     for layer in job.layers:
         k, region = layer.index, inner[layer.index]
         if region.is_empty:
@@ -1055,8 +1048,25 @@ def slice_job(objects: list, st: Settings | None = None) -> Job:
         layer.add(TOP, hatch(skin, st.width("initial_layer") if first else w_top, angle))
         layer.add(BRIDGE, hatch(air, st.nozzle_mm, angle))
         layer.add(BOTTOM if first else SOLID, hatch(rest, width_here, angle))
+        solids[k] = solid
         if st.infill_percent < 100:
-            layer.add(SPARSE, sparse_infill(_clean(region.difference(solid)), st, k, layer.z - layer.height / 2))
+            sparse[k] = _clean(region.difference(solid)) if not solid.is_empty else region
+    # sparse infill, once every layer's shells are known: adaptive cubic is dense under the tops and
+    # lightning is only where a top needs holding up
+    if st.infill_percent > 0 and any(not r.is_empty for r in sparse):
+        dense = [None] * n
+        if st.infill_pattern == "lightning":
+            sparse = infill.lightning_areas(sparse, solids, st.layer_height_mm)
+        elif st.infill_pattern == "adaptive_cubic":
+            reach = infill.spacing("adaptive_cubic", st.width("sparse_infill"), st.infill_percent / 100.0)
+            above = min(40, max(1, math.ceil(2 * reach / st.layer_height_mm)))
+            for k in range(n):
+                tops = [solids[j] for j in range(k + 1, min(n, k + 1 + above)) if not solids[j].is_empty]
+                dense[k] = _clean(unary_union(tops)) if tops else None
+        for layer in job.layers:
+            k = layer.index
+            if not sparse[k].is_empty:
+                layer.add(SPARSE, sparse_infill(sparse[k], st, k, layer.z - layer.height / 2, dense[k]))
 
     # supports
     support, interface, overhang, stems = _support_regions(outlines, st, heights, job.tree)
@@ -1099,34 +1109,16 @@ def _estimate(job: Job) -> None:
     st = job.settings
     feature = {i: {"time_s": 0.0, "length_mm": 0.0, "volume_mm3": 0.0} for i in range(len(FEATURES))}
     travel_s, travel_mm, layers_s = 0.0, 0.0, 0.0
-    v_travel, a_travel = st.speeds["travel"], st.acceleration("travel")
-    for layer in job.layers:
-        first = layer.index == 0
-        total, moving, at = 0.0, 0.4, None                      # 0.4 s: the step up to this layer
-        for index in sorted(layer.paths):
-            items = layer.paths[index]
-            speed, accel, _width, section = _speed(st, index, first, layer.height)
-            if index == BRIDGE:
-                section = math.pi * (st.nozzle_mm / 2) ** 2     # a bridge is a round thread
-            seconds, length = paths_time(items, speed, accel)
-            row = feature[index]
-            row["time_s"] += seconds
+    for step in plan(job):
+        for block in step.blocks:
+            row = feature[block.feature]
+            length = float(block.length.sum())
+            row["time_s"] += float(block.seconds.sum())
             row["length_mm"] += length
-            row["volume_mm3"] += length * section
-            total += seconds
-            jump, at = _travel(items, at)
-            jump = jump[jump > 0.05]
-            moving += float(_move_time(jump, np.zeros_like(jump), np.zeros_like(jump), v_travel, a_travel).sum())
-            if index not in (SPARSE, SOLID):                    # no retraction on the way across infill
-                moving += RETRACT_S * int((jump > 2.0).sum())
-            travel_mm += float(jump.sum())
-        if at is None:
-            continue
-        travel_s += moving
-        total += moving
-        # a quick layer is slowed down to cool, as far as the slowest speed allows
-        slowest = max(1.0, min(_speed(st, i, first, layer.height)[0] for i in layer.paths) / MIN_SPEED)
-        layers_s += min(max(total, MIN_LAYER_S), total * slowest) if total < MIN_LAYER_S else total
+            row["volume_mm3"] += length * block.section
+            travel_mm += float(block.travel_mm.sum())
+        travel_s += step.moving_s if step.blocks else 0.0
+        layers_s += step.layer_s
     printing = sum(row["time_s"] for row in feature.values())
     cooling = max(0.0, layers_s - printing - travel_s)
     volume = sum(row["volume_mm3"] for row in feature.values())
@@ -1269,14 +1261,42 @@ def summary(job: Job) -> dict:
     }
 
 
-def write_files(job: Job, folder: Path, stem: str = "almond_print") -> list:
-    """The STL, the 3MF and the report, in ``folder``; returns their paths."""
+def write_files(job: Job, folder: Path, stem: str = "almond_print", timeline: bool = True, gcode: bool = False,
+                gcode_flavour: str = "marlin", written: dict | None = None) -> list:
+    """The STL, the 3MF and the report, in ``folder``, with the timeline of the panel's viewer and,
+    when asked, EXPERIMENTAL G-code (gcode.py); returns their paths. What the timeline and the
+    G-code hold goes into ``written`` ("timeline", "gcode"); G-code that cannot be written for this
+    job is said there and flagged, the other files are written all the same."""
+    from almond_mcp.manufacture import gcode as gcode_writer, timeline as timeline_writer
     folder.mkdir(parents=True, exist_ok=True)
+    written = {} if written is None else written
     stl, model, report = folder / f"{stem}.stl", folder / f"{stem}.3mf", folder / "print_report.json"
     write_stl(job.objects, stl)
     write_3mf(job.objects, model)
-    report.write_text(json.dumps(summary(job), indent=1), encoding="utf-8")
-    return [str(stl), str(model), str(report)]
+    files = [str(stl), str(model)]
+    plans = list(plan(job)) if timeline or gcode else []
+    if timeline:
+        written["timeline"] = timeline_writer.write_timeline(job, folder / timeline_writer.NAME, plans)
+        files.append(written["timeline"]["file"])
+    if gcode:
+        target = folder / f"{stem}.gcode"
+        try:
+            made = gcode_writer.write_gcode(job, target, gcode_flavour, plans)
+        except ValueError as exc:
+            target.unlink(missing_ok=True)
+            written["gcode"] = {"written": False, "message": str(exc)}
+            job.flag(None, str(exc)[0].lower() + str(exc)[1:].rstrip("."))
+        else:
+            check = gcode_writer.validate_gcode(target, job)
+            written["gcode"] = {"written": True, "file": Path(made["file"]).name, "flavour": made["flavour"], "experimental": True,
+                                "checked": check["ok"], "problems": check["problems"],
+                                "time_s": check["time_s"], "filament_mm": check["filament_mm"],
+                                "note": gcode_writer.DISCLAIMER}
+            files.append(made["file"])
+    report.write_text(json.dumps({**summary(job), **({"gcode": written["gcode"]} if "gcode" in written else {})},
+                                 indent=1), encoding="utf-8")
+    files.append(str(report))
+    return files
 
 
 # --- the preview for Rhino ----------------------------------------------------------------------
@@ -1782,7 +1802,7 @@ public class Script
                 mesh.Compact();
                 int layer = kind == 0
                     ? Layer(doc, new string[] { "@@ROOT@@", "PRINT" }, @@FILAMENT_COLOUR@@)
-                    : Layer(doc, new string[] { "@@ROOT@@", "SUPPORT" }, 0, 200, 60);
+                    : Layer(doc, new string[] { "@@ROOT@@", "SUPPORT" }, 60, 180, 75);
                 if (doc.Objects.AddMesh(mesh, attributes(layer, kind == 0 ? "printed body" : "supports", -1)) != Guid.Empty) meshes++;
             }
         }
@@ -1825,7 +1845,7 @@ def bake_script(in_path: str, report_path: str, run_id: str, job: Job, origin_mm
         "@@FEATURES@@": ", ".join(f'"{name}"' for name in FEATURE_NAMES),
         "@@COLOURS@@": ", ".join("new int[] { %d, %d, %d }" % f[1] for f in FEATURES),
         "@@FILAMENT_COLOUR@@": "%d, %d, %d" % st.colour,
-        "@@LINE_COLOUR@@": "%d, %d, %d" % tuple(int(c * 0.8) for c in st.colour),
+        "@@LINE_COLOUR@@": "%d, %d, %d" % tuple(int(c * 0.5) for c in st.colour),   # dark enough to read on the body
         "@@TEXT@@": ", ".join('@"' + _cs(line) + '"' for line in text),
         "@@IN@@": _cs(in_path), "@@REPORT@@": _cs(report_path)}.items():
         script = script.replace(key, value)
@@ -1837,7 +1857,7 @@ def bake_script(in_path: str, report_path: str, run_id: str, job: Job, origin_mm
 PROTOCOL = 1   # of the ``almond-mcp print`` conversation with the Rhino command
 _REQUEST = ("guids", "printer", "filament", "layer_height_mm", "wall_loops", "top_layers", "bottom_layers",
             "infill_percent", "infill_pattern", "supports", "support_angle", "brim", "scale", "nozzle_mm",
-            "cost_per_kg", "toolpaths", "add_to_rhino", "replace", "output_dir")
+            "cost_per_kg", "toolpaths", "add_to_rhino", "replace", "output_dir", "gcode", "gcode_flavour")
 
 
 def run(execute, *, guids: list | None = None, printer: str = "A1", filament: str = "PLA",
@@ -1845,8 +1865,11 @@ def run(execute, *, guids: list | None = None, printer: str = "A1", filament: st
         bottom_layers: int | None = None, infill_percent: float = 15.0, infill_pattern: str = "grid",
         supports: str = "normal", support_angle: float = 30.0, brim: str = "auto", scale: float = 1.0,
         nozzle_mm: float = 0.4, cost_per_kg: float = 0.0, toolpaths: str = "auto", add_to_rhino: bool = True,
-        replace: bool = True, output_dir: str = "") -> dict:
+        replace: bool = True, output_dir: str = "", gcode: bool = False, gcode_flavour: str = "marlin") -> dict:
     """Mesh, slice, write the files and add the preview to Rhino; returns the reply.
+
+    ``gcode`` also writes EXPERIMENTAL G-code for a Marlin or Klipper printer (``gcode_flavour``),
+    checked by reading it back; see gcode.py.
 
     ``execute(script, what)`` runs one C# script in Rhino and returns its result
     ({"status": "success"}, or another status with a message). Never raises: what goes wrong
@@ -1865,6 +1888,9 @@ def run(execute, *, guids: list | None = None, printer: str = "A1", filament: st
             raise ValueError("guids must be a list.")
         if not isinstance(output_dir, str):
             raise ValueError("output_dir must be text.")
+        if not isinstance(gcode, bool):
+            raise ValueError("gcode must be true or false.")
+        flavour = _choice(gcode_flavour, "gcode_flavour", ("marlin", "klipper"))
         ids = [str(g).strip() for g in guids or [] if str(g).strip()]
         work = Path(tempfile.gettempdir()) / f"almond_print_{uuid.uuid4().hex[:12]}"
         export, blob, bake_in, bake_report = (work.with_suffix(s) for s in (".meshes.json", ".meshes.bin", ".bake.bin", ".bake.json"))
@@ -1893,10 +1919,16 @@ def run(execute, *, guids: list | None = None, printer: str = "A1", filament: st
         try:
             folder = Path(output_dir) if output_dir.strip() else (
                 paths.user_data_dir() / "print" / datetime.now().strftime("%Y%m%d-%H%M%S"))
-            files = write_files(job, folder)
+            written = {}
+            files = write_files(job, folder, gcode=gcode, gcode_flavour=flavour, written=written)
         except OSError as exc:
             return error(f"Writing the print files failed: {exc}")
         report = summary(job)
+        if "timeline" in written:
+            report["timeline"] = {"file": Path(written["timeline"]["file"]).name, "points": written["timeline"]["points"],
+                                  "thinned_mm": written["timeline"]["thinned_mm"], "bytes": written["timeline"]["bytes"]}
+        if "gcode" in written:
+            report["gcode"] = written["gcode"]
         baked, placed = None, None
         if add_to_rhino:
             placed = write_bake_file(bake_in, job, shown)

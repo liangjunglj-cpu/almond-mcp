@@ -125,8 +125,10 @@ def test_walls_shells_and_infill_fill_the_layers():
         inner = 60 - 2 * (0.42 + 0.45)
         metres = lengths(j)["Sparse infill"]
         return metres * 1000 * 0.45 / (inner * inner * 49)     # 49 layers above the first
-    for pattern in pr.PATTERNS:
-        assert sparse_share(infill_pattern=pattern) == pytest.approx(0.15, rel=0.12), pattern
+    for pattern in pr.infill.UNIFORM:
+        # rectilinear joins its lines along the walls: those joins are printed too
+        joined = pattern in ("rectilinear", "aligned_rectilinear")
+        assert sparse_share(infill_pattern=pattern) == pytest.approx(0.165 if joined else 0.15, rel=0.12), pattern
     assert sparse_share(infill_percent=40) == pytest.approx(0.40, rel=0.08)
     assert "Sparse infill" not in lengths(job_of(box(0, 0, 0, 30, 30, 10), infill_percent=0))
 
@@ -307,7 +309,7 @@ def test_time_follows_speed_acceleration_and_the_flow_limit():
 
 def test_files_are_a_binary_stl_and_a_core_3mf(tmp_path):
     job = job_of(box(0, 0, 0, 20, 10, 5), tube(8, 5, 6))
-    stl, model, report = (Path(p) for p in pr.write_files(job, tmp_path / "out"))
+    stl, model, report = (Path(p) for p in pr.write_files(job, tmp_path / "out", timeline=False))
     raw = stl.read_bytes()
     count = struct.unpack_from("<I", raw, 80)[0]
     assert count == 12 + 48 * 8 and len(raw) == 84 + 50 * count
@@ -456,7 +458,9 @@ def test_prepare_3d_print_meshes_slices_writes_and_bakes(tmp_path):
     assert reply["rhino"]["path_curves"] == rhino.polylines > 100 and reply["rhino"]["meshes"] == 2
     assert [f["object"] for f in reply["flags"]] == ["axis"] and "left out" in reply["flags"][0]["fix"]
     assert len(rhino.scripts) == 2 and "estimates" in reply["next_step"]
-    assert sorted(Path(f).name for f in reply["files"]) == ["almond_print.3mf", "almond_print.stl", "print_report.json"]
+    assert sorted(Path(f).name for f in reply["files"]) == ["almond_print.3mf", "almond_print.stl", "print_report.json",
+                                                            "print_timeline.bin"]
+    assert reply["timeline"]["file"] == "print_timeline.bin" and reply["timeline"]["points"] > 1000 and "gcode" not in reply
     assert all(Path(f).exists() for f in reply["files"])
     assert not list(Path(tempfile.gettempdir()).glob("almond_print_*.bin")), "the hand-over files are removed"
 
