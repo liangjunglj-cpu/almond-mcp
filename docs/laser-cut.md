@@ -114,11 +114,18 @@ Layers, per material:
 | `ALMOND-LASER::<material>::SHEET` | grey 180,180,180 | sheet edge and title, not output |
 | `ALMOND-LASER::<material>::ASSEMBLY` | pale tints | the cut boards as solids, tinted by storey or material |
 
-The sheets are laid out in front of the model at cut size, one group per part. The assembly is a
-copy of the cut boards at model size beside the model, each named after its part, to check how
-they go together. Each board has a pale tint of its storey (`colour_by="level"`, default) or its
-material (`colour_by="material"`), and a row of text dots under the assembly says what each tint
-is. `replace` (default) deletes the earlier laser output first (also what has been
+Everything goes in front of the model (-y; the 3D-print preview goes to its right), so the two
+previews never land on each other. If something is already there (an earlier print preview,
+another model), the laser output moves further forward until it is clear; objects that overlap the
+model itself, such as its furniture or the site, do not count. The assembly comes first: a copy of
+the cut boards at model size, each named after its part, to check how they go together. Each board
+has a pale tint of its storey (`colour_by="level"`, default) or its material (`colour_by="material"`),
+and a square of each tint with its name under the assembly says what each tint is ("Level 2 (at +3.10 m): 14
+parts"; the height is the storey's in the model, and a single storey has none). The sheets come
+under that, one group per part, drawn at model size too (cut size times the scale), so a part on a
+sheet is as large as its board in the assembly and a 600 x 300 mm sheet at 1:50 is not a speck
+next to the building. A title says so: the DXF and SVG files are at cut size, so cut from those,
+not from the curves in Rhino. At scale 1 the sheets are drawn at cut size. `replace` (default) deletes the earlier laser output first (also what has been
 hidden, locked or switched off), and the layers of a material that is no longer used with it; objects carry
 `almond:laser` (the run), `almond:laser_material` and `almond:laser_part`, and the assembly
 solids `almond:laser_source` (the solid they were cut from).

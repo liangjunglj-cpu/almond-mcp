@@ -398,17 +398,52 @@ def test_scripts_are_filled_in_and_refuse_bad_input(tmp_path):
     placed = lc.write_bake_file(tmp_path / "bake.txt", job, [0, 0, 0, 80, 50, 33])
     rows = (tmp_path / "bake.txt").read_text(encoding="utf-8").splitlines()
     assert sum(r.startswith("B\t") for r in rows) == 2 == placed["assembly_solids"]
-    assert all(len(r.split("\t")) == {"C": 7, "B": 11, "L": 5}[r[0]] for r in rows)
-    assert sum(r.startswith("L\t") for r in rows) == 1, "a legend dot for the one level"
+    assert all(len(r.split("\t")) == {"C": 7, "B": 11, "L": 6, "T": 6}[r[0]] for r in rows)
+    assert sum(r.startswith("T\t") for r in rows) == 2, "a title over the assembly and one over the sheets"
+    assert sum(r.startswith("L\t") for r in rows) == 1, "a legend swatch for the one level"
     assert all(r.split("\t")[10] == "207,227,245" for r in rows if r[0] == "B"), "the assembly tinted by level"
     bake = lc.bake_script(str(tmp_path / "bake.txt"), str(tmp_path / "report.json"), "run-1", z_mm=0.0)
     assert "@@" not in bake and '{ "CUT", new int[] { 255, 0, 0 } }' in bake
+    assert "ClearOf(doc, BoundingBox.Empty, BoundingBox.Empty, -1" in bake, "no boxes given: nothing to keep clear of"
+    placed_bake = lc.bake_script(str(tmp_path / "bake.txt"), str(tmp_path / "report.json"), "run-1",
+                                 model_mm=[0, 0, 0, 80, 50, 33], footprint_mm=placed["footprint_mm"], gap_mm=50)
+    assert "@@" not in placed_bake and "new BoundingBox(new Point3d(0.0 * k" in placed_bake
     # replacing also removes layers an earlier run in another material left empty; keeping does not
     assert bake.count("if (true)") == 2 and "doc.Layers.Delete(layer.Index, true)" in bake
     kept = lc.bake_script(str(tmp_path / "bake.txt"), str(tmp_path / "report.json"), "run-1", replace=False)
     assert kept.count("if (false)") == 2 and "if (true)" not in kept
     with pytest.raises(ValueError):
         lc.bake_script("a", "b", 'bad"id')
+
+
+def test_laser_output_goes_in_front_of_the_model_at_model_size(tmp_path):
+    """The assembly and the sheets go in front of the model (-y; the 3D print goes to its right), clear of
+    it, and at 1:50 the sheets are drawn 50 times cut size so that a part is as large as its board."""
+    model = [0, 0, 0, 4000, 2500, 1650]
+    job = run(box(0, 0, 0, 4000, 2500, 150), prism(rect(0, 0, 4000, 1500), -2150, -2000, frame=XZ), scale=50)
+    placed = lc.write_bake_file(tmp_path / "bake.txt", job, model)
+    rows = (tmp_path / "bake.txt").read_text(encoding="utf-8").splitlines()
+    foot = placed["footprint_mm"]
+    assert foot[4] < model[1], "everything is in front of the model, none of it on it"
+    assert placed["assembly_offset_mm"][0] == 0 and placed["assembly_offset_mm"][1] < -2500
+    assert placed["sheets_shown_at"] == 50
+    sheet = next(r for r in rows if r.startswith("C\t") and r.split("\t")[2] == "SHEET" and r.split("\t")[5] == "1")
+    xy = np.array([[float(v) for v in p.split(",")] for p in sheet.split("\t")[6].split(";")])
+    w, h = np.ptp(xy, axis=0)
+    assert w == pytest.approx(job.sheets[0].size[0] * 50) and h == pytest.approx(job.sheets[0].size[1] * 50)
+    assert xy[:, 1].max() < foot[4] and xy[:, 1].min() >= foot[1] - 1e-6
+    titles = [r.split("\t")[3] for r in rows if r.startswith("T\t")]
+    assert any("x50" in t and "cut size" in t for t in titles), titles
+    # one storey: the legend names it without a height that only means something at cut size
+    assert [r.split("\t")[2] for r in rows if r.startswith("L\t")] == ["Level 1: 2 parts"]
+
+
+def test_level_heights_in_the_legend_are_model_heights():
+    house = run(box(0, 0, 0, 4000, 3000, 200), box(0, 0, 3000, 4000, 3000, 3200),
+                prism(rect(0, 200, 4000, 3000), -2, 0, frame=XZ), scale=50)
+    names = [row["name"] for row in house.legend()]
+    # the slabs' mid-planes, in the model: 100 and 3100 mm (2 and 62 mm at cut size)
+    assert names == ["Level 1 (at +0.10 m)", "Level 2 (at +3.10 m)"]
 
 
 def load_server_module():
@@ -629,7 +664,8 @@ def test_the_scripts_compile_against_the_rhinocommon_the_bridge_pins(tmp_path):
     csproj = (REPO / "RhinoAlmondBridge" / "RhinoAlmondBridge.csproj").read_text(encoding="utf-8")
     version = re.search(r'PackageReference Include="RhinoCommon" Version="([^"]+)"', csproj).group(1)
     scripts = [lc.extract_script(r"C:\tmp\solids.json", ["0" * 8 + "-0000-4000-8000-" + "0" * 12], scale=100),
-               lc.bake_script(r"C:\tmp\in.txt", r"C:\tmp\r.json", "run-1", z_mm=-1.5, replace=True)]
+               lc.bake_script(r"C:\tmp\in.txt", r"C:\tmp\r.json", "run-1", z_mm=-1.5, replace=True,
+                              model_mm=[0, 0, 0, 10, 10, 2], footprint_mm=[0, -30, 0, 10, -5, 0], gap_mm=5)]
     for i, source in enumerate(scripts):   # each declares `public class Script`: give each its own namespace
         head, sep, body = source.partition("public class Script")
         assert sep

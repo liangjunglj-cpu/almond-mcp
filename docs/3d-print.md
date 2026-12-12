@@ -149,8 +149,12 @@ print takes the same 8 h 23 min either way.
 
 ## In Rhino
 
-The preview stands beside the model, level with it, at model size (print millimetres times the
-scale), so the two can be compared directly.
+The preview stands to the right of the model (+x), level with it, at model size (print millimetres
+times the scale), so the two can be compared directly. The laser-cut output goes in front of the
+model, so the two previews never land on each other: if something is already where the preview
+would go (an earlier laser run, another model), the preview moves further right until it is clear.
+Objects that overlap the model itself, such as its furniture or the site, do not count. A dark
+summary under the bed gives the printer, time, filament and printed size.
 
 | Layer | Holds |
 | --- | --- |
