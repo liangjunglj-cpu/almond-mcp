@@ -47,7 +47,9 @@ What they share:
   change in the model (`flags`).
 * **The settings of the last run come back** as the command's defaults.
 * **No machine is driven.** The laser files go to the cutter's own software. The print files go
-  to the printer's slicer: Almond's slicer is for seeing and estimating, and writes no G-code.
+  to the printer's slicer: Almond's slicer is for seeing and estimating. It writes G-code for
+  Marlin and Klipper printers only when asked, marked experimental and uncalibrated, and never
+  sends anything to a printer (`docs/3d-print.md`).
 
 ## How it is built
 

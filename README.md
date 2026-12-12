@@ -498,16 +498,20 @@ Rules and limits: `docs/laser-cut.md`.
 SubD or mesh.
 
 * Settings as in a desktop slicer: printer (Bambu Lab A1 mini to H2D, or a generic bed), filament
-  (PLA, PETG, ABS, TPU), layer height, walls, top and bottom layers, infill density and pattern,
+  (PLA, PETG, ABS, TPU), layer height, walls, top and bottom layers, infill density and pattern
+  (17 patterns, from concentric and grid to gyroid, honeycomb, Hilbert curve and lightning),
   supports (normal, from the bed only, or tree) and threshold angle, brim, scale.
 * The preview is added on `ALMOND-PRINT::*` layers: the printed body with its layer lines, the
   supports, the tool paths coloured by line type, the bed and the build volume.
 * Print time and filament (grams, metres, optional cost) are estimated per line type from the
   stock speeds, accelerations and flow limit.
 * An STL and a 3MF in millimetres are written to open in the printer's own slicer.
+* In the Almond panel, a tool-path viewer plays the print forward in time, layer by layer, with a
+  layer-range slider and colours by line type, speed or layer time.
 
-Almond's slicer is its own and writes no G-code: it is for seeing and estimating before the model
-goes to the printer's software. Rules and limits: `docs/3d-print.md`; background:
+Almond's slicer is its own: it is for seeing and estimating before the model goes to the
+printer's software. It can also write G-code for Marlin and Klipper printers, off by default,
+experimental and uncalibrated; Bambu Lab printers print the 3MF from Bambu Studio. Rules and limits: `docs/3d-print.md`; background:
 `docs/research-2026-12-fdm-slicers.md`.
 
 ## Materials and cross-application exchange
