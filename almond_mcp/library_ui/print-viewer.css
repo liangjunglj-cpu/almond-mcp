@@ -11,8 +11,8 @@
 .pv-overlay{pointer-events:none}
 .pv-message{position:absolute;inset:auto 12px 12px 12px;margin:0;font-size:11px;color:#c9cbd0}
 .pv-message[hidden]{display:none}
-.pv-readout{position:absolute;left:8px;top:8px;right:72px;display:grid;gap:1px;font-size:11px;line-height:1.35;pointer-events:none;
-  text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.pv-readout{position:absolute;left:6px;top:6px;max-width:calc(100% - 78px);display:grid;gap:1px;font-size:11px;line-height:1.35;pointer-events:none;
+  padding:4px 7px;border-radius:3px;background:rgba(20,21,24,.62);text-shadow:0 1px 2px rgba(0,0,0,.6)}
 .pv-row{display:flex;gap:6px;min-width:0}
 .pv-k{color:#a9acb3;flex:0 0 54px}
 .pv-v{color:#f4f5f7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
@@ -61,7 +61,7 @@
 .pv-pattern svg{width:34px;height:34px;fill:none;stroke:#b0302a;stroke-width:.55;stroke-linecap:round;stroke-linejoin:round;
   background:var(--field,#fff);border:1px solid var(--line);border-radius:2px}
 @media (max-width:360px){
-  .pv-readout{right:62px;font-size:10px}
+  .pv-readout{max-width:calc(100% - 66px);font-size:10px}
   .pv-k{flex-basis:44px}
   .pv-layers{width:48px}
   .pv-patterns{grid-template-columns:repeat(auto-fill,minmax(54px,1fr))}

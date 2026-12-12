@@ -52,8 +52,8 @@ void main() {
   float len = length(d);
   vec2 dir = len > 1e-4 ? d / len : vec2(1.0, 0.0);
   vec2 nrm = vec2(-dir.y, dir.x);
-  float half = travel ? 0.5 : max(0.7, 0.5 * uWidths[feature] * uPxPerMm);
-  vec2 s = mix(s0, s1, corner.x) + nrm * corner.y * half + dir * (corner.x * 2.0 - 1.0) * half;
+  float hw = travel ? 0.5 : max(0.7, 0.5 * uWidths[feature] * uPxPerMm);
+  vec2 s = mix(s0, s1, corner.x) + nrm * corner.y * hw + dir * (corner.x * 2.0 - 1.0) * hw;
   gl_Position = vec4(s / (uViewport * 0.5), mix(c0.z, c1.z, corner.x), 1.0);
   vSide = travel ? 0.0 : corner.y;
   vec3 colour = travel ? vec3(0.62, 0.64, 0.70) : (uMode < 0.5 ? uColours[feature] : ramp(value));
@@ -266,8 +266,9 @@ class PrintViewer {
       value.append(document.createTextNode(v)); row.append(value); this.info.append(row); };
     line('Time', `${said.elapsed} of ${said.total}`);
     line('Layer', `${said.layer} of ${said.layers} · ${said.z.toFixed(2)} mm`);
-    const colour = said.featureIndex >= 0 ? this.tl.header.features[said.featureIndex]?.[1] : null;
-    line('Printing', said.feature || (this.time >= total ? 'Done' : '—'), /^#[0-9a-f]{6}$/i.test(colour || '') ? colour : null);
+    const done = this.time >= total - 1e-6;
+    const colour = !done && said.featureIndex >= 0 ? this.tl.header.features[said.featureIndex]?.[1] : null;
+    line('Printing', done ? 'Done' : said.feature || '—', /^#[0-9a-f]{6}$/i.test(colour || '') ? colour : null);
     this.rhinoUpTo.textContent = `Show in Rhino up to layer ${hi + 1} ↗`;
   }
 
@@ -280,7 +281,7 @@ class PrintViewer {
     const step = now => {
       if (!this.playing) return;
       const real = this.speedSelect.value === 'real', length = Number(this.speedSelect.value) || 20;
-      const dt = Math.min(0.1, (now - last) / 1000); last = now;
+      const dt = Math.min(0.25, (now - last) / 1000); last = now;
       this.setTime(this.time + dt * (real ? 1 : this.total() / length));
       if (this.time >= this.total()) { this.stop(); return; }
       requestAnimationFrame(step);
@@ -436,7 +437,16 @@ class PrintViewer {
       const up = () => { c.removeEventListener('pointermove', move); c.removeEventListener('pointerup', up); };
       c.addEventListener('pointermove', move); c.addEventListener('pointerup', up);
     });
-    c.addEventListener('wheel', e => { e.preventDefault(); this.scale *= Math.exp(-e.deltaY * 0.0015); this.dirty(); }, {passive: false});
+    // zoom about the point under the cursor
+    c.addEventListener('wheel', e => {
+      e.preventDefault();
+      const box = c.getBoundingClientRect(), dx = e.clientX - box.left - box.width / 2, dy = e.clientY - box.top - box.height / 2;
+      const before = this.scale;
+      this.scale = Math.min(400, Math.max(0.05, this.scale * Math.exp(-e.deltaY * 0.0015)));
+      const {right, up} = this.basis(), f = 1 / before - 1 / this.scale;
+      if (e.clientX || e.clientY) for (let k = 0; k < 3; k++) this.target[k] += (right[k] * dx - up[k] * dy) * f;
+      this.dirty();
+    }, {passive: false});
     c.addEventListener('keydown', e => {
       if (!this.tl) return;
       if (e.key === ' ') { e.preventDefault(); this.toggle(); }
@@ -467,8 +477,8 @@ class PrintViewer {
     gl.useProgram(this.bed);
     gl.uniformMatrix4fv(this.ub.view, false, view);
     gl.bindVertexArray(this.bedVao);
-    gl.uniform4f(this.ub.colour, 0.55, 0.57, 0.62, 0.35); gl.drawArrays(gl.LINES, 0, this.gridCount);
-    gl.uniform4f(this.ub.colour, 0.35, 0.37, 0.42, 1.0); gl.drawArrays(gl.LINES, this.gridCount, 8);
+    gl.uniform4f(this.ub.colour, 0.40, 0.42, 0.46, 1.0); gl.drawArrays(gl.LINES, 0, this.gridCount);
+    gl.uniform4f(this.ub.colour, 0.62, 0.64, 0.68, 1.0); gl.drawArrays(gl.LINES, this.gridCount, 8);
     gl.useProgram(this.lines);
     gl.uniformMatrix4fv(this.u.uView, false, view);
     gl.uniform2f(this.u.uViewport, w, h);

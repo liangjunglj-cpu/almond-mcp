@@ -23,7 +23,9 @@ def symbol(pattern: str) -> str:
     dense = box(100.0, 100.0, 100.0 + SIDE, 100.0 + SIDE / 3) if pattern in ("adaptive_cubic", "lightning") else None
     if pattern == "lightning":                  # only where a top is held up: a wedge under the top's edge
         region = region.intersection(box(100.0 + SIDE / 4, 100.0, 100.0 + 3 * SIDE / 4, 100.0 + SIDE))
-    paths = infill.paths(pattern, region, 0.45, DENSITY, 1, 4.0, centre=(100.0 + SIDE / 2, 100.0 + SIDE / 2), dense=dense)
+    # a height where the pattern shows its own shape (cross hatch and 3D honeycomb change with z)
+    z = {"cross_hatch": 0.5, "honeycomb_3d": 0.3}.get(pattern, 0.0) * infill.spacing(pattern, 0.45, DENSITY) or 4.0
+    paths = infill.paths(pattern, region, 0.45, DENSITY, 1, z, centre=(100.0 + SIDE / 2, 100.0 + SIDE / 2), dense=dense)
     lines = []
     for path in paths:
         points = np.round((path - 100.0) * 24.0 / SIDE, 2)

@@ -32,7 +32,7 @@ def _read(path: Path) -> str:
 def test_the_pattern_thumbnails_are_current_and_cover_every_pattern():
     sys.path.insert(0, str(ROOT / "tools"))
     import build_infill_thumbnails as thumbs
-    assert _read(UI / "print-infill.svg") == thumbs.build(), "run tools/build_infill_thumbnails.py"
+    assert _read(UI / "print-infill.svg").replace("\r\n", "\n") == thumbs.build(), "run tools/build_infill_thumbnails.py"
     symbols = set(re.findall(r'<symbol id="pat-([a-z0-9_]+)"', _read(UI / "print-infill.svg")))
     assert symbols == set(infill.PATTERNS)
     # the page's options are the bridge's names; the picker turns each into its symbol the way print-viewer.js does
@@ -96,3 +96,18 @@ def test_the_page_reads_a_timeline_the_engine_wrote(tmp_path):
                          capture_output=True, text=True, env=env, cwd=ROOT, timeout=120)
     assert run.returncode == 0, run.stdout + run.stderr
     assert re.search(r"pass 1\b", run.stdout) and not re.search(r"skipped [1-9]", run.stdout), run.stdout
+
+
+def test_the_shaders_use_no_glsl_reserved_words():
+    """WebGL refuses a shader that names a variable with a word GLSL ES keeps for later (``half`` did once)."""
+    script = _read(UI / "print-viewer.js")
+    shaders = re.findall(r"`(#version 300 es.*?)`", script, flags=re.S)
+    assert len(shaders) == 4
+    reserved = ("half", "fixed", "input", "output", "filter", "sizeof", "cast", "namespace", "using", "long", "short",
+                "double", "hvec2", "hvec3", "hvec4", "dvec2", "dvec3", "dvec4", "fvec2", "fvec3", "fvec4", "superp",
+                "unsigned", "goto", "inline", "noinline", "volatile", "public", "static", "extern", "external",
+                "interface", "class", "union", "enum", "typedef", "template", "this", "packed", "asm", "common",
+                "partition", "active", "resource", "sample", "attribute", "varying", "texture2D")
+    for shader in shaders:
+        words = set(re.findall(r"\b[A-Za-z_]\w*\b", re.sub(r"//[^\n]*", "", shader)))
+        assert not words & set(reserved), sorted(words & set(reserved))
