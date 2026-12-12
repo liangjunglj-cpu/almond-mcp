@@ -31,7 +31,16 @@ namespace RhinoAlmondBridge
             ["paths"] = "ALMOND-PRINT::PATHS", ["bed"] = "ALMOND-PRINT::BED",
         };
 
-        private static readonly string[] LaserKeys = { "parts", "pieces_to_cut", "sheets", "decisions", "truncated", "scale", "scale_hint" };
+        private static readonly string[] LaserKeys =
+        {
+            "parts", "pieces_to_cut", "sheets", "decisions", "truncated", "scale", "scale_hint", "materials", "totals",
+            "legend", "colour_by", "laser", "sheet_maps",   // no paths: "Open folder" shows the cut list
+        };
+        // laser_cut.LABEL_MODES, LABEL_FORMATS, ROTATIONS and COLOUR_BY
+        internal static readonly string[] LabelModes = { "engrave", "score", "off" };
+        internal static readonly string[] LabelFormats = { "auto", "level", "type", "number" };
+        internal static readonly string[] Rotations = { "free", "grain" };
+        internal static readonly string[] ColourBys = { "level", "material" };
         private static readonly string[] PrintKeys =
         {
             "printer", "filament", "layer_height_mm", "layers", "size_mm", "scale", "settings", "time", "filament_use",
@@ -53,6 +62,12 @@ namespace RhinoAlmondBridge
             ["living_hinges"] = Flag(input, "living_hinges", true),
             ["engrave_marks"] = Flag(input, "engrave_marks", true),
             ["assembly_preview"] = Flag(input, "assembly_preview", true),
+            ["labels"] = Choice(input, "labels", "a label setting", LabelModes, "engrave"),
+            ["label_format"] = Choice(input, "label_format", "a label format", LabelFormats, "auto"),
+            ["rotation"] = Choice(input, "rotation", "a rotation setting", Rotations, "free"),
+            ["laser_power_w"] = Number(input, "laser_power_w", "Laser power", 10.0, 400.0, 60.0),
+            ["colour_by"] = Choice(input, "colour_by", "a colour setting", ColourBys, "level"),
+            ["sheet_maps"] = true,   // the page draws the sheets from these outlines
             ["replace"] = true,
         };
 

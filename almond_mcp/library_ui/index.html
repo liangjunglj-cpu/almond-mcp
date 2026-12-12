@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="/environment.css">
   <script type="module" src="/manufacture.js"></script>
   <link rel="stylesheet" href="/manufacture.css">
+  <link rel="stylesheet" href="/laser.css">
 </head>
 <body>
 <a class="skip" href="#collection">Skip to collection</a>
@@ -339,7 +340,7 @@
 
   <section id="mpane-laser" class="analysis-step make-pane" role="tabpanel" aria-labelledby="mtab-laser" data-mpane="laser">
     <h2>Laser-cut sheets</h2>
-    <p>Select solids in Rhino. Each one is laid flat in the real sheet thickness, labelled and nested on sheets: in Rhino beside the model, and as DXF and SVG files.</p>
+    <p>Select solids in Rhino. They are split into boards in the real sheet thickness, numbered by storey and type (L1-W03), and nested on sheets: in Rhino beside the model, as DXF and SVG files, and as a cut list to print with a label for each sheet.</p>
     <div class="analysis-fields">
       <label>Material<select id="mk-laser-material"><option value="Board">Board · any sheet</option><option value="Plywood">Plywood</option><option value="MDF">MDF</option><option value="Basswood">Basswood</option><option value="Balsa">Balsa</option><option value="Acrylic">Acrylic</option><option value="Greyboard">Greyboard</option><option value="Cardboard">Cardboard</option><option value="FoamBoard">Foam board</option><option value="Card">Card</option></select></label>
       <label>Thickness <span class="unit-label">mm</span><input id="mk-laser-thickness" type="number" value="3" min="0.2" max="50" step="any"></label>
@@ -357,18 +358,37 @@
     </details>
     <details class="analysis-details advanced"><summary>Hinges, marks and assembly</summary>
       <label class="analysis-toggle"><input id="mk-laser-hinges" type="checkbox" checked><span>Living hinges for curved parts</span></label>
-      <label class="analysis-toggle"><input id="mk-laser-marks" type="checkbox" checked><span>Engrave where parts meet</span></label>
+      <label class="analysis-toggle"><input id="mk-laser-marks" type="checkbox" checked><span>Score where parts meet</span></label>
       <label class="analysis-toggle"><input id="mk-laser-assembly" type="checkbox" checked><span>Add a 3D copy of the cut boards</span></label>
+    </details>
+    <details class="analysis-details advanced"><summary>Labels, grain and laser</summary>
+      <div class="analysis-fields">
+        <label>Labels<select id="mk-laser-labels"><option value="engrave">Engrave (black layer)</option><option value="score">Score with the marks</option><option value="off">None</option></select></label>
+        <label>Label style<select id="mk-laser-format"><option value="auto">By storey if any</option><option value="level">Storey and type · L1-W03</option><option value="type">Type · W3</option><option value="number">Number · 1, 2, 3</option></select></label>
+        <label>Parts turn<select id="mk-laser-rotation"><option value="free">Freely</option><option value="grain">Keep the grain</option></select></label>
+        <label>Colour boards by<select id="mk-laser-colour"><option value="level">Storey</option><option value="material">Material</option></select></label>
+        <label>Laser power <span class="unit-label">W</span><input id="mk-laser-power" type="number" value="60" min="10" max="400" step="any"></label>
+      </div>
+      <p class="field-help">Laser power picks the suggested settings (40, 60 or 100 W class). They are starting points: cut a test grid on an offcut first.</p>
     </details>
     <div id="mk-laser-result" class="make-result" hidden>
       <h3 class="pane-subhead">Sheets</h3>
       <dl id="mk-laser-facts" class="env-facts"></dl>
+      <div id="mk-laser-maps" class="laser-maps" hidden></div>
+      <ul id="mk-laser-legend" class="laser-legend" hidden></ul>
       <table id="mk-laser-sheets" class="env-table"><thead><tr><th>Sheet</th><th>Size</th><th>Used</th><th>Parts</th></tr></thead><tbody></tbody></table>
+      <dl id="mk-laser-totals" class="env-facts" hidden></dl>
+      <div id="mk-laser-settings-block" hidden>
+        <h3 class="pane-subhead">Laser settings to start from</h3>
+        <table id="mk-laser-settings" class="env-table"><thead><tr><th>Board</th><th>Cut</th><th>Score</th><th>Labels</th></tr></thead><tbody></tbody></table>
+        <p id="mk-laser-settings-note" class="field-help"></p>
+      </div>
+      <ul class="laser-layers"><li><b style="color:#ff0000"></b>CUT · red · cut through</li><li><b style="color:#0000ff"></b>SCORE · blue · where parts land</li><li><b style="color:#000000"></b>LABEL · black · labels</li></ul>
       <p id="mk-laser-hint" class="analysis-meta need" hidden>Most solids are far thicker than the sheet. If the model is drawn at full size, set Model scale (100 for a 1:100 model) and run again.</p>
       <div id="mk-laser-flagged" hidden><h3 class="pane-subhead">Needs attention</h3><ul id="mk-laser-flags" class="env-warnings"></ul></div>
       <details class="analysis-details advanced"><summary>What was decided</summary><ul id="mk-laser-decisions" class="env-warnings env-plain"></ul></details>
-      <p class="field-help">Red is cut, blue and green are scored. The sheets are in front of the model on ALMOND-LASER layers.</p>
-      <div class="analysis-fields"><button type="button" class="analysis-button" data-make="open_folder" data-kind="laser">Open DXF and SVG folder ↗</button><button type="button" class="analysis-button" data-make="clear" data-kind="laser">Remove sheets from Rhino</button></div>
+      <p class="field-help">The colours are LightBurn's first layers, so it sorts the lines itself. The sheets are in front of the model on ALMOND-LASER layers. The folder has cut_list.html to print: boards to buy, every part, and a label to tape on each sheet.</p>
+      <div class="analysis-fields"><button type="button" class="analysis-button" data-make="open_folder" data-kind="laser">Open files and cut list ↗</button><button type="button" class="analysis-button" data-make="clear" data-kind="laser">Remove sheets from Rhino</button></div>
     </div>
   </section>
 
