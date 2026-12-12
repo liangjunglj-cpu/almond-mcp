@@ -23,7 +23,10 @@ one tab each. The usual settings are on the page, the rest folded under "More se
 remembers them while Rhino stays open. The button at the foot of the page asks for the objects in Rhino (or takes
 what is already selected), runs the tool, and shows the result on the page:
 
-* **Laser cut**: parts, pieces and sheets, a table of the sheets, what was flagged and decided.
+* **Laser cut**: parts, pieces and sheets, a map of each sheet with the parts tinted by storey or
+  material and a legend, a table of the sheets, the material used and the offcut, the laser
+  settings to start from, and what was flagged and decided. The folder also holds `cut_list.html`
+  to print, with a label for each sheet.
 * **3D print**: time, filament, layers and size, a table of the line types with their colours,
   and check boxes that switch the parts of the preview (body, layer lines, supports, tool paths,
   bed) on and off in Rhino.
