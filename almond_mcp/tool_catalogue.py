@@ -41,6 +41,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
         "analyze_rooms", "assign_construction", "list_constructions", "get_construction", "list_code_packs",
         "check_envelope", "list_environment_materials", "list_environment_runs", "get_environment_run",
         "show_environment_result", "place_simulation_tutorial"),
+    "Manufacture": ("prepare_laser_cut", "prepare_3d_print"),
     "Grasshopper": (
         "list_parametric_definitions", "get_parametric_definition", "open_parametric_definition",
         "list_capsules", "run_gh_definition", "list_library", "get_logic_by_id"),
