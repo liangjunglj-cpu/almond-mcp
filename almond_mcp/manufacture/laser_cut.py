@@ -11,14 +11,21 @@ The pipeline (docs/laser-cut.md):
    * a board as thick as several sheets is laminated from that many layers;
    * where boards meet, the one modelled running through keeps the joint and the other is
      trimmed, or extended, to the real sheet thickness, so the parts fit;
-   * the board that runs through is engraved with where the others land on it;
+   * the board that runs through is scored with where the others land on it;
    * a ruled curved wall is unrolled flat and gets living-hinge cuts sized to each bend;
-   * parts are labelled with a single-stroke font and nested on sheets, per material.
+   * storeys are found from the floor slabs and parts are numbered in assembly order per level and
+     type (L1-S01, L1-W03, L3-R01, L1-C01);
+   * parts are nested per material (``laser_nest``: several packing orders, part-empty shapes
+     paired head to tail, small parts in the openings of big ones, optional grain lock) and get a
+     single-stroke label that fits inside them, or a number, or a label on the offcut with a leader.
 
    Every decision is listed, and whatever could not be made into a part is flagged with what to
    change in the model.
-3. ``write_dxf`` / ``write_svg`` write each sheet in millimetres; ``bake_script`` adds the sheets
-   and a 3D copy of the cut boards to the Rhino document on ALMOND-LASER::* layers.
+3. ``write_dxf`` / ``write_svg`` write each sheet in millimetres in LightBurn's palette colours
+   (CUT red, SCORE blue, LABEL black); ``write_docs`` writes the printable cut list, CSV, sheet maps
+   and a label per sheet with the suggested laser settings (``laser_settings``); ``bake_script``
+   adds the sheets and a 3D copy of the cut boards, tinted by level or material, to the Rhino
+   document on ALMOND-LASER::* layers.
 
 ``run`` is the three steps against anything that runs the scripts in Rhino: the bridge for the
 prepare_laser_cut MCP tool, the AlmondLaserCut Rhino command for ``main`` (``almond-mcp laser``).
@@ -45,12 +52,28 @@ from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import substring, unary_union
 
 from almond_mcp import __version__, paths
+from almond_mcp.manufacture import laser_settings
+from almond_mcp.manufacture.laser_nest import Placement, Sheet, rotate_geom, rotate_xy
+from almond_mcp.manufacture.laser_nest import nest as _nest
 
 LAYER_ROOT = "ALMOND-LASER"
-KINDS = ("CUT", "ENGRAVE", "LABEL", "SHEET")
-COLOURS = {"CUT": (255, 0, 0), "ENGRAVE": (0, 0, 255), "LABEL": (0, 150, 0), "SHEET": (130, 130, 130),
+# The process layers of the sheets, in the colours of LightBurn's palette (C02 red, C01 blue, C00 black,
+# C08 grey) so the files open with one layer per process in LightBurn and RDWorks, which sort by colour:
+# CUT through, SCORE a light line (where parts land), LABEL a vector-engraved label, SHEET not output.
+KINDS = ("CUT", "SCORE", "LABEL", "SHEET")
+COLOURS = {"CUT": (255, 0, 0), "SCORE": (0, 0, 255), "LABEL": (0, 0, 0), "SHEET": (180, 180, 180),
            "ASSEMBLY": (196, 160, 110)}
-DXF_COLOURS = {"CUT": 1, "ENGRAVE": 5, "LABEL": 3, "SHEET": 8}
+DXF_COLOURS = {"CUT": 1, "SCORE": 5, "LABEL": 7, "SHEET": 8}
+PROCESS = {"CUT": "cut through", "SCORE": "score: a light line, not through", "LABEL": "engrave the labels (vector line)",
+           "SHEET": "do not output: sheet edge and title"}
+# Pale tints to tell boards apart by level (or material) in the assembly, the sheet maps and the cut list
+TINTS = ((207, 227, 245), (246, 220, 194), (214, 236, 210), (234, 215, 240), (247, 239, 192), (211, 236, 233),
+         (240, 212, 212), (222, 222, 236), (236, 228, 214), (220, 238, 200))
+LABEL_MODES = ("engrave", "score", "off")
+LABEL_FORMATS = ("auto", "level", "type", "number")
+ROTATIONS = ("free", "grain")
+COLOUR_BY = ("level", "material")
+ELEMENTS = {"S": "slab", "W": "wall", "R": "roof", "C": "curved wall"}
 POLYLINE_TOLERANCE_MM = 0.02   # chord error of exported curves, at cut size
 MAX_OBJECTS = 2000
 
@@ -132,6 +155,13 @@ class Options:
     material_name: str = "board"
     material_kind: str = "board"
     materials: list = field(default_factory=list)
+    labels: str = "engrave"          # engrave | score | off
+    label_format: str = "auto"       # auto | level | type | number
+    label_prefix: str = ""
+    label_sheet: bool = False        # add the sheet number to each label: L1-W03/2
+    rotation: str = "free"           # free | grain (parts keep their direction: plywood grain)
+    laser_power_w: float = 60.0
+    colour_by: str = "level"         # level | material
 
     @property
     def default_material(self) -> Material:
@@ -168,10 +198,21 @@ def material_kind(value) -> str:
     return key
 
 
+def _choice(value, name: str, allowed: tuple) -> str:
+    key = str(value or "").strip().lower().replace("-", "")
+    for option in allowed:
+        if key == option.replace("-", ""):
+            return option
+    raise ValueError(f"{name} must be one of: {', '.join(allowed)}.")
+
+
 def options(thickness_mm: float = 3.0, scale: float = 1.0, sheet_width_mm: float = 600.0,
             sheet_height_mm: float = 300.0, spacing_mm: float = 2.0, margin_mm: float = 5.0,
             kerf_mm: float = 0.0, max_layers: int = 4, living_hinges: bool = True,
-            engrave_marks: bool = True, materials: list | None = None, material: str = "board") -> Options:
+            engrave_marks: bool = True, materials: list | None = None, material: str = "board",
+            labels: str = "engrave", label_format: str = "auto", label_prefix: str = "",
+            label_sheet_number: bool = False, rotation: str = "free", laser_power_w: float = 60.0,
+            colour_by: str = "level") -> Options:
     """Checked options; raises ValueError with a message for the tool reply."""
     out = Options(
         thickness_mm=_finite(thickness_mm, "thickness_mm", 0.2, 50.0),
@@ -181,7 +222,15 @@ def options(thickness_mm: float = 3.0, scale: float = 1.0, sheet_width_mm: float
         spacing_mm=_finite(spacing_mm, "spacing_mm", 0.0, 100.0),
         margin_mm=_finite(margin_mm, "margin_mm", 0.0, 500.0),
         kerf_mm=_finite(kerf_mm, "kerf_mm", 0.0, 2.0),
-        living_hinges=bool(living_hinges), engrave_marks=bool(engrave_marks))
+        living_hinges=bool(living_hinges), engrave_marks=bool(engrave_marks),
+        labels=_choice(labels, "labels", LABEL_MODES), label_format=_choice(label_format, "label_format", LABEL_FORMATS),
+        label_sheet=bool(label_sheet_number), rotation=_choice(rotation, "rotation", ROTATIONS),
+        laser_power_w=_finite(laser_power_w, "laser_power_w", 10.0, 400.0),
+        colour_by=_choice(colour_by, "colour_by", COLOUR_BY))
+    prefix = str(label_prefix or "").strip().upper()
+    if not re.fullmatch(r"[A-Z0-9.-]{0,6}", prefix):
+        raise ValueError("label_prefix must be up to 6 letters, digits, dots or dashes.")
+    out.label_prefix = prefix
     if isinstance(max_layers, bool) or not isinstance(max_layers, int) or not 1 <= max_layers <= 200:
         raise ValueError("max_layers must be a whole number from 1 to 200.")
     out.max_layers = max_layers
@@ -501,6 +550,7 @@ class Board:
     band: object = None    # plan band at the real sheet thickness (curved)
     notes: list = field(default_factory=list)
     label: str = ""
+    level: int = 1
 
     @property
     def modelled(self) -> float:
@@ -602,9 +652,22 @@ def _model_footprint(board: Board, dst: np.ndarray, lo: float, hi: float):
     return _footprint(board.frame, board.profile, board.w_lo, board.w_hi, dst, lo, hi)
 
 
+def _box3(shape, frame: np.ndarray, lo: float, hi: float) -> tuple:
+    """World bounding box of the prism ``shape`` (in ``frame``'s plane) from lo to hi along its normal."""
+    x0, y0, x1, y1 = shape.bounds
+    corners = np.array([(x, y, w) for x in (x0, x1) for y in (y0, y1) for w in (lo, hi)]) @ frame
+    return corners.min(axis=0), corners.max(axis=0)
+
+
+def _apart(a: tuple, b: tuple, reach: float = 0.05) -> bool:
+    return bool(np.any(a[0] > b[1] + reach) or np.any(b[0] > a[1] + reach))
+
+
 def _coverage(region, frame: np.ndarray, lo: float, hi: float, boards: list) -> float:
     if region.is_empty or region.area <= 0:
         return 1.0
+    here = _box3(region, frame, lo, hi)
+    boards = [b for b in boards if not _apart(here, _box3(b.profile, b.frame, b.w_lo, b.w_hi))]
     shapes = [_model_footprint(b, frame, lo, hi)[0] for b in boards]
     shapes = [s for s in shapes if not s.is_empty]
     if not shapes:
@@ -616,9 +679,18 @@ def _planar_candidates(solid: Solid) -> list:
     """Opposite parallel face pairs of one solid, as (thickness, frame, w_lo, w_hi, profile, region)."""
     faces = solid.planar
     links = []
+    flat: dict = {}     # (frame key, face) -> the face drawn in that frame: faces of one direction share it
+
+    def drawn(k: int, frame: np.ndarray, key: tuple):
+        if (key, k) not in flat:
+            flat[(key, k)] = _polygon([loop @ frame[:2].T for loop in faces[k].loops])
+        return flat[(key, k)]
+
     for i, f in enumerate(faces):
         frame = _frame(f.n)
-        pf = _polygon([loop @ frame[:2].T for loop in f.loops])
+        key = tuple(np.round(f.n, 6))
+        pf = drawn(i, frame, key)
+        fx0, fy0, fx1, fy1 = pf.bounds
         partners = []
         for j, g in enumerate(faces):
             if i == j or float(f.n @ g.n) > -_PARALLEL:
@@ -626,7 +698,11 @@ def _planar_candidates(solid: Solid) -> list:
             d = f.c + g.c   # g lies this far behind f
             if d <= 1e-3:
                 continue
-            overlap = pf.intersection(_polygon([loop @ frame[:2].T for loop in g.loops]))
+            pg = drawn(j, frame, key)
+            gx0, gy0, gx1, gy1 = pg.bounds
+            if gx0 > fx1 or fx0 > gx1 or gy0 > fy1 or fy0 > gy1:
+                continue
+            overlap = pf.intersection(pg)
             if overlap.area > 1e-3:
                 partners.append((d, j, overlap))
         claimed = Polygon()
@@ -886,8 +962,11 @@ def find_boards(solid: Solid, material: Material, opts: Options) -> tuple:
             too_thick.append((cand, layers))
             continue
         duplicate = False
+        here = _box3(cand["profile"], frame, cand["w_lo"], cand["w_hi"])
         for other in boards:
             if other.kind != "planar" or abs(float(other.frame[2] @ frame[2])) < _PARALLEL:
+                continue
+            if _apart(here, _box3(other.profile, other.frame, other.w_lo, other.w_hi)):
                 continue
             shape, share = _model_footprint(other, frame, cand["w_lo"], cand["w_hi"])
             if share > 0.25 and shape.intersection(cand["profile"]).area > 0.9 * cand["profile"].area:
@@ -937,6 +1016,24 @@ def _rank(board: Board, index: int) -> tuple:
     return (1 if board.horizontal else 0, round(board.profile.area, 3), -index)
 
 
+def _extension(grown, win: Board, lose: Board, reach: float):
+    """The part of ``grown`` (what the board that runs through occupies, in the plane of the one that
+    stops) that extends the stopping board: only as wide, along the joint line, as that board is where
+    it meets the joint. Without this a wall meeting a full-height wall grows a thin strip up the whole
+    height of the other wall."""
+    line = np.cross(lose.frame[2], win.frame[2])
+    if np.linalg.norm(line) < 1e-9:
+        return grown
+    line = line / np.linalg.norm(line)
+    a, b = float(line @ lose.frame[0]), float(line @ lose.frame[1])
+    near = _clean(lose.profile.intersection(grown.buffer(reach + 0.05, join_style="mitre")))
+    if near.is_empty:
+        return Polygon()
+    xy = np.vstack([np.asarray(p.exterior.coords) for p in _polys(near)])
+    s = xy @ np.array((a, b))
+    return _strip(grown, a, b, float(s.min()), float(s.max()))
+
+
 def resolve_joints(boards: list, opts: Options) -> list:
     """Decide every joint between flat boards and set each board's final outline.
     Returns the joints as (board that runs through, board that stops, how it was decided)."""
@@ -970,15 +1067,16 @@ def resolve_joints(boards: list, opts: Options) -> list:
                 win, lose = (A, B) if _rank(A, i) > _rank(B, j) else (B, A)
                 how = "both ran through: slabs before walls, then the larger"
             grown = a_in_b if win is A else b_in_a
-            lose.grow.extend(p for p in _polys(grown) if p.distance(lose.profile) <= reach)
+            lose.grow.extend(_extension(p, win, lose, reach) for p in _polys(grown) if p.distance(lose.profile) <= reach)
             cut, _ = _footprint(win.frame, win.profile, win.a_lo, win.a_hi, lose.frame, lose.a_lo, lose.a_hi)
             if not cut.is_empty:
                 lose.cuts.append(cut)
             joints.append((win, lose, how))
     for board in flat:
         shape = board.profile
-        if board.grow:
-            shape = shape.union(unary_union([g.buffer(_SNAP, join_style="mitre") for g in board.grow]))
+        grow = [g for g in board.grow if not g.is_empty]
+        if grow:
+            shape = shape.union(unary_union([g.buffer(_SNAP, join_style="mitre") for g in grow]))
         if board.cuts:
             shape = shape.difference(unary_union([c.buffer(_SNAP, join_style="mitre") for c in board.cuts]))
         t = board.material.thickness_mm
@@ -1026,16 +1124,25 @@ class Part:
     label: str
     board: Board
     shape: object               # outline to cut, lower-left of its bounds at the origin
-    engrave: list               # LineStrings
+    engrave: list               # LineStrings: where other parts land (the SCORE layer)
     slits: list                 # LineStrings cut through (living hinge)
     quantity: int = 1
     notes: list = field(default_factory=list)
-    label_strokes: list = field(default_factory=list)
+    label_strokes: list = field(default_factory=list)   # the label as placed on its first copy, part mm
+    level: int = 1
+    letter: str = "S"           # S slab, W wall, R roof or ramp, C curved
+    number: int = 1             # within its level and letter (or the job, label_format "number")
+    order: int = 0              # assembly order: by level from the bottom, then slabs, walls, roofs, curved
+    short: str = ""             # the shortest label that still tells it apart on its sheet
 
     @property
     def size(self) -> tuple:
         x0, y0, x1, y1 = self.shape.bounds
         return x1 - x0, y1 - y0
+
+    @property
+    def element(self) -> str:
+        return ELEMENTS[self.letter]
 
 
 def _lay_flat(shape, extras: list) -> tuple:
@@ -1053,28 +1160,72 @@ def _lay_flat(shape, extras: list) -> tuple:
     return (affinity.translate(shape, -x0, -y0), [affinity.translate(e, -x0, -y0) for e in extras])
 
 
-def _label(part: Part) -> None:
-    """Put the part's label in the largest clear space of its outline."""
-    busy = [l.buffer(1.0) for l in part.engrave + part.slits]
-    clear = _clean(part.shape.difference(unary_union(busy))) if busy else part.shape
-    pieces = _polys(clear)
-    if not pieces:
-        part.notes.append("no room for a label")
-        return
-    biggest = max(pieces, key=lambda p: p.area)
-    circle = shapely.maximum_inscribed_circle(biggest, tolerance=0.1)
-    centre, radius = Point(circle.coords[0]), circle.length
-    ratio = text_width(part.label, 6.0) / 6.0
-    height = min(6.0, 1.6 * radius / math.hypot(ratio, 1.0))
-    if height < 1.5:
-        part.notes.append("too small to engrave its label")
-        return
-    width = text_width(part.label, height)
-    part.label_strokes = text_strokes(part.label, centre.x - width / 2, centre.y - height / 2, height)
+def _z_range(board: Board) -> tuple:
+    """Lowest and highest point of the board as cut, in model z (cut size)."""
+    shape = board.real_profile
+    if shape is None or shape.is_empty:
+        shape = board.profile
+    x0, y0, x1, y1 = shape.bounds
+    corners = np.array([(x, y, w) for x in (x0, x1) for y in (y0, y1) for w in (board.a_lo, board.a_hi)])
+    z = (corners @ board.frame)[:, 2]
+    return float(z.min()), float(z.max())
 
 
-def make_parts(boards: list, opts: Options) -> list:
-    """Parts to cut, labelled S (slab), W (wall), R (roof or ramp) and C (curved) with a number."""
+def assign_levels(boards: list) -> list:
+    """Storeys from the bottom: each large horizontal board (a floor or roof slab, not a stair tread or a
+    shelf) starts a level. Every board gets the level it stands on. Returns the levels' heights."""
+    flat = [b for b in boards if b.kind == "planar" and abs(b.frame[2][2]) > 0.98 and b.real_profile is not None
+            and not b.real_profile.is_empty]
+    if not flat:
+        for b in boards:
+            b.level = 1
+        return []
+    largest = max(b.real_profile.area for b in flat)
+    thick = max(b.material.thickness_mm for b in boards)
+    tol = max(3 * thick, 1.0)
+    heights: list = []
+    floors = {id(b) for b in flat if b.real_profile.area >= 0.2 * largest}
+    for z in sorted(sum(_z_range(b)) / 2 for b in flat if id(b) in floors):
+        if not heights or z - heights[-1][-1] > tol:
+            heights.append([z])
+        else:
+            heights[-1].append(z)
+    levels = [float(np.mean(h)) for h in heights]
+    gaps = np.diff(levels) if len(levels) > 1 else np.array([0.0])
+    # a wall stands on the slab it starts at, give or take the slab's own thickness; an eave may hang lower
+    slack = max(1.5 * thick, 0.05 * float(np.median(gaps)))
+    for b in boards:
+        z0, z1 = _z_range(b)
+        sloped = b.kind == "planar" and 0.02 < abs(b.frame[2][2]) <= 0.98
+        bottom = (z0 + z1) / 2 if id(b) in floors else z0 + (0.1 * (z1 - z0) if sloped else 0.0)
+        b.level = 1 + max([k for k, z in enumerate(levels) if z <= bottom + slack], default=0)
+    return levels
+
+
+def _label_text(part: Part, opts: Options, levels: int, sheet: int | None = None, short: bool = False) -> str:
+    fmt = opts.label_format
+    if fmt == "auto":
+        fmt = "level" if levels > 1 else "type"
+    if short:
+        text = f"{part.number}"
+    elif fmt == "level":
+        text = f"L{part.level}-{part.letter}{part.number:02d}"
+    elif fmt == "type":
+        text = f"{part.letter}{part.number}"
+    else:
+        text = f"{part.number}"
+    if not short:
+        text = opts.label_prefix + text
+        if opts.label_sheet and sheet is not None:
+            text += f"/{sheet}"
+    return text
+
+
+def make_parts(boards: list, opts: Options, levels: list | None = None) -> list:
+    """Parts to cut, in assembly order (by level from the bottom, then slabs, walls, roofs, curved walls,
+    each from low to high and left to right), numbered per level and type: L1-S01, L1-W03, L2-R01."""
+    if levels is None:
+        levels = assign_levels(boards)
     items = []
     for board in boards:
         if board.kind == "curved":
@@ -1087,7 +1238,7 @@ def make_parts(boards: list, opts: Options) -> list:
         marks = board.marks.get(up, []) if opts.engrave_marks else []
         hidden = sum(len(board.marks.get(side, [])) for side in (1, -1) if side != up)
         if hidden and opts.engrave_marks:
-            board.notes.append(f"{hidden} mark(s) on its other face are not engraved")
+            board.notes.append(f"{hidden} mark(s) on its other face are not scored")
         tilt = abs(board.frame[2][2])
         prefix = "S" if tilt > 0.98 else ("W" if tilt < 0.02 else "R")
         for piece in _polys(board.final):
@@ -1099,15 +1250,19 @@ def make_parts(boards: list, opts: Options) -> list:
                 edge = hit.boundary.difference(piece.boundary.buffer(0.05))
                 lines.extend(l for l in _lines(edge) if l.length > 0.5)
             items.append((prefix, board, piece, lines, [], up < 0))
-    items.sort(key=lambda it: ("SWRC".index(it[0]), round(float(it[1].centre()[2]), 1),
-                               round(float(it[1].centre()[0]), 1), round(float(it[1].centre()[1]), 1),
-                               it[2].bounds))
+
+    def where(it) -> tuple:
+        c = it[1].centre()
+        return (it[1].level, "SWRC".index(it[0]), round(float(c[2]), 1), round(float(c[0]), 1),
+                round(float(c[1]), 1), it[2].bounds)
+
+    items.sort(key=where)
     counts: dict = {}
     parts = []
-    for prefix, board, shape, lines, slits, mirror in items:
-        counts[prefix] = counts.get(prefix, 0) + 1
-        label = f"{prefix}{counts[prefix]}"
-        board.label = f"{board.label}, {label}" if board.label else label
+    by_level = opts.label_format == "level" or (opts.label_format == "auto" and len(levels) > 1)
+    for order, (prefix, board, shape, lines, slits, mirror) in enumerate(items, 1):
+        key = (board.level if by_level else 0, prefix) if opts.label_format != "number" else ()
+        counts[key] = counts.get(key, 0) + 1
         extras = lines + slits
         if mirror:   # seen from the other face
             shape = affinity.scale(shape, xfact=-1, origin=(0, 0))
@@ -1115,132 +1270,181 @@ def make_parts(boards: list, opts: Options) -> list:
         if board.material.kerf_mm > 0:
             shape = _clean(shape.buffer(board.material.kerf_mm / 2, join_style="mitre"))
             shape = max(_polys(shape), key=lambda p: p.area)
-        shape, extras = _lay_flat(shape, extras)
-        part = Part(label=label, board=board, shape=shape, engrave=extras[:len(lines)],
-                    slits=extras[len(lines):], quantity=board.layers if board.kind == "planar" else 1)
-        _label(part)
+        if opts.rotation == "free":
+            shape, extras = _lay_flat(shape, extras)
+        else:   # the grain: the board keeps its direction (a wall's length along the sheet's width)
+            x0, y0, _, _ = shape.bounds
+            shape = affinity.translate(shape, -x0, -y0)
+            extras = [affinity.translate(e, -x0, -y0) for e in extras]
+        part = Part(label="", board=board, shape=shape, engrave=extras[:len(lines)], slits=extras[len(lines):],
+                    quantity=board.layers if board.kind == "planar" else 1, level=board.level, letter=prefix,
+                    number=counts[key], order=order)
+        part.label = _label_text(part, opts, len(levels))
+        board.label = f"{board.label}, {part.label}" if board.label else part.label
         parts.append(part)
     return parts
 
 
+# --- labels on the sheets ---------------------------------------------------------------------
+
+_MIN_LABEL_MM = 1.5     # a full label lower than this is not legible after engraving
+_MIN_SHORT_MM = 1.2
+
+
+def _fit_label(shape, busy: list, text: str, low: float):
+    """Strokes of ``text`` inside ``shape`` (sheet orientation), clear of ``busy`` lines and of every cut
+    by at least 0.6 mm, as large as fits up to 6 mm; None when it does not fit at ``low`` mm."""
+    clear = shape.buffer(-0.6, join_style="mitre")
+    if busy:
+        clear = clear.difference(unary_union([l.buffer(1.0) for l in busy]))
+    pieces = _polys(_clean(clear))
+    if not pieces:
+        return None
+    ratio = text_width(text, 6.0) / 6.0
+    best = None
+    for piece in sorted(pieces, key=lambda p: -p.area)[:3]:
+        circle = shapely.maximum_inscribed_circle(piece, tolerance=0.1)
+        centre, radius = Point(circle.coords[0]), circle.length
+        height = min(6.0, 1.9 * radius / math.hypot(ratio, 1.0))
+        if best is None or height > best[0]:
+            best = (height, centre, piece)
+        # a long thin part: the text along its length fits better than in the inscribed circle
+        x0, y0, x1, y1 = piece.bounds
+        tall = min(6.0, (y1 - y0) * 0.8, (x1 - x0) * 0.9 / max(ratio, 1e-6))
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        w = text_width(text, tall)
+        if tall > best[0] and piece.contains(shapely.box(cx - w / 2, cy - tall / 2, cx + w / 2, cy + tall / 2)):
+            best = (tall, Point(cx, cy), piece)
+    height, centre, piece = best
+    if height < low:
+        return None
+    width = text_width(text, height)
+    strokes = text_strokes(text, centre.x - width / 2, centre.y - height / 2, height)
+    if not piece.buffer(1e-6).contains(shapely.box(centre.x - width / 2, centre.y - height / 2,
+                                                   centre.x + width / 2, centre.y + height / 2)):
+        return None
+    return strokes
+
+
+def _fit_upright(part, angle: int, text: str, low: float):
+    """The label as large as it fits on the part as placed at ``angle``: reading left to right on the
+    sheet, or bottom to top when the part stands on end and that fits larger. Strokes in the placed
+    part's frame (before its move on the sheet)."""
+    best = None
+    for turn in (0, 90):
+        local = rotate_geom(part.shape, angle - turn)
+        busy = [rotate_geom(l, angle - turn) for l in part.engrave + part.slits]
+        strokes = _fit_label(local, busy, text, low)
+        if strokes is None:
+            continue
+        height = max(float(np.ptp(np.vstack(strokes)[:, 1])), 1e-9)
+        if best is None or height > best[0] * 1.15:
+            best = (height, [rotate_xy(s, turn) for s in strokes])
+    return best[1] if best else None
+
+
+def _off_part_label(p: Placement, text: str, free) -> list | None:
+    """The label engraved on the offcut beside a part too small to carry it, with a leader line that
+    stops 0.6 mm short of the part. Strokes in sheet mm, or None when there is no room nearby."""
+    if free is None or free.is_empty:
+        return None
+    height = 2.0
+    width = text_width(text, height)
+    outline = p.shape
+    x0, y0, x1, y1 = outline.bounds
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    for reach in (1.0, 4.0, 10.0):
+        spots = [(x1 + reach, cy - height / 2), (x0 - reach - width, cy - height / 2), (cx - width / 2, y1 + reach),
+                 (cx - width / 2, y0 - reach - height)]
+        for sx, sy in spots:
+            box = shapely.box(sx - 0.5, sy - 0.5, sx + width + 0.5, sy + height + 0.5)
+            if not free.contains(box):
+                continue
+            strokes = text_strokes(text, sx, sy, height)
+            tx, ty = sx + width / 2, sy + height / 2
+            near = outline.exterior.interpolate(outline.exterior.project(Point(tx, ty)))
+            d = math.hypot(near.x - tx, near.y - ty)
+            if d > 1.4:
+                start = shapely.box(sx, sy, sx + width, sy + height).exterior
+                a = start.interpolate(start.project(near))
+                ux, uy = (near.x - a.x) / max(d, 1e-9), (near.y - a.y) / max(d, 1e-9)
+                end = (near.x - 0.6 * ux, near.y - 0.6 * uy)
+                lead = LineString([(a.x, a.y), end])
+                if lead.length > 0.3 and outline.distance(lead) >= 0.5:
+                    strokes.append(np.asarray(lead.coords))
+            return strokes
+    return None
+
+
+def label_parts(sheets: list, opts: Options, levels: int) -> None:
+    """Every placed part gets its label, upright on the sheet: the full label in the largest clear space
+    of the part, else its number alone, else on the offcut beside it with a leader; else none (it is on
+    the sheet map of the cut list)."""
+    if opts.labels == "off":
+        return
+    for sheet in sheets:
+        cache: dict = {}
+        margin = opts.margin_mm
+        usable = shapely.box(margin * 0.5, margin * 0.5, sheet.size[0] - margin * 0.5, sheet.size[1] - margin * 0.5)
+        taken = unary_union([p.shape.buffer(1.0, join_style="mitre") for p in sheet.placed])
+        free = _clean(usable.difference(taken))
+        for p in sheet.placed:
+            part = p.part
+            text = _label_text(part, opts, levels, sheet.index)
+            key = (id(part), p.angle, text)
+            if key not in cache:
+                strokes, said = _fit_upright(part, p.angle, text, _MIN_LABEL_MM), text
+                if strokes is None:
+                    said = _label_text(part, opts, levels, sheet.index, short=True)
+                    strokes = _fit_upright(part, p.angle, said, _MIN_SHORT_MM) if said != text else None
+                cache[key] = (strokes, said)
+            strokes, said = cache[key]
+            if strokes is not None:
+                p.label_strokes = [s + (p.dx, p.dy) for s in strokes]
+                p.label_text = said
+                if said != text and f"labelled {said} only (too small for {text})" not in part.notes:
+                    part.notes.append(f"labelled {said} only (too small for {text})")
+            else:
+                lead = _off_part_label(p, text, free)
+                if lead is not None:
+                    p.leader = lead
+                    p.label_text = text
+                    used = unary_union([LineString(s).buffer(0.8) for s in lead if len(s) > 1])
+                    free = _clean(free.difference(used))
+                    if "label engraved beside it on the offcut, with a leader" not in part.notes:
+                        part.notes.append("label engraved beside it on the offcut, with a leader")
+                elif "too small for a label: find it on the sheet map of the cut list" not in part.notes:
+                    part.notes.append("too small for a label: find it on the sheet map of the cut list")
+            if p.copy == 1 and not part.label_strokes and p.label_strokes:
+                back = {0: 0, 90: 270, 180: 180, 270: 90}[p.angle % 360]
+                part.label_strokes = [rotate_xy(s - (p.dx, p.dy), back) for s in p.label_strokes]
+
+
 # --- nesting ----------------------------------------------------------------------------------
 
-class _Bin:
-    """Maximal-rectangles packing of one sheet (best short side fit)."""
-
-    def __init__(self, width: float, height: float):
-        self.free = [(0.0, 0.0, width, height)]
-
-    def insert(self, w: float, h: float):
-        best = None
-        for fx, fy, fw, fh in self.free:
-            for turned, (pw, ph) in ((False, (w, h)), (True, (h, w))):
-                if pw <= fw + 1e-9 and ph <= fh + 1e-9:
-                    score = (min(fw - pw, fh - ph), max(fw - pw, fh - ph), fy, fx, turned)
-                    if best is None or score < best[0]:
-                        best = (score, fx, fy, pw, ph, turned)
-        if best is None:
-            return None
-        _, x, y, pw, ph, turned = best
-        split = []
-        for fx, fy, fw, fh in self.free:
-            if x >= fx + fw - 1e-9 or x + pw <= fx + 1e-9 or y >= fy + fh - 1e-9 or y + ph <= fy + 1e-9:
-                split.append((fx, fy, fw, fh))
-                continue
-            if x > fx + 1e-9:
-                split.append((fx, fy, x - fx, fh))
-            if x + pw < fx + fw - 1e-9:
-                split.append((x + pw, fy, fx + fw - (x + pw), fh))
-            if y > fy + 1e-9:
-                split.append((fx, fy, fw, y - fy))
-            if y + ph < fy + fh - 1e-9:
-                split.append((fx, y + ph, fw, fy + fh - (y + ph)))
-        split = list(dict.fromkeys(r for r in split if r[2] > 1e-6 and r[3] > 1e-6))
-        self.free = [r for r in split if not any(
-            o != r and o[0] <= r[0] + 1e-9 and o[1] <= r[1] + 1e-9
-            and o[0] + o[2] >= r[0] + r[2] - 1e-9 and o[1] + o[3] >= r[1] + r[3] - 1e-9 for o in split)]
-        return x, y, turned
-
-
-@dataclass
-class Sheet:
-    material: Material
-    index: int
-    size: tuple
-    oversize: bool = False
-    placed: list = field(default_factory=list)   # (part, x, y, turned)
-    _bin: object = None
-
-    @property
-    def used_share(self) -> float:
-        return sum(p.shape.area for p, *_ in self.placed) / (self.size[0] * self.size[1])
-
-
 def nest(parts: list, opts: Options) -> list:
-    """Sheets per material, each part (and each layer of a laminated one) placed on one."""
-    sheets = []
-    order: dict = {}
-    for part in parts:
-        order.setdefault(part.board.material, []).append(part)
-    gap, margin = opts.spacing_mm, opts.margin_mm
-    for mat, items in order.items():
-        own: list = []
-        copies = [part for part in items for _ in range(part.quantity)]
-        copies.sort(key=lambda p: (-max(p.size), -min(p.size), p.label))
-        usable = (mat.sheet_mm[0] - 2 * margin + gap, mat.sheet_mm[1] - 2 * margin + gap)
-        for part in copies:
-            w, h = part.size[0] + gap, part.size[1] + gap
-            fits = (w <= usable[0] + 1e-9 and h <= usable[1] + 1e-9) or (h <= usable[0] + 1e-9 and w <= usable[1] + 1e-9)
-            if not fits:
-                sheet = Sheet(mat, 0, (part.size[0] + 2 * margin, part.size[1] + 2 * margin), oversize=True)
-                sheet.placed.append((part, 0.0, 0.0, False))
-                own.append(sheet)
-                note = (f"FLAG {part.size[0]:.0f} x {part.size[1]:.0f} mm does not fit a "
-                        f"{mat.sheet_mm[0]:g} x {mat.sheet_mm[1]:g} mm sheet: split the part in the model "
-                        "or use a larger sheet")
-                if note not in part.notes:
-                    part.notes.append(note)
-                continue
-            for sheet in own:
-                spot = None if sheet.oversize else sheet._bin.insert(w, h)
-                if spot:
-                    sheet.placed.append((part, *spot))
-                    break
-            else:
-                sheet = Sheet(mat, 0, tuple(mat.sheet_mm), _bin=_Bin(*usable))
-                sheet.placed.append((part, *sheet._bin.insert(w, h)))
-                own.append(sheet)
-        own.sort(key=lambda s: s.oversize)
-        for k, sheet in enumerate(own, 1):
-            sheet.index = k
-        sheets.extend(own)
+    """Sheets per material, each part (and each layer of a laminated one) placed on one (laser_nest)."""
+    sheets, _ = _nest(parts, opts.margin_mm, opts.spacing_mm, grain=opts.rotation == "grain")
     return sheets
 
 
 def sheet_curves(sheet: Sheet, opts: Options) -> list:
     """Everything on one sheet as (kind, part label, closed, points[n, 2]) in sheet millimetres,
-    in cutting order: engraving, labels, inner cuts, then outlines."""
-    margin = opts.margin_mm
-    rows = {"ENGRAVE": [], "LABEL": [], "INNER": [], "OUTER": []}
-    for part, x, y, turned in sheet.placed:
-        w, h = part.size
-
-        def place(points) -> np.ndarray:
-            xy = np.asarray(points, dtype=float)[:, :2]
-            if turned:
-                xy = np.column_stack((h - xy[:, 1], xy[:, 0]))
-            return xy + (margin + x, margin + y)
-
+    in cutting order: scoring, labels, inner cuts, then outlines."""
+    rows = {"SCORE": [], "LABEL": [], "INNER": [], "OUTER": []}
+    label_kind = "SCORE" if opts.labels == "score" else "LABEL"
+    for p in sheet.placed:
+        part = p.part
         for line in part.engrave:
-            rows["ENGRAVE"].append(("ENGRAVE", part.label, False, place(line.coords)))
-        for stroke in part.label_strokes:
-            rows["LABEL"].append(("LABEL", part.label, False, place(stroke)))
+            rows["SCORE"].append(("SCORE", part.label, False, p.place(line.coords)))
+        for stroke in p.label_strokes + p.leader:
+            rows[label_kind].append((label_kind, part.label, False, np.asarray(stroke, dtype=float)))
         for line in part.slits:
-            rows["INNER"].append(("CUT", part.label, False, place(line.coords)))
+            rows["INNER"].append(("CUT", part.label, False, p.place(line.coords)))
         for hole in part.shape.interiors:
-            rows["INNER"].append(("CUT", part.label, True, place(hole.coords)[:-1]))
-        rows["OUTER"].append(("CUT", part.label, True, place(part.shape.exterior.coords)[:-1]))
-    out = rows["ENGRAVE"] + rows["LABEL"] + rows["INNER"] + rows["OUTER"]
+            rows["INNER"].append(("CUT", part.label, True, p.place(hole.coords)[:-1]))
+        rows["OUTER"].append(("CUT", part.label, True, p.place(part.shape.exterior.coords)[:-1]))
+    out = rows["SCORE"] + rows["LABEL"] + rows["INNER"] + rows["OUTER"]
     w, h = sheet.size
     out.append(("SHEET", "", True, np.array(((0, 0), (w, 0), (w, h), (0, h)), dtype=float)))
     title = sheet_title(sheet)
@@ -1259,7 +1463,15 @@ def sheet_file_stem(sheet: Sheet) -> str:
     return f"{re.sub(r'[^A-Za-z0-9._-]+', '-', sheet.material.name)}_sheet{sheet.index:02d}"
 
 
+def tint(index: int) -> tuple:
+    return TINTS[(index - 1) % len(TINTS)]
+
+
 # --- the job ----------------------------------------------------------------------------------
+
+def _hex(rgb) -> str:
+    return "#%02x%02x%02x" % tuple(rgb)
+
 
 @dataclass
 class Job:
@@ -1270,10 +1482,40 @@ class Job:
     parts: list
     sheets: list
     solid_notes: dict   # solid index -> notes
+    levels: list = field(default_factory=list)     # height of each level (cut size, mm), from the bottom
+    nesting: list = field(default_factory=list)    # what the nesting tried and kept, per material
 
     def used_materials(self) -> list:
         named = {b.material.name for b in self.boards} | {s.material.name for s in self.sheets}
         return [m for m in self.opts.all_materials if m.name in named]
+
+    def colour(self, part: Part) -> tuple:
+        """The pale tint of a part: by level, or by material (opts.colour_by)."""
+        if self.opts.colour_by == "material":
+            names = [m.name for m in self.used_materials()]
+            return tint(1 + names.index(part.board.material.name)) if part.board.material.name in names else tint(1)
+        return tint(part.level)
+
+    def legend(self) -> list:
+        """What the tints mean: [{"key", "name", "colour", "parts"}]."""
+        rows = []
+        if self.opts.colour_by == "material":
+            for k, m in enumerate(self.used_materials(), 1):
+                rows.append({"key": m.name, "name": f"{m.name}", "colour": _hex(tint(k)),
+                             "parts": sum(1 for p in self.parts if p.board.material.name == m.name)})
+            return rows
+        for level in sorted({p.level for p in self.parts}):
+            z = self.levels[level - 1] if 0 < level <= len(self.levels) else None
+            rows.append({"key": f"L{level}", "name": f"Level {level}" + (f" (at {z:.0f} mm)" if z is not None else ""),
+                         "colour": _hex(tint(level)), "parts": sum(1 for p in self.parts if p.level == level)})
+        return rows
+
+    def settings(self, mat: Material) -> dict | None:
+        return laser_settings.suggest(mat.kind, mat.thickness_mm, self.opts.laser_power_w)
+
+    def sheets_of(self, part: Part) -> list:
+        return sorted({(s.material.name, s.index) for s in self.sheets for p in s.placed if p.part is part},
+                      key=lambda k: k[1])
 
     def flags(self) -> list:
         out = []
@@ -1299,14 +1541,30 @@ class Job:
                                 "part": part.label, "fix": note[5:]})
         return out
 
+    def totals(self) -> dict:
+        sheet_area = sum(s.size[0] * s.size[1] for s in self.sheets)
+        parts_area = sum(s.parts_area for s in self.sheets)
+        return {"sheets": len(self.sheets), "sheet_area_m2": round(sheet_area / 1e6, 4),
+                "parts_area_m2": round(parts_area / 1e6, 4), "waste_m2": round((sheet_area - parts_area) / 1e6, 4),
+                "utilisation": round(parts_area / sheet_area, 3) if sheet_area else 0.0}
+
     def decisions(self) -> list:
         """One line per decision taken, in reading order."""
         out = []
+        power = laser_settings.CLASS_NAMES[laser_settings.laser_class(self.opts.laser_power_w)]
         for mat in self.used_materials():
             out.append(f"{mat.name}: {mat.label}, {mat.thickness_mm:g} mm, sheets {mat.sheet_mm[0]:g} x "
                        f"{mat.sheet_mm[1]:g} mm" + (f", kerf {mat.kerf_mm:g} mm" if mat.kerf_mm else ""))
             for note in mat.notes():
                 out.append("  " + note.removeprefix("FLAG "))
+            setting = self.settings(mat)
+            if setting:
+                out.append(f"  start the test grid at ({power}): cut {laser_settings.describe(setting, 'cut')}, "
+                           f"score {laser_settings.describe(setting, 'score')}, "
+                           f"labels {laser_settings.describe(setting, 'engrave')}")
+        if len(self.levels) > 1:
+            out.append(f"{len(self.levels)} levels from the bottom, at "
+                       + ", ".join(f"{z:.0f}" for z in self.levels) + " mm (cut size): parts are numbered per level")
         for solid in self.solids:
             mine = [b for b in self.boards if b.solid is solid]
             labels = ", ".join(b.label for b in mine if b.label)
@@ -1322,6 +1580,15 @@ class Job:
             if win.label and lose.label:
                 verb = "overlaps and is cut out of" if how == "overlap" else "stops at"
                 out.append(f"joint: {lose.label} {verb} {win.label} ({how})")
+        for row in self.nesting:
+            extra = []
+            if row["pairs"]:
+                extra.append(f"{row['pairs']} pair(s) of parts turned into each other")
+            if row["in_openings"]:
+                extra.append(f"{row['in_openings']} part(s) packed inside openings")
+            out.append(f"nesting {row['material']}: kept {row['kept']} of {row['tried']} packings"
+                       + (" (" + ", ".join(extra) + ")" if extra else "")
+                       + (", rotation locked to the grain" if self.opts.rotation == "grain" else ""))
         for part in self.parts:
             for note in part.notes:
                 out.append(f"  {part.label}: " + note.removeprefix("FLAG "))
@@ -1332,24 +1599,39 @@ class Job:
         for part in self.parts:
             board = part.board
             parts.append({
-                "label": part.label, "object_id": board.solid.id, "object": board.solid.title,
+                "label": part.label, "order": part.order, "level": part.level, "element": part.element,
+                "object_id": board.solid.id, "object": board.solid.title,
                 "material": board.material.name, "kind": board.kind,
                 "size_mm": [round(v, 2) for v in part.size], "quantity": part.quantity,
+                "sheets": [k for _, k in self.sheets_of(part)],
                 "sheet_thickness_mm": board.material.thickness_mm,
                 "modelled_thickness_mm": round(board.modelled, 3) if board.kind == "planar" else None,
+                "area_mm2": round(part.shape.area, 1),
                 "openings": len(part.shape.interiors), "engraved_marks": len(part.engrave),
                 "hinge_cuts": len(part.slits)})
         sheets = [{"material": s.material.name, "sheet": s.index, "size_mm": [round(v, 1) for v in s.size],
-                   "oversize": s.oversize, "used": round(s.used_share, 3),
-                   "parts": sorted({p.label for p, *_ in s.placed})} for s in self.sheets]
-        materials = [{"name": m.name, "type": m.kind, "thickness_mm": m.thickness_mm,
-                      "sheet_mm": [round(v, 1) for v in m.sheet_mm], "kerf_mm": m.kerf_mm,
-                      "typical_kerf_mm": m.typical_kerf_mm,
-                      "sheets": sum(1 for s in self.sheets if s.material.name == m.name)}
-                     for m in self.used_materials()]
+                   "oversize": s.oversize, "used": round(s.used_share, 3), "parts_area_mm2": round(s.parts_area, 1),
+                   "parts": s.labels} for s in self.sheets]
+        materials = []
+        for m in self.used_materials():
+            own = [s for s in self.sheets if s.material.name == m.name]
+            area = sum(s.size[0] * s.size[1] for s in own)
+            used = sum(s.parts_area for s in own)
+            materials.append({"name": m.name, "type": m.kind, "thickness_mm": m.thickness_mm,
+                              "sheet_mm": [round(v, 1) for v in m.sheet_mm], "kerf_mm": m.kerf_mm,
+                              "typical_kerf_mm": m.typical_kerf_mm, "sheets": len(own),
+                              "parts": sum(p.quantity for p in self.parts if p.board.material.name == m.name),
+                              "utilisation": round(used / area, 3) if area else 0.0,
+                              "settings": self.settings(m)})
         return {"materials": materials, "parts": parts, "sheets": sheets, "joints": len(self.joints),
-                "flags": self.flags(),
-                "decisions": self.decisions(), "scale_hint": self.scale_hint()}
+                "totals": self.totals(), "legend": self.legend(), "colour_by": self.opts.colour_by,
+                "levels_mm": [round(z, 2) for z in self.levels], "nesting": self.nesting,
+                "laser": {"power_w": self.opts.laser_power_w,
+                          "class": laser_settings.CLASS_NAMES[laser_settings.laser_class(self.opts.laser_power_w)],
+                          "caveat": laser_settings.CAVEAT, "safety": laser_settings.SAFETY},
+                "labels": self.opts.labels,
+                "layers": {k: {"colour": _hex(COLOURS[k]), "process": PROCESS[k]} for k in KINDS},
+                "flags": self.flags(), "decisions": self.decisions(), "scale_hint": self.scale_hint()}
 
     def scale_hint(self) -> str | None:
         """When most solids are far too thick, the model is probably at full size."""
@@ -1358,6 +1640,26 @@ class Job:
             return None
         return ("Most solids are far thicker than the sheet. If the model is drawn at full size, pass the "
                 "model scale (scale=100 for a 1:100 model).")
+
+    def sheet_maps(self, max_points: int = 40000) -> list:
+        """Each sheet for a thumbnail: its size and every part's outline (simplified, SVG path data with y
+        up), label and tint. Coarser when there are many points."""
+        total = sum(len(p.part.shape.exterior.coords) + sum(len(h.coords) for h in p.part.shape.interiors)
+                    for s in self.sheets for p in s.placed)
+        tolerance = 0.3 if total < max_points else 0.3 * total / max_points
+        out = []
+        for s in self.sheets:
+            rows = []
+            for p in s.placed:
+                shape = p.shape.simplify(tolerance)
+                rings = [shape.exterior] + list(shape.interiors) if shape.geom_type == "Polygon" else []
+                d = " ".join("M" + " ".join(f"{x:.1f},{y:.1f}" for x, y in list(r.coords)[:-1]) + "Z" for r in rings)
+                c = p.shape.representative_point()
+                rows.append({"label": p.part.label, "level": p.part.level, "colour": _hex(self.colour(p.part)),
+                             "d": d, "at": [round(c.x, 1), round(c.y, 1)]})
+            out.append({"material": s.material.name, "sheet": s.index, "size_mm": [round(v, 1) for v in s.size],
+                        "used": round(s.used_share, 3), "parts": rows})
+        return out
 
 
 def prepare(data: dict, opts: Options | None = None) -> Job:
@@ -1374,26 +1676,32 @@ def prepare(data: dict, opts: Options | None = None) -> Job:
             notes[solid.index] = solid_notes
     joints = resolve_joints(boards, opts)
     add_marks(boards, joints)
-    parts = make_parts(boards, opts)
-    sheets = nest(parts, opts)
+    levels = assign_levels(boards)
+    parts = make_parts(boards, opts, levels)
+    sheets, report = _nest(parts, opts.margin_mm, opts.spacing_mm, grain=opts.rotation == "grain")
+    label_parts(sheets, opts, len(levels))
     return Job(opts=opts, solids=solids, boards=boards, joints=joints, parts=parts, sheets=sheets,
-               solid_notes=notes)
+               solid_notes=notes, levels=levels, nesting=report)
 
 
 # --- files ------------------------------------------------------------------------------------
 
 def write_dxf(sheet: Sheet, opts: Options, path: Path) -> None:
-    """One sheet as DXF in millimetres: layers CUT (red), ENGRAVE (blue), LABEL (green), SHEET."""
+    """One sheet as DXF in millimetres: layers CUT (red), SCORE (blue), LABEL (black), SHEET (grey)."""
     import ezdxf
     from ezdxf import units
 
     doc = ezdxf.new("R2010")
     doc.units = units.MM
     for kind in KINDS:
-        doc.layers.add(kind, color=DXF_COLOURS[kind])
+        layer = doc.layers.add(kind, color=DXF_COLOURS[kind])
+        layer.rgb = COLOURS[kind]
     space = doc.modelspace()
     for kind, _label, closed, pts in sheet_curves(sheet, opts):
-        space.add_lwpolyline([(float(x), float(y)) for x, y in pts], close=closed, dxfattribs={"layer": kind})
+        # the true colour on every curve too: LightBurn makes its layers from the curves' colours
+        space.add_lwpolyline([(float(x), float(y)) for x, y in pts], close=closed,
+                             dxfattribs={"layer": kind, "color": DXF_COLOURS[kind],
+                                         "true_color": ezdxf.rgb2int(COLOURS[kind])})
     doc.saveas(str(path))
 
 
@@ -1416,7 +1724,8 @@ def write_svg(sheet: Sheet, opts: Options, path: Path) -> None:
 
 
 def write_files(job: Job, folder: Path) -> list:
-    """DXF and SVG of every sheet in ``folder``; returns the paths written."""
+    """DXF and SVG of every sheet in ``folder``; returns the paths written. The cut list and the sheet
+    labels are ``write_docs``."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     out = []
@@ -1426,6 +1735,14 @@ def write_files(job: Job, folder: Path) -> list:
         write_svg(sheet, job.opts, folder / f"{stem}.svg")
         out.extend((str(folder / f"{stem}.dxf"), str(folder / f"{stem}.svg")))
     return out
+
+
+def write_docs(job: Job, folder: Path) -> dict:
+    """The cut list (cut_list.html to print, cut_list.csv) and a label and a map per sheet (laser_docs)."""
+    from almond_mcp.manufacture import laser_docs
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    return laser_docs.write_docs(job, folder, {id(s): sheet_file_stem(s) for s in job.sheets})
 
 
 # --- Rhino scripts ----------------------------------------------------------------------------
@@ -1639,10 +1956,14 @@ def write_bake_file(path: Path, job: Job, bbox_mm: list, assembly: bool = True) 
     scale = job.opts.scale
     solids = 0
     if assembly:
+        colours = {}
+        for part in job.parts:
+            colours.setdefault(id(part.board), job.colour(part))
         for board in job.boards:
             shape = board.real_profile
             if shape is None or shape.is_empty:
                 continue
+            colour = ",".join(str(v) for v in colours.get(id(board), COLOURS["ASSEMBLY"]))
             frame = board.frame
             origin = frame[2] * board.a_lo * scale + shift
             for piece in _polys(shape):
@@ -1652,8 +1973,16 @@ def write_bake_file(path: Path, job: Job, bbox_mm: list, assembly: bool = True) 
                     ",".join(f"{v:.4f}" for v in origin), ",".join(f"{v:.6f}" for v in frame[0]),
                     ",".join(f"{v:.6f}" for v in frame[1]), ",".join(f"{v:.6f}" for v in frame[2]),
                     f"{(board.a_hi - board.a_lo) * scale:.4f}",
-                    "|".join(_row_points(loop * scale) for loop in loops))))
+                    "|".join(_row_points(loop * scale) for loop in loops), colour)))
                 solids += 1
+        # what the tints mean, as dots under the assembly
+        step = 0.06 * gap + 6.0
+        first = job.used_materials()[0].name if job.used_materials() else "board"
+        for k, row in enumerate(job.legend()):
+            at = np.array((x0, y0 - 0.35 * gap - k * step, z0)) + shift
+            rgb = ",".join(str(int(row["colour"][i:i + 2], 16)) for i in (1, 3, 5))
+            rows.append("L\t" + "\t".join((first, f"{row['name']} - {row['parts']} parts",
+                                            ",".join(f"{v:.4f}" for v in at), rgb)))
     Path(path).write_text("\n".join(rows) + "\n", encoding="utf-8")
     return {"sheets_origin_mm": [round(x0, 2), round(top - tallest, 2), round(z0, 2)],
             "assembly_offset_mm": [round(v, 2) for v in shift] if assembly else None,
@@ -1668,8 +1997,9 @@ using Rhino.Geometry;
 using Rhino.DocObjects;
 
 // Almond laser cut, step 3 (almond_mcp/manufacture/laser_cut.py): adds the nested sheets (cut size) and the 3D
-// copy of the cut boards (model size) on @@ROOT@@::<material>::CUT / ENGRAVE / LABEL / SHEET /
-// ASSEMBLY layers, one group per part. Replaces the earlier laser output when asked.
+// copy of the cut boards (model size, tinted by level or material, with a legend of dots) on
+// @@ROOT@@::<material>::CUT / SCORE / LABEL / SHEET / ASSEMBLY layers, one group per part. Replaces the
+// earlier laser output when asked.
 public class Script
 {
     static int Layer(RhinoDoc doc, string material, string kind, int r, int g, int b)
@@ -1721,13 +2051,13 @@ public class Script
         var colours = new Dictionary<string, int[]> { @@COLOURS@@ };
         var layers = new Dictionary<string, int>();
         var groups = new Dictionary<string, int>();
-        int curves = 0, solids = 0, failed = 0;
+        int curves = 0, solids = 0, failed = 0, dots = 0;
         var box = BoundingBox.Empty;
         foreach (var line in System.IO.File.ReadAllLines(@"@@IN@@"))
         {
             var f = line.Split('\t');
             if (f.Length < 2) continue;
-            string kind = f[0] == "B" ? "ASSEMBLY" : f[2];
+            string kind = f[0] == "B" || f[0] == "L" ? "ASSEMBLY" : f[2];
             string key = f[1] + "|" + kind;
             if (!layers.ContainsKey(key))
             {
@@ -1754,11 +2084,27 @@ public class Script
                 var id = doc.Objects.AddPolyline(pts, a);
                 if (id != Guid.Empty) { curves++; foreach (var p in pts) box.Union(p); }
             }
+            else if (f[0] == "L" && f.Length >= 5)
+            {
+                var rgb = f[4].Split(',');
+                a.ColorSource = ObjectColorSource.ColorFromObject;
+                a.ObjectColor = System.Drawing.Color.FromArgb(int.Parse(rgb[0], inv), int.Parse(rgb[1], inv), int.Parse(rgb[2], inv));
+                a.SetUserString("almond:laser_legend", f[2]);
+                var at = Vec(f[3], inv) * k;
+                if (doc.Objects.AddTextDot(f[2], new Point3d(at.X, at.Y, at.Z), a) != Guid.Empty) dots++;
+            }
             else if (f[0] == "B" && f.Length >= 10)
             {
                 a.Name = f[2];
                 a.SetUserString("almond:laser_part", f[2]);
                 a.SetUserString("almond:laser_source", f[3]);
+                if (f.Length >= 11)
+                {
+                    // the board's tint (by level or material), so the assembly shows which board is which
+                    var rgb = f[10].Split(',');
+                    a.ColorSource = ObjectColorSource.ColorFromObject;
+                    a.ObjectColor = System.Drawing.Color.FromArgb(int.Parse(rgb[0], inv), int.Parse(rgb[1], inv), int.Parse(rgb[2], inv));
+                }
                 var o = Vec(f[4], inv) * k;
                 var plane = new Plane(new Point3d(o.X, o.Y, o.Z), Vec(f[5], inv), Vec(f[6], inv));
                 var n = Vec(f[7], inv);
@@ -1799,7 +2145,7 @@ public class Script
             ? "[" + string.Join(",", new[] { box.Min.X, box.Min.Y, box.Min.Z, box.Max.X, box.Max.Y, box.Max.Z }.Select(v => v.ToString("0.####", inv))) + "]"
             : "null";
         System.IO.File.WriteAllText(@"@@REPORT@@", "{\"curves\":" + curves + ",\"solids\":" + solids
-            + ",\"failed_solids\":" + failed + ",\"replaced\":" + deleted + ",\"sheets_bbox\":" + bb + "}");
+            + ",\"failed_solids\":" + failed + ",\"legend\":" + dots + ",\"replaced\":" + deleted + ",\"sheets_bbox\":" + bb + "}");
         doc.Views.Redraw();
         return new List<Guid>();
     }
@@ -1825,14 +2171,17 @@ def bake_script(in_path: str, report_path: str, run_id: str, z_mm: float = 0.0, 
 PROTOCOL = 1   # of the ``almond-mcp laser`` conversation with the Rhino command
 _REQUEST = ("guids", "material", "thickness_mm", "scale", "sheet_width_mm", "sheet_height_mm", "spacing_mm", "kerf_mm",
             "materials", "max_layers", "living_hinges", "engrave_marks", "assembly_preview", "add_to_rhino",
-            "replace", "output_dir")
+            "replace", "output_dir", "labels", "label_format", "label_prefix", "label_sheet_number", "rotation",
+            "laser_power_w", "colour_by", "sheet_maps")
 
 
 def run(execute, *, guids: list | None = None, material: str = "board", thickness_mm: float = 3.0, scale: float = 1.0,
         sheet_width_mm: float = 600.0, sheet_height_mm: float = 300.0, spacing_mm: float = 2.0,
         kerf_mm: float = 0.0, materials: list | None = None, max_layers: int = 4, living_hinges: bool = True,
         engrave_marks: bool = True, assembly_preview: bool = True, add_to_rhino: bool = True,
-        replace: bool = True, output_dir: str = "") -> dict:
+        replace: bool = True, output_dir: str = "", labels: str = "engrave", label_format: str = "auto",
+        label_prefix: str = "", label_sheet_number: bool = False, rotation: str = "free",
+        laser_power_w: float = 60.0, colour_by: str = "level", sheet_maps: bool = False) -> dict:
     """Export, prepare, write the files and add the sheets to Rhino; returns the reply.
 
     ``execute(script, what)`` runs one C# script in Rhino and returns its result
@@ -1847,7 +2196,9 @@ def run(execute, *, guids: list | None = None, material: str = "board", thicknes
         opts = options(thickness_mm=thickness_mm, scale=scale, sheet_width_mm=sheet_width_mm,
                        sheet_height_mm=sheet_height_mm, spacing_mm=spacing_mm, kerf_mm=kerf_mm,
                        max_layers=max_layers, living_hinges=living_hinges, engrave_marks=engrave_marks,
-                       materials=materials, material=material)
+                       materials=materials, material=material, labels=labels, label_format=label_format,
+                       label_prefix=label_prefix, label_sheet_number=label_sheet_number, rotation=rotation,
+                       laser_power_w=laser_power_w, colour_by=colour_by)
         if guids is not None and not isinstance(guids, (list, tuple)):
             raise ValueError("guids must be a list.")
         if not isinstance(output_dir, str):
@@ -1881,6 +2232,7 @@ def run(execute, *, guids: list | None = None, material: str = "board", thicknes
             folder = Path(output_dir) if output_dir.strip() else (
                 paths.user_data_dir() / "laser" / datetime.now().strftime("%Y%m%d-%H%M%S"))
             files = write_files(job, folder)
+            docs = write_docs(job, folder)
             report_file = folder / "laser_report.json"
             report_file.write_text(json.dumps(summary, indent=1), encoding="utf-8")
         except OSError as exc:
@@ -1911,6 +2263,12 @@ def run(execute, *, guids: list | None = None, material: str = "board", thicknes
         "pieces_to_cut": sum(p.quantity for p in job.parts),
         "materials": summary["materials"],
         "sheets": summary["sheets"],
+        "totals": summary["totals"],
+        "legend": summary["legend"],
+        "colour_by": summary["colour_by"],
+        "laser": summary["laser"],
+        "labels": summary["labels"],
+        "layers": summary["layers"],
         "joints": summary["joints"],
         "flags": summary["flags"],
         "decisions": summary["decisions"][:limit],
@@ -1920,18 +2278,22 @@ def run(execute, *, guids: list | None = None, material: str = "board", thicknes
         "folder": str(folder),
         "files": files,
         "report": str(report_file),
+        "cut_list": docs,
     }
+    if sheet_maps:
+        reply["sheet_maps"] = job.sheet_maps()
     if len(summary["decisions"]) > limit or len(summary["parts"]) > limit:
         reply["truncated"] = f"The full part list and every decision are in {report_file}."
     if summary["scale_hint"]:
         reply["scale_hint"] = summary["scale_hint"]
     if baked is not None:
         reply["rhino"] = {
-            "layers": f"{LAYER_ROOT}::<material>::CUT / ENGRAVE / LABEL / SHEET"
+            "layers": f"{LAYER_ROOT}::<material>::CUT / SCORE / LABEL / SHEET"
                       + (" / ASSEMBLY" if assembly_preview else ""),
             "curves_added": baked.get("curves"),
             "assembly_solids": baked.get("solids"),
             "assembly_solids_failed": baked.get("failed_solids") or 0,
+            "legend_dots": baked.get("legend") or 0,
             "replaced_objects": baked.get("replaced"),
             "sheets_bbox": baked.get("sheets_bbox"),
             "assembly_offset_mm": placed["assembly_offset_mm"],

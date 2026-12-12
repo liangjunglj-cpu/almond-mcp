@@ -4145,6 +4145,13 @@ def prepare_laser_cut(
     add_to_rhino: bool = True,
     replace: bool = True,
     output_dir: str = "",
+    labels: str = "engrave",
+    label_format: str = "auto",
+    label_prefix: str = "",
+    label_sheet_number: bool = False,
+    rotation: str = "free",
+    laser_power_w: float = 60.0,
+    colour_by: str = "level",
 ) -> str:
     """
     Turns the selected Rhino solids into laser-cut sheets, with no layer setup
@@ -4165,13 +4172,28 @@ def prepare_laser_cut(
       - an evenly thick curved wall is unrolled flat with living-hinge cuts,
         closer together where the bend is tighter (a rule of thumb: try it on
         an offcut);
-      - parts are labelled S (slab), W (wall), R (roof/ramp), C (curved).
+      - parts are organised by storey: levels are found from the floor
+        slabs (stair treads and shelves do not count), and parts are
+        numbered in assembly order per level and type: L1-S01 (slab),
+        L1-W03 (wall), L3-R01 (roof or ramp), L1-C01 (curved); a model
+        without storeys keeps S1, W1 ...;
+      - parts are nested per material: several packing orders are tried
+        and the fewest sheets kept, gables and other part-empty shapes are
+        paired head to tail, and small parts are packed into window and
+        door openings of larger ones;
+      - a printable cut list (cut_list.html, cut_list.csv) lists the boards
+        to buy (type, thickness, sheet size, number of sheets), every part
+        (label, size, level, sheet) and a tinted map of each sheet, and a
+        100 x 70 mm label per sheet to tape on the board, with the laser
+        settings to start a test grid from.
     Whatever cannot be made into a part is listed in "flags" with what to
     change in the model (meshes, open surfaces, double curvature, blocks too
     thick, parts larger than the sheet). Read the flags to the user.
 
-    In Rhino the result is on ALMOND-LASER::<material>::CUT (red), ENGRAVE
-    (blue), LABEL (green) and SHEET layers, laid out in front of the model at
+    In Rhino and in the files the processes are LightBurn's palette colours:
+    CUT red (through), SCORE blue (where parts land), LABEL black (labels,
+    vector engrave), SHEET grey (not output). In Rhino they are on
+    ALMOND-LASER::<material>::CUT / SCORE / LABEL / SHEET layers, laid out in front of the model at
     cut size, one group per part, plus a 3D copy of the cut boards beside the
     model on ::ASSEMBLY to check how they go together. The model itself is
     not changed.
@@ -4200,12 +4222,27 @@ def prepare_laser_cut(
         max_layers: thickest board to laminate, in sheets. Thicker solids
             are flagged.
         living_hinges: add the hinge cuts to unrolled curved walls.
-        engrave_marks: engrave where other boards land.
+        engrave_marks: score (blue SCORE layer) where other boards land.
         assembly_preview: add the 3D copy of the cut boards.
         add_to_rhino: false writes the files and the report only.
         replace: delete the earlier laser output in the document first.
-        output_dir: folder for the DXF, SVG and laser_report.json files;
-            default: a new folder in the Almond data directory.
+        output_dir: folder for the DXF, SVG, cut list and laser_report.json
+            files; default: a new folder in the Almond data directory.
+        labels: "engrave" (labels on the LABEL layer), "score" (on the
+            SCORE layer with the marks: one setting fewer) or "off".
+        label_format: "auto" (by level when the model has storeys, else by
+            type), "level" (L1-W03), "type" (W3) or "number" (1, 2, 3 in
+            assembly order).
+        label_prefix: up to 6 letters or digits before every label (a
+            building or model name, "A-").
+        label_sheet_number: add the sheet number to each label (L1-W03/2).
+        rotation: "free" (parts turn to pack best) or "grain" (parts keep
+            their direction, a wall's length along the sheet: plywood grain).
+        laser_power_w: the laser tube's power; the suggested settings are
+            for the 40 W, 60 W or 100 W class nearest below. They are starting
+            points for a test grid, not tested settings: say so.
+        colour_by: tint the assembly, sheet maps and cut list by "level" or
+            "material".
     """
     def execute(script: str, _what: str) -> dict:
         try:
@@ -4218,11 +4255,15 @@ def prepare_laser_cut(
         execute, guids=guids, material=material, thickness_mm=thickness_mm, scale=scale, sheet_width_mm=sheet_width_mm,
         sheet_height_mm=sheet_height_mm, spacing_mm=spacing_mm, kerf_mm=kerf_mm, materials=materials,
         max_layers=max_layers, living_hinges=living_hinges, engrave_marks=engrave_marks,
-        assembly_preview=assembly_preview, add_to_rhino=add_to_rhino, replace=replace, output_dir=output_dir)
+        assembly_preview=assembly_preview, add_to_rhino=add_to_rhino, replace=replace, output_dir=output_dir,
+        labels=labels, label_format=label_format, label_prefix=label_prefix, label_sheet_number=label_sheet_number,
+        rotation=rotation, laser_power_w=laser_power_w, colour_by=colour_by)
     if reply["status"] == "success":
         reply["next_step"] = ("Tell the user every flag and what to change. The DXF/SVG files are in millimetres: "
-                              "CUT is cut through, ENGRAVE and LABEL are scored. Living hinges are a rule of thumb; "
-                              "cut one on an offcut first.")
+                              "CUT (red) is cut through, SCORE (blue) and LABEL (black) are light vector lines. "
+                              "Point them to cut_list.html (print it; the last page has a label per sheet). The "
+                              "laser settings are starting points for a test grid on an offcut, not tested "
+                              "settings. Living hinges are a rule of thumb; cut one on an offcut first.")
     return json.dumps(reply)
 
 
