@@ -52,7 +52,10 @@ def test_climate_and_setpoints(temperate):
     assert 18 < sp["heating_setpoint_c"] < sp["cooling_setpoint_c"] < 30
     out = io.StringIO()
     panel.main(io.StringIO(json.dumps({"action": "setpoints", "met": 9})), out)
-    assert json.loads(out.getvalue())["status"] == "error"
+    bad = json.loads(out.getvalue())
+    assert bad["status"] == "error"
+    # the panel shows the message as it is: a sentence, without the Python class name in front
+    assert not bad["message"].startswith("ValueError") and bad["message"][0].isupper() and bad["message"].endswith(".")
 
 
 def test_panel_thermal_settings_reach_the_rooms(temperate):

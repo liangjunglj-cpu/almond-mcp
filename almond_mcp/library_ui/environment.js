@@ -73,7 +73,8 @@ async function loadCatalogue(){
   try{
     const r=await fetch('/api/environment');if(!r.ok)throw new Error(r.status);
     cat=await r.json();
-  }catch(e){message('The environment catalogue could not load: '+e.message,'error');return;}
+  }catch(e){message(`The list of room uses and constructions could not load (${e.message}). Your model is unchanged. `+
+    'Reload Almond with ↻ at the top of the panel; if it happens again, restart Rhino.','error');return;}
   el('env-room-use').replaceChildren(...Object.keys(cat.uses).map(u=>option(u,u[0].toUpperCase()+u.slice(1))));
   el('env-room-set').append(...cat.sets.map(s=>option(s.id,s.name)));
   el('env-pack').append(...cat.packs.map(p=>option(p.pack,{sg_bca:'Singapore · ETTV / RETV',uk_adl_2021:'England · Approved Document L',de_banz_2020:'Germany · age-band U-values',eu_hotmaps:'EU · stock U-values'}[p.pack]||p.pack)));
@@ -95,7 +96,7 @@ function checklist(){
   el('env-checklist').replaceChildren(...items.map(i=>{
     const n=document.createElement('li');n.dataset.state=i.ok?'ok':i.optional?'info':'need';
     const ic=document.createElement('span');ic.className='ck-icon';ic.setAttribute('aria-hidden','true');n.append(ic,i.label);
-    n.tabIndex=0;n.addEventListener('click',()=>showTab(i.tab));return n;}));
+    n.tabIndex=0;n.addEventListener('click',()=>showTab(i.tab));n.addEventListener('keydown',e=>{if(e.key==='Enter')showTab(i.tab);});return n;}));
   el('etab-site').querySelector('.tab-need').hidden=items[0].ok;
   el('etab-rooms').querySelector('.tab-need').hidden=items[1].ok;
   el('env-run').disabled=busy||!items[0].ok||!items[1].ok||!native;
@@ -110,6 +111,24 @@ function request(action,input={}){
   location.href='/almond-action/'+token+'/environment/'+action+'?data='+encodeURIComponent(JSON.stringify(input));
 }
 function num(id){const v=el(id).value.trim();return v===''?null:Number(v);}
+// A number outside its field's limits is said beside the run, by its label, and not sent: the engine would answer
+// with its own parameter name. Blank stays allowed (the room use or the default decides); settings of another
+// study, hidden here, are not checked.
+function badNumber(inputs){
+  for(const n of inputs){
+    if(n.type!=='number'||n.closest('[data-for][hidden],[data-when][hidden],#env-light-steps-row[hidden]'))continue;
+    const raw=n.value.trim(),v=Number(raw),lo=n.min===''?-Infinity:Number(n.min),hi=n.max===''?Infinity:Number(n.max);
+    if(!n.validity.badInput&&(raw===''||Number.isFinite(v)&&v>=lo&&v<=hi))continue;
+    const label=n.closest('label'),unit=label?.querySelector('.unit-label')?.textContent.split(' · ')[0].trim();
+    const name=(n.getAttribute('aria-label')||label?.firstChild?.textContent||'This value').trim()+(unit?` (${unit})`:'');
+    message(`${name} must be a number from ${n.min} to ${n.max}.`,'error');
+    const pane=n.closest('[data-epane]');if(pane&&pane.hidden)showTab(pane.dataset.epane);
+    for(let d=n.closest('details');d;d=d.parentElement.closest('details'))d.open=true;
+    n.focus();return true;
+  }
+  return false;
+}
+const numbers=sel=>[...document.querySelectorAll(sel)];
 function season(prefix){                                   // [from, to] selects -> month list (wrapping the year end), null = all year
   const a=Number(el(prefix+'-0').value),b=Number(el(prefix+'-1').value);
   if(!a||!b)return null;
@@ -143,17 +162,21 @@ document.querySelectorAll('[data-env]').forEach(b=>b.addEventListener('click',()
   const a=b.dataset.env;
   if(a==='define_room'){
     if(!el('env-room-name').value.trim()){message('Name the room first.','error');el('env-room-name').focus();return;}
+    if(badNumber(numbers('#epane-rooms input')))return;
     request(a,{name:el('env-room-name').value.trim(),use:el('env-room-use').value,construction_set:el('env-room-set').value,
       height_m:el('env-room-height').value,heating_setpoint_c:el('env-room-heat').value,cooling_setpoint_c:el('env-room-cool').value});
   }else if(a==='assign'){
     if(!el('env-construction').value){message('Pick a construction.','error');return;}
     request(a,{construction:el('env-construction').value});
   }else if(a==='run'){
+    if(badNumber(numbers('#epane-study input')))return;
     request('run',{study:el('env-study').value,settings:settings(),envelope_pack:el('env-pack').value,pack_options:packOptions()});
   }else if(a==='shadows'){
     if(!state.epw){message('Choose a weather file first.','error');return;}
+    if(badNumber([el('env-sun-day')]))return;
     request('run',{study:'shadows',settings:shadowSettings()});
   }else if(a==='setpoints'){
+    if(badNumber(['env-pmv-met','env-pmv-clo-w','env-pmv-clo-s'].map(el)))return;
     request(a,{met:el('env-pmv-met').value,clo_heating:el('env-pmv-clo-w').value,clo_cooling:el('env-pmv-clo-s').value,category:el('env-pmv-cat').value});
   }else if(a==='open_folder'){
     const id=b.dataset.run==='climate'?state.climate?.run_id:state.result?.run_id;
@@ -162,7 +185,7 @@ document.querySelectorAll('[data-env]').forEach(b=>b.addEventListener('click',()
   else if(a==='compare'){
     if(!state.cases.length){message('Keep a result as a case first.','error');return;}
     request(a,{cases:state.cases.map(c=>({name:c.name,run_id:c.run_id})),room:el('env-compare-room').value});
-  }else if(a==='clear_cases'){state.cases=[];store('almond-env-cases',[]);showCases();}
+  }else if(a==='clear_cases')forget(state.cases.map((_,i)=>i));
   else request(a,{});
 }));
 // Tutorial model (BETA): a button in each simulation workspace; the reply comes back on this channel.
@@ -288,15 +311,35 @@ function keepCase(){
   if(state.cases.some(c=>c.name===name)){message(`A case is already called ${name}.`,'error');return;}
   if(state.cases.length>=12){message('At most 12 cases: forget one first.','error');return;}
   state.cases.push({name,run_id:r.run_id,study:r.study,label:r.label||'',kept:new Date().toLocaleString()});
-  store('almond-env-cases',state.cases);showCases();message(`Kept as case ${name}.`,'ok');
+  forgotten=null;store('almond-env-cases',state.cases);showCases();message(`Kept as case ${name}.`,'ok');
 }
+// Forgetting a case (or all of them) takes one click and can be undone until the next case is kept: the run
+// folders stay on disk, only this list changes.
+let forgotten=null;
+function forget(indices){
+  if(!indices.length)return;
+  forgotten=state.cases.slice();
+  state.cases=state.cases.filter((_,i)=>!indices.includes(i));
+  store('almond-env-cases',state.cases);showCases();
+  const n=indices.length;
+  el('env-cases-undo').firstElementChild.textContent=n===1?`Forgot case ${forgotten[indices[0]].name}.`:`Forgot ${n} cases.`;
+  el('env-cases-undo').hidden=false;
+}
+el('env-cases-undo').querySelector('[data-env-undo]').addEventListener('click',()=>{
+  if(!forgotten)return;
+  state.cases=forgotten;forgotten=null;store('almond-env-cases',state.cases);showCases();
+  message('Cases restored.','ok');
+});
 function showCases(){
+  if(!forgotten)el('env-cases-undo').hidden=true;
   el('env-cases-empty').hidden=!!state.cases.length;
   el('env-case-table').hidden=!state.cases.length;
+  document.querySelector('[data-env="clear_cases"]').disabled=!state.cases.length;
   el('env-case-table').tBodies[0].replaceChildren(...state.cases.map((c,i)=>{
     const tr=cells(document.createElement('tr'),[c.name,STUDY_NAMES[c.study]||c.study,c.kept]);
     const td=document.createElement('td'),b=document.createElement('button');b.type='button';b.className='env-link';b.textContent='Forget';
-    b.addEventListener('click',()=>{state.cases.splice(i,1);store('almond-env-cases',state.cases);showCases();});td.append(b);tr.append(td);return tr;}));
+    b.setAttribute('aria-label',`Forget case ${c.name}`);
+    b.addEventListener('click',()=>forget([i]));td.append(b);tr.append(td);return tr;}));
 }
 function showCompare(p){
   const t=el('env-compare-table');t.hidden=false;
@@ -340,5 +383,7 @@ window.almondEnvironmentReceive=p=>{
 for(const id of ['env-sun-month','env-sl-month'])monthSelect(id,'',id==='env-sun-month'?'3':'3');
 for(const [k,a,b] of [['heat','',''],['cool','',''],['vent','',''],['nv','',''],['comfort','','']]){monthSelect(`env-m-${k}-0`,'All year',a);monthSelect(`env-m-${k}-1`,'—',b);}
 state.cases=recall('almond-env-cases',[]).filter(c=>c&&c.run_id&&c.name);showCases();toggles();
-if(native)el('env-native-note').hidden=true;
+// the status line is never blank: it says what to do first, as the other workspaces do
+if(native){el('env-native-note').hidden=true;message('Choose a weather file and check the rooms, then pick a study and run it.','idle');}
+else message('Open AlmondEnvironment in Rhino to use this workspace with your model.','info');
 loadCatalogue();

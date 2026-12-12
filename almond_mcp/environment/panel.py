@@ -411,7 +411,12 @@ def main(stdin=None, stdout=None) -> int:
             from pathlib import Path
             Path(req["draw_path"]).write_text(reply.pop("draw"), encoding="utf-8")
             reply["draw_script"] = rhino.draw_script(req["draw_path"], "Panel " + reply.get("label", "study"), reply["result"]["run_id"])
-    except (ValueError, KeyError, OSError) as exc:
+    except ValueError as exc:
+        # The engine's ValueErrors are written for people; the panel shows them as they are, without the
+        # Python class name in front.
+        text = str(exc).strip() or "The study could not run with these inputs."
+        reply = {"status": "error", "message": text[0].upper() + text[1:] + ("" if text.endswith((".", "?", ")")) else ".")}
+    except (KeyError, OSError) as exc:
         reply = {"status": "error", "message": f"{type(exc).__name__}: {exc}"}
     except Exception as exc:  # noqa: BLE001 - the panel must always get a readable reply
         reply = {"status": "error", "message": f"{type(exc).__name__}: {exc}", "trace": traceback.format_exc()[-2000:]}

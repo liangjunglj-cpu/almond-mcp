@@ -303,6 +303,7 @@
     <p>Keep a result as a case, change the model or the settings, run again and keep that too. Cases of one study type are compared side by side.</p>
     <table id="env-case-table" class="env-table"><thead><tr><th>Case</th><th>Study</th><th>Kept</th><th></th></tr></thead><tbody></tbody></table>
     <p id="env-cases-empty" class="field-help">No cases kept yet.</p>
+    <p id="env-cases-undo" class="field-help" role="status" hidden><span></span> <button type="button" class="env-link" data-env-undo>Undo</button></p>
     <div class="analysis-fields"><label>Room<select id="env-compare-room"><option value="">All rooms</option></select></label>
       <button type="button" class="analysis-button primary" data-env="compare">Compare cases ↗</button></div>
     <table id="env-compare-table" class="env-table" hidden><thead></thead><tbody></tbody></table>
@@ -328,7 +329,7 @@
     <div id="placement-tools" class="placement-tools" hidden><span>Drag a thumbnail into Rhino</span><label>Detail <select id="placement-detail" aria-label="Placement detail"><option value="clean">Clean block</option><option value="light">Light · 20k target</option><option value="original">Original</option></select></label></div>
     <div class="preview-controls"><label>Preview <select id="preview-display" aria-label="Preview display mode"><option value="auto">Follow Rhino viewport</option><option value="material">Material colours</option><option value="rendered">Rendered</option><option value="ghosted">Ghosted</option><option value="arctic">Arctic</option><option value="shaded">Shaded</option></select></label><span id="preview-display-status" role="status"></span><details><summary aria-label="About preview display modes">?</summary><p>Previews approximate the display mode of the active Rhino viewport. Arctic uses white surfaces and soft shadows; Ghosted uses translucent surfaces; Shaded uses neutral surfaces; Rendered uses the model's material colours.</p><p>Scene lighting, backgrounds, edge settings, custom modes and ray tracing are not reproduced. Unsupported modes use material colours. Thumbnails use simplified styling while their 3D previews load. Placed objects use Rhino's actual display mode.</p></details></div>
     <div id="grid" class="grid"></div>
-    <div id="empty" class="empty" hidden><span>Ø</span><h2>No objects found.</h2><p>Try a broader search or another category.</p><button id="reset-filters" class="solid-button">Reset filters ↗</button></div>
+    <div id="empty" class="empty" hidden><span>Ø</span><h2 id="empty-title">No objects found.</h2><p id="empty-hint">Try a broader search or another category.</p><button id="reset-filters" class="solid-button">Reset filters ↗</button></div>
     <div id="load-error" class="empty" hidden><h2>The archive could not load.</h2><p id="error-message"></p><button id="retry" class="solid-button">Try again ↗</button></div>
   </section>
   <aside class="archive-note"><span class="eyebrow">A MODEL IS ONLY THE BEGINNING.</span><p>Geometry, drawings, and the story behind them.<br>Open any object to see what is recorded.</p><a href="#sources">Explore source directories ↗</a></aside>
