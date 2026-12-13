@@ -77,11 +77,14 @@ def exchange_dir() -> Path:
 
 
 def _is_within(path: Path, root: Path) -> bool:
-    try:
-        path.resolve().relative_to(root.resolve())
-        return True
-    except (OSError, ValueError):
-        return False
+    """Whether *path* lies under *root*, compared as written (absolute, normalised).
+
+    Never through Path.resolve(): under the MSIX redirect it maps a redirected file to the
+    package's private copy (...\\Packages\\<app>\\LocalCache\\Local\\...), which no longer looks
+    like it is under user_data_dir()."""
+    p = os.path.normcase(os.path.abspath(path))
+    r = os.path.normcase(os.path.abspath(root)).rstrip("\\/")
+    return p == r or p.startswith(r + os.sep)
 
 
 def rhino_readable(path: str | Path) -> Path:
@@ -95,7 +98,7 @@ def rhino_readable(path: str | Path) -> Path:
     if not source.is_file() or not _is_within(source, user_data_dir()):
         return source
     stat = source.stat()
-    key = hashlib.sha256(f"{source.resolve()}|{stat.st_size}|{stat.st_mtime_ns}".encode("utf-8")).hexdigest()[:16]
+    key = hashlib.sha256(f"{os.path.abspath(source)}|{stat.st_size}|{stat.st_mtime_ns}".encode("utf-8")).hexdigest()[:16]
     target = exchange_dir() / "staged" / key / source.name
     if target.is_file() and target.stat().st_size == stat.st_size:
         return target

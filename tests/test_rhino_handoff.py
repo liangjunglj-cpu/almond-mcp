@@ -72,6 +72,28 @@ def test_rhino_readable_stages_user_data_files_once(dirs, tmp_path):
     assert paths.rhino_readable(lib / "missing.glb") == lib / "missing.glb"
 
 
+def test_rhino_readable_stages_a_file_that_resolves_into_the_msix_copy(dirs, tmp_path, monkeypatch):
+    """Live finding: under the MSIX redirect Path.resolve() maps a redirected file to
+    ...\\Packages\\<app>\\LocalCache\\Local\\..., so a resolve()-based check never staged it."""
+    data, temp = dirs
+    glb = data / "lib" / "bench.glb"
+    glb.parent.mkdir()
+    glb.write_bytes(b"glTF")
+    private = tmp_path / "Packages" / "Claude_x" / "LocalCache" / "Local" / "Almond"
+    real_resolve = Path.resolve
+
+    def msix_resolve(self, strict=False):
+        p = real_resolve(self, strict)
+        try:
+            return private / p.relative_to(real_resolve(data))
+        except ValueError:
+            return p
+
+    monkeypatch.setattr(Path, "resolve", msix_resolve)
+    staged = paths.rhino_readable(glb)
+    assert staged != glb and _within(staged, temp) and staged.read_bytes() == b"glTF"
+
+
 # ── environment: show_environment_result's draw file ─────────────────────────
 
 class _DrawBridge:
