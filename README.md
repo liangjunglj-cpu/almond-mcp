@@ -1,13 +1,17 @@
 # Almond MCP for Rhino
 
-<p align="center"><img src="assets/media/almond-live-structure.webp" width="900" alt="Rhino 8 with the Almond panel: a Grasshopper rib roof is changed, checked with Almond's built-in structural solver, and passes at 1.9 mm deflection"></p>
-<p align="center"><sub>Live in Rhino 8: change a Grasshopper roof, check it with Almond's built-in solver from the panel, and read the result on the model.</sub></p>
+https://github.com/user-attachments/assets/5daf3403-3199-4536-b17d-eb1e557ec84d
+
+<p align="center"><sub>Almond in 93 seconds, with sound: Claude builds a flat in Rhino, furnishes it from the library, checks the structure, then reads a real hall from its site. Recorded with Almond 0.7 in October 2026.</sub></p>
 
 Almond lets an AI assistant such as Claude work in Rhino 8 with you: it places
 furniture and other 3D models at their real sizes, checks whether a structure
 will stand up, and studies sunlight and climate on your design.
 
 ## See it in action
+
+<p align="center"><img src="assets/media/almond-live-structure.webp" width="900" alt="Rhino 8 with the Almond panel: a Grasshopper rib roof is changed, checked with Almond's built-in structural solver, and passes at 1.9 mm deflection"></p>
+<p align="center"><sub>Live in Rhino 8: change a Grasshopper roof, check it with Almond's built-in solver from the panel, and read the result on the model.</sub></p>
 
 <a href="https://github.com/liangjunglj-cpu/almond-mcp/releases/download/v0.8.0/almond-0.8-reel.mp4"><img src="assets/media/reel-poster.jpg" width="240" align="right" alt="Almond 0.8 reel, 46 seconds: play"></a>
 
