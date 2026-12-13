@@ -5,7 +5,8 @@ Subcommands:
   fetch-assets  download the generated models (the PyPI package ships none;
                 they otherwise download on first use) and report which other
                 library model files are missing, with source URL and sha256
-  doctor        check directories, manifests, state DB, and the Rhino bridge
+  doctor        check directories, manifests, state DB, the Rhino 8 install,
+                the MCP client config, and the Rhino bridge
   paths         print every resolved directory and the state DB location
   design-codes  list the design code profiles and any profile files that fail validation
   solve         one native structural study: JSON request on stdin, JSON reply
@@ -23,7 +24,7 @@ import sys
 import webbrowser
 from pathlib import Path
 
-from almond_mcp import __version__, bridge_client, paths
+from almond_mcp import __version__, bridge_client, paths, rhino_host
 
 BRIDGE_HOST = "127.0.0.1"
 BRIDGE_PORT = 5000
@@ -198,6 +199,8 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     except OSError as exc:
         check("state DB location writable", False, str(exc))
 
+    _doctor_host()
+
     print("Rhino bridge:")
     try:
         with socket.create_connection((BRIDGE_HOST, BRIDGE_PORT), timeout=2):
@@ -208,7 +211,8 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         check(
             f"bridge listening on {BRIDGE_HOST}:{BRIDGE_PORT}",
             False,
-            "start Rhino 8 with the RhinoAlmondBridge plugin loaded",
+            "start Rhino 8 with the RhinoAlmondBridge plugin loaded"
+            + (" (Rhino > Settings > Plug-ins shows whether it loaded)" if rhino_host.is_mac() else ""),
         )
     if listening:
         reply = bridge_client.ping()
@@ -224,13 +228,42 @@ def cmd_doctor(args: argparse.Namespace) -> int:
                   ("the token in " if found else "no token at ") + str(bridge_client.token_path()) +
                   (" is not this Rhino session's: restart Rhino, or unset ALMOND_BRIDGE_TOKEN" if found else
                    ": restart Rhino with almondbridge loaded (it writes the token at startup)"))
-        elif reply.get("code") == "unreachable":
-            check("bridge answers a ping", False, reply.get("message", ""))
+        elif reply.get("code") in ("unreachable", "not_bridge"):
+            owner = rhino_host.describe_port_owner(rhino_host.port_owner(BRIDGE_PORT))
+            check("bridge answers a ping", False, "; ".join(x for x in (reply.get("message", ""), owner) if x))
         else:
             print("  note  this almondbridge predates session tokens (protocol 2): update it in Rhino's Package Manager")
 
     print("\nAll checks passed." if ok else "\nSome checks failed (see above).")
     return 0 if ok else 1
+
+
+def _doctor_host() -> None:
+    """Informational: where Rhino 8, the installed almondbridge and Claude Desktop's config are. Never fails the
+    run (Rhino can be installed elsewhere, and Claude Code users have no Desktop config); the bridge check decides."""
+    print("Rhino 8:")
+    if not rhino_host.supported():
+        print(f"  note  Rhino 8 runs on Windows and macOS; this is {sys.platform}, so only a remote bridge can work")
+        return
+    rhino = rhino_host.find_rhino()
+    if rhino is not None:
+        print(f"  ok    Rhino 8 found - {rhino}")
+    else:
+        where = " or ".join(str(p) for p in rhino_host.rhino_app_candidates())
+        print(f"  note  Rhino 8 not at {where} (fine if it is installed elsewhere; do not upgrade or reinstall it)")
+    versions = rhino_host.installed_bridge_versions()
+    if versions:
+        print(f"  ok    {rhino_host.BRIDGE_PACKAGE} installed - {', '.join(versions)} in {rhino_host.packages_dir()}")
+    else:
+        print(f"  note  no {rhino_host.BRIDGE_PACKAGE} in {rhino_host.packages_dir()}; install it with: "
+              f"{rhino_host.yak_install_command(rhino_host.find_yak())}")
+    command = rhino_host.claude_desktop_almond_command()
+    if command is not None:
+        print(f"  ok    Claude Desktop runs Almond with {command!r} ({rhino_host.claude_desktop_config()})")
+        full = rhino_host.bare_command_unreachable_from_dock(command)
+        if full:
+            print(f"  note  Claude Desktop started from the Dock may not find {command!r} ({full} is outside launchd's "
+                  f"PATH); if it reports 'spawn {command} ENOENT', set \"command\" to \"{full}\"")
 
 
 def cmd_paths(args: argparse.Namespace) -> int:

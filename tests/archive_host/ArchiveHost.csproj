@@ -1,8 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net48</TargetFramework><LangVersion>latest</LangVersion></PropertyGroup>
+  <PropertyGroup>
+    <!-- net48 on Windows (what Rhino 8 for Windows loads by default). The macOS CI job builds
+         -p:HostFramework=net7.0, the runtime Rhino 8 for Mac loads plug-ins into. -->
+    <HostFramework Condition="'$(HostFramework)' == ''">net48</HostFramework>
+    <OutputType>Exe</OutputType><TargetFramework>$(HostFramework)</TargetFramework><LangVersion>latest</LangVersion>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+  </PropertyGroup>
   <ItemGroup><PackageReference Include="Newtonsoft.Json" Version="13.0.3" /></ItemGroup>
   <ItemGroup><Compile Include="../../RhinoAlmondBridge/ArchiveHttpServer.cs" Link="ArchiveHttpServer.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../../RhinoAlmondBridge/ArchiveMeshData.cs" Link="ArchiveMeshData.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../../RhinoAlmondBridge/AnalysisSettings.cs" Link="AnalysisSettings.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../../RhinoAlmondBridge/NativeSolver.cs" Link="NativeSolver.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../RhinoAlmondBridge/AlmondPlatform.cs" Link="AlmondPlatform.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../RhinoAlmondBridge/BridgeAuth.cs" Link="BridgeAuth.cs" /></ItemGroup>
 </Project>

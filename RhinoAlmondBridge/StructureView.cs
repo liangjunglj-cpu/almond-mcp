@@ -466,7 +466,7 @@ namespace RhinoAlmondBridge
             int tx = x0 + (int)(24 * dpi);
             int fs = Math.Max(10, (int)(16 * dpi)), fb = Math.Max(14, (int)(30 * dpi));
             DrawTitle(e, accent, tx, y0 + 18 * dpi, w - (int)(40 * dpi), fs);
-            e.Display.Draw2dText(byUtil ? "UTILIZATION" : "DISPLACEMENT", Color.White, new Point2d(tx, y0 + 50 * dpi), false, fs, "Consolas");
+            e.Display.Draw2dText(byUtil ? "UTILIZATION" : "DISPLACEMENT", Color.White, new Point2d(tx, y0 + 50 * dpi), false, fs, AlmondPlatform.MonoFont);
             var grey = Color.FromArgb(200, 200, 205);
             var warn = Color.FromArgb(255, 120, 100);
             // The verdict word is right-aligned on the title row band; the headline value keeps clear of it.
@@ -478,28 +478,28 @@ namespace RhinoAlmondBridge
             e.Display.Draw2dText(headline, Color.White, new Point2d(tx, y0 + 76 * dpi), false,
                 FitSize(e, headline, member ? Math.Max(12, (int)(24 * dpi)) : fb, right - tx, "Arial Black"), "Arial Black");
             e.Display.Draw2dText(string.Format("limit L/{0:0} = {1:0.0} mm", Data.LimitRatio, Data.LimitMM),
-                Data.CheckedDeflectionMM > Data.LimitMM ? warn : grey, new Point2d(tx, y0 + 122 * dpi), false, fs, "Consolas");
+                Data.CheckedDeflectionMM > Data.LimitMM ? warn : grey, new Point2d(tx, y0 + 122 * dpi), false, fs, AlmondPlatform.MonoFont);
             double y = 146;
             if (member)
             {
                 // the absolute maximum (column shortening and sway included) is not the checked value
                 e.Display.Draw2dText(string.Format("displacement {0:0.0} mm (absolute)", r.MaxDisplacementMM), grey,
-                    new Point2d(tx, y0 + y * dpi), false, fs, "Consolas");
+                    new Point2d(tx, y0 + y * dpi), false, fs, AlmondPlatform.MonoFont);
                 y += 24;
             }
             if (drift)
             {
                 bool over = Data.DriftChecked && (Data.DriftUtilization ?? 0) > 1.0;
                 e.Display.Draw2dText(string.Format("storey drift {0:0.0} mm / limit {1:0.0} mm{2}", Data.DriftMM, Data.DriftLimitMM,
-                    Data.DriftChecked ? "" : " (info)"), over ? warn : grey, new Point2d(tx, y0 + y * dpi), false, fs, "Consolas");
+                    Data.DriftChecked ? "" : " (info)"), over ? warn : grey, new Point2d(tx, y0 + y * dpi), false, fs, AlmondPlatform.MonoFont);
                 y += 24;
             }
             if (!double.IsNaN(maxU))
                 e.Display.Draw2dText(maxU > 10 ? "utilization > 10  (unstable)" : string.Format("utilization {0:0.00}", maxU), maxU > 1 ? warn : grey,
-                    new Point2d(tx, y0 + y * dpi), false, fs, "Consolas");
+                    new Point2d(tx, y0 + y * dpi), false, fs, AlmondPlatform.MonoFont);
             string loadText = Data.LoadLabel ?? string.Format("load {0:0} kN{1}  ·  {2}", Data.LoadKN, Data.SelfWeight ? " + self weight" : "", Data.Material);
             e.Display.Draw2dText(loadText, grey, new Point2d(tx, y0 + (y + 24) * dpi), false,
-                FitSize(e, loadText, fs, right - tx, "Consolas"), "Consolas");
+                FitSize(e, loadText, fs, right - tx, AlmondPlatform.MonoFont), AlmondPlatform.MonoFont);
             if (!string.IsNullOrEmpty(verdictText))
                 e.Display.Draw2dText(verdictText, indicative ? amber : pass ? Color.FromArgb(40, 220, 90) : Color.FromArgb(240, 40, 30),
                     new Point2d(verdictX, y0 + 44 * dpi), false, verdictSize, "Arial Black");
@@ -508,11 +508,11 @@ namespace RhinoAlmondBridge
             for (int i = 0; i < bw; i++)
                 e.Display.Draw2dLine(new System.Drawing.Point(bx + i, by), new System.Drawing.Point(bx + i, by + bh), Ramp((double)i / bw), 1);
             string lo = byUtil ? "0" : "0 mm", hi = byUtil ? "1.0" : string.Format("{0:0.0} mm", r.MaxDisplacementMM);
-            e.Display.Draw2dText(lo, Color.White, new Point2d(bx, by + bh + 16 * dpi), false, fs, "Consolas");
-            var hiBox = e.Display.Measure2dText(hi, new Point2d(0, 0), false, 0, fs, "Consolas");
-            e.Display.Draw2dText(hi, Color.White, new Point2d(bx + bw - hiBox.Width, by + bh + 16 * dpi), false, fs, "Consolas");
+            e.Display.Draw2dText(lo, Color.White, new Point2d(bx, by + bh + 16 * dpi), false, fs, AlmondPlatform.MonoFont);
+            var hiBox = e.Display.Measure2dText(hi, new Point2d(0, 0), false, 0, fs, AlmondPlatform.MonoFont);
+            e.Display.Draw2dText(hi, Color.White, new Point2d(bx + bw - hiBox.Width, by + bh + 16 * dpi), false, fs, AlmondPlatform.MonoFont);
             e.Display.Draw2dText(string.Format("deformation shown x{0:0}", Data.Scale), Color.FromArgb(160, 160, 168),
-                new Point2d(tx, by + bh + 44 * dpi), false, fs, "Consolas");
+                new Point2d(tx, by + bh + 44 * dpi), false, fs, AlmondPlatform.MonoFont);
         }
 
         /// <summary>The largest text height (down to 8 px) at which text fits the given width.</summary>
@@ -536,15 +536,15 @@ namespace RhinoAlmondBridge
             e.Display.Draw2dRectangle(new Rectangle(x0, y0, w, h), Color.FromArgb(0, 0, 0, 0), 0, Color.FromArgb(215, 10, 10, 12));
             e.Display.Draw2dRectangle(new Rectangle(x0, y0, (int)(5 * dpi), h), Color.FromArgb(0, 0, 0, 0), 0, accent);
             DrawTitle(e, accent, tx, y0 + 18 * dpi, w - (int)(40 * dpi), fs);
-            e.Display.Draw2dText("BUCKLING MODE 1", Color.White, new Point2d(tx, y0 + 50 * dpi), false, fs, "Consolas");
+            e.Display.Draw2dText("BUCKLING MODE 1", Color.White, new Point2d(tx, y0 + 50 * dpi), false, fs, AlmondPlatform.MonoFont);
             e.Display.Draw2dText(string.Format("αcr = {0:0.0#}", a), Color.White, new Point2d(tx, y0 + 76 * dpi), false, fb, "Arial Black");
-            e.Display.Draw2dText(verdict, accent, new Point2d(tx, y0 + 124 * dpi), false, fs, "Consolas");
+            e.Display.Draw2dText(verdict, accent, new Point2d(tx, y0 + 124 * dpi), false, fs, AlmondPlatform.MonoFont);
             e.Display.Draw2dText("≥ 10 first order  ·  1-10 second order", Color.FromArgb(200, 200, 205),
-                new Point2d(tx, y0 + 152 * dpi), false, fs, "Consolas");
+                new Point2d(tx, y0 + 152 * dpi), false, fs, AlmondPlatform.MonoFont);
             e.Display.Draw2dText("≤ 1 buckles below the ULS loads", Color.FromArgb(200, 200, 205),
-                new Point2d(tx, y0 + 176 * dpi), false, fs, "Consolas");
+                new Point2d(tx, y0 + 176 * dpi), false, fs, AlmondPlatform.MonoFont);
             e.Display.Draw2dText(string.Format("mode shape normalised  ·  shown x{0:0.##}", Data.Scale), Color.FromArgb(160, 160, 168),
-                new Point2d(tx, y0 + 206 * dpi), false, fs, "Consolas");
+                new Point2d(tx, y0 + 206 * dpi), false, fs, AlmondPlatform.MonoFont);
         }
 
         /// <summary>Legend title shrunk to fit the panel width (long stage/iteration titles).</summary>
@@ -555,8 +555,8 @@ namespace RhinoAlmondBridge
             if (Data.Engine != "native" && title.IndexOf("BETA", StringComparison.OrdinalIgnoreCase) < 0)
                 title = ("(BETA)  " + title).Trim();   // first: long titles are cut at the end
             int size = fs;
-            while (size > 8 && e.Display.Measure2dText(title, new Point2d(0, 0), false, 0, size, "Consolas").Width > maxW) size--;
-            e.Display.Draw2dText(title, c, new Point2d(x, y), false, size, "Consolas");
+            while (size > 8 && e.Display.Measure2dText(title, new Point2d(0, 0), false, 0, size, AlmondPlatform.MonoFont).Width > maxW) size--;
+            e.Display.Draw2dText(title, c, new Point2d(x, y), false, size, AlmondPlatform.MonoFont);
         }
 
         private void DrawOffLegend(DrawEventArgs e, float dpi, int shown, int n)
@@ -570,7 +570,7 @@ namespace RhinoAlmondBridge
             DrawTitle(e, Color.FromArgb(150, 150, 158), tx, y0 + 18 * dpi, w - (int)(40 * dpi), fs);
             e.Display.Draw2dText("PHYSICS OFF", Color.White, new Point2d(tx, y0 + 50 * dpi), false, fb, "Arial Black");
             e.Display.Draw2dText(string.Format("geometry only  ·  {0}/{1} members", shown, n), Color.FromArgb(200, 200, 205),
-                new Point2d(tx, y0 + 100 * dpi), false, fs, "Consolas");
+                new Point2d(tx, y0 + 100 * dpi), false, fs, AlmondPlatform.MonoFont);
         }
 
         private static double[] Lerp(double[] a, double[] b, double t) =>

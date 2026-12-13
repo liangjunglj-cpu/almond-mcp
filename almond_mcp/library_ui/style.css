@@ -87,7 +87,7 @@
 .help-panel h3{font-size:13px;margin:0 0 7px;letter-spacing:0;font-weight:600}
 .analysis-page .help-panel p{font-size:12px;margin:6px 0}.help-panel ol{padding-left:18px;margin:8px 0 0}.help-panel li+li{margin-top:6px}
 .help-panel svg{width:100%;max-width:300px;height:auto;margin:7px 0}.help-panel svg text{font:12px Arial,sans-serif;fill:var(--ink)}
-.rhino-panel .help-panel{font-family:var(--ui-font,"Segoe UI"),Arial,sans-serif}
+.rhino-panel .help-panel{font-family:var(--ui-font,"Segoe UI"),-apple-system,BlinkMacSystemFont,Arial,sans-serif}
 .workbench-home{padding:40px 0;max-width:940px;margin:auto}
 .workbench-home h1{font-size:clamp(48px,7vw,100px);line-height:.95;letter-spacing:-.065em;margin:18px 0}
 .home-intro{font-size:20px;line-height:1.45;margin:22px 0}

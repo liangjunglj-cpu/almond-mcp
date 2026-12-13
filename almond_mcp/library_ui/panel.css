@@ -1,5 +1,5 @@
 /* Embedded workspace only. Colours are read from Rhino, not a separate app theme. */
-.rhino-panel{font-family:var(--ui-font,"Segoe UI"),Arial,sans-serif;font-size:12px;--mono:var(--ui-font,"Segoe UI"),Arial,sans-serif;scrollbar-color:var(--line) var(--paper)}
+.rhino-panel{font-family:var(--ui-font,"Segoe UI"),-apple-system,BlinkMacSystemFont,Arial,sans-serif;font-size:12px;--mono:var(--ui-font,"Segoe UI"),-apple-system,BlinkMacSystemFont,Arial,sans-serif;scrollbar-color:var(--line) var(--paper)}
 .rhino-panel body{background:var(--paper);color:var(--ink)}
 .rhino-panel button:focus-visible,.rhino-panel a:focus-visible,.rhino-panel input:focus-visible,.rhino-panel select:focus-visible,.rhino-panel summary:focus-visible{outline-offset:1px}
 .rhino-panel .masthead{position:sticky;top:0;z-index:4;min-height:38px;margin:0;padding:4px 8px;gap:6px;background:var(--paper);border-color:var(--line)}
@@ -24,7 +24,7 @@
 .rhino-panel select,.rhino-panel .analysis-step input[type=number]{background:var(--field);border:1px solid var(--line);border-radius:3px;padding:5px 3px;font-family:inherit;font-size:11px;color:var(--ink)}
 .rhino-panel select option{background:var(--field);color:var(--ink)}
 .rhino-panel .sort-label select{width:110px;font-family:inherit;font-size:11px}
-.rhino-panel #category{font:11px var(--ui-font,"Segoe UI"),Arial,sans-serif;padding:5px 3px}
+.rhino-panel #category{font:11px var(--ui-font,"Segoe UI"),-apple-system,BlinkMacSystemFont,Arial,sans-serif;padding:5px 3px}
 .rhino-panel .results-line{padding:2px 0;color:var(--muted);font-size:10px;letter-spacing:0}
 .rhino-panel .placement-tools{margin:0 0 3px;gap:3px;font-size:11px;color:var(--muted)}
 .rhino-panel .placement-tools label{gap:4px}
@@ -74,8 +74,8 @@
    Rhino, light and dark), its UI font at 12 px, flat 1 px controls, tabs like Rhino's panel tabs and
    collapsible sections like the Properties panel. No brand palette: --red is Rhino's highlight colour
    here; --ok / --warn / --err are kept for states only. */
-.rhino-panel .brand-mark{background:var(--ink);color:var(--paper);transform:none;border-radius:3px;font:700 13px/1 var(--ui-font,"Segoe UI"),Arial,sans-serif;width:18px;height:18px;padding:0}
-.rhino-panel .wordmark{font:600 13px var(--ui-font,"Segoe UI"),Arial,sans-serif;letter-spacing:0}
+.rhino-panel .brand-mark{background:var(--ink);color:var(--paper);transform:none;border-radius:3px;font:700 13px/1 var(--ui-font,"Segoe UI"),-apple-system,BlinkMacSystemFont,Arial,sans-serif;width:18px;height:18px;padding:0}
+.rhino-panel .wordmark{font:600 13px var(--ui-font,"Segoe UI"),-apple-system,BlinkMacSystemFont,Arial,sans-serif;letter-spacing:0}
 .rhino-panel .wordmark-dot,.rhino-panel .mast-label,.rhino-panel .local-label{display:none}
 .rhino-panel button:hover,.rhino-panel a:hover{color:inherit}
 .rhino-panel button:focus-visible,.rhino-panel a:focus-visible,.rhino-panel input:focus-visible,.rhino-panel select:focus-visible,.rhino-panel summary:focus-visible{outline:1px solid var(--accent);outline-offset:1px}
@@ -155,7 +155,7 @@
 .rhino-panel #analysis-outcome[data-state=indicative]{color:var(--warn)}
 .rhino-panel .analysis-step input[type=text]{display:block;width:100%;min-width:0;margin-top:3px;padding:5px}
 .rhino-panel .analysis-step select,.rhino-panel .analysis-step input[type=number]{margin-top:3px;min-height:24px}
-.rhino-panel .unit-label{float:none;margin-left:4px;padding-top:0;font:10px var(--ui-font,"Segoe UI"),Arial,sans-serif}
+.rhino-panel .unit-label{float:none;margin-left:4px;padding-top:0;font:10px var(--ui-font,"Segoe UI"),-apple-system,BlinkMacSystemFont,Arial,sans-serif}
 
 /* supports tab: the per-point support types table (#33) */
 .rhino-panel .support-table{width:100%;border-collapse:collapse;font-size:11px;margin:4px 0}
