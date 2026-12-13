@@ -1376,7 +1376,12 @@ def open_parametric_definition(definition_id: str) -> dict:
         return _parametric_error(f"Unknown parametric definition id: {definition_id}")
     except (OSError, ValueError) as exc:
         return _parametric_error(str(exc))
-    raw = execute_rhino_script(parametric_library.open_in_grasshopper_script(path))
+    try:
+        # Rhino opens a staged copy: a PyPI install keeps the library under user_data_dir (paths.rhino_readable)
+        rhino_path = paths.rhino_readable(path)
+    except OSError as exc:
+        return _parametric_error(str(exc))
+    raw = execute_rhino_script(parametric_library.open_in_grasshopper_script(rhino_path))
     try:
         result = json.loads(raw)
     except (TypeError, ValueError):
@@ -4004,8 +4009,12 @@ public class Script
     stem = Path(tempfile.gettempdir()) / f"almond_import_{uuid.uuid4().hex}"
     objects_file = stem.with_suffix(".objects.txt")
     layers_file = stem.with_suffix(".layers.txt")
-    import_script = import_script % (contract["_resolved_file"].replace("\\", "\\\\"),
-                                     objects_file, layers_file)
+    try:
+        # A PyPI install keeps the library under user_data_dir, which Rhino may not see (paths.rhino_readable)
+        glb = str(paths.rhino_readable(contract["_resolved_file"]))
+    except OSError as exc:
+        return {"status": "error", "message": f"Cannot read the GLB: {exc}"}
+    import_script = import_script % (glb.replace("\\", "\\\\"), objects_file, layers_file)
     try:
         result = json.loads(_send_and_receive(
             json.dumps({"type": "execute", "script": import_script}).encode("utf-8"),
@@ -4193,7 +4202,7 @@ def place_clean_block(
             report_path=str(report_path), material=material,
             material_name=exchange.material_name(material_id) if material else "",
             passport=contract.get("passport"),
-            cage_path=str(library_root / plan["cage_file"]) if plan.get("cage_file") else "")
+            cage_path=str(paths.rhino_readable(library_root / plan["cage_file"])) if plan.get("cage_file") else "")
         result = json.loads(_send_and_receive(
             json.dumps({"type": "execute", "script": script}).encode("utf-8"), timeout=120.0))
     except ConnectionRefusedError:

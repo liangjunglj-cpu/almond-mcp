@@ -200,6 +200,8 @@ public class Script {
     sb.Append("],\"skipped_rooms\":[");
     sb.Append(string.Join(",", skippedRooms.Select(s => "\"" + s + "\"")));
     sb.Append("]}");
+    // Rhino makes the folder itself: one only the MCP server created may be invisible here (MSIX redirect)
+    Directory.CreateDirectory(Path.GetDirectoryName(@"__OUT__"));
     File.WriteAllText(@"__OUT__", sb.ToString(), new UTF8Encoding(false));
     return new List<Guid>();
   }
@@ -394,6 +396,7 @@ public class Script {
                                     DrawGrid = false, DrawGridAxes = false, TransparentBackground = false };
         using (var bmp = cap.CaptureToBitmap(view)) {
           if (bmp == null) throw new Exception("The viewport capture failed");
+          System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(outs[i]));
           bmp.Save(outs[i], System.Drawing.Imaging.ImageFormat.Png);
         }
       }

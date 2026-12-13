@@ -16,9 +16,11 @@ first use (almond_mcp/model_store.py).
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
 import sys
+import tempfile
 from importlib import resources
 from pathlib import Path
 from almond_mcp import __version__
@@ -59,6 +61,57 @@ def user_data_dir() -> Path:
     return base / APP_NAME
 
 
+EXCHANGE_DIR_NAME = "almond-exchange"
+
+
+def exchange_dir() -> Path:
+    """Folder for files this server writes for Rhino to read (draw files, staged copies).
+
+    Not under user_data_dir(): when an MSIX-packaged client such as Claude Desktop starts this
+    server, Windows redirects its writes under %LOCALAPPDATA% to a private per-app copy that
+    Rhino cannot see (reads fall through to the real folder, so Rhino-writes/Python-reads
+    hand-offs still work). The temp folder is shared both ways."""
+    target = Path(tempfile.gettempdir()) / EXCHANGE_DIR_NAME
+    target.mkdir(parents=True, exist_ok=True)
+    return target
+
+
+def _is_within(path: Path, root: Path) -> bool:
+    """Whether *path* lies under *root*, compared as written (absolute, normalised).
+
+    Never through Path.resolve(): under the MSIX redirect it maps a redirected file to the
+    package's private copy (...\\Packages\\<app>\\LocalCache\\Local\\...), which no longer looks
+    like it is under user_data_dir()."""
+    p = os.path.normcase(os.path.abspath(path))
+    r = os.path.normcase(os.path.abspath(root)).rstrip("\\/")
+    return p == r or p.startswith(r + os.sep)
+
+
+def rhino_readable(path: str | Path) -> Path:
+    """A path Rhino can read for *path*.
+
+    A file under user_data_dir() may exist only in this process's private MSIX copy (see
+    exchange_dir), so it is copied into exchange_dir()/staged/<key>/<name>, keyed by its path,
+    size and modification time so an unchanged file is copied once. Any other path is
+    returned unchanged, as is a missing file (so the caller reports it as before)."""
+    source = Path(path)
+    if not source.is_file() or not _is_within(source, user_data_dir()):
+        return source
+    stat = source.stat()
+    key = hashlib.sha256(f"{os.path.abspath(source)}|{stat.st_size}|{stat.st_mtime_ns}".encode("utf-8")).hexdigest()[:16]
+    target = exchange_dir() / "staged" / key / source.name
+    if target.is_file() and target.stat().st_size == stat.st_size:
+        return target
+    target.parent.mkdir(parents=True, exist_ok=True)
+    pending = target.with_name(f".{target.name}.{os.getpid()}.part")
+    try:
+        shutil.copy2(source, pending)
+        os.replace(pending, target)
+    finally:
+        pending.unlink(missing_ok=True)
+    return target
+
+
 def _repo_dir(name: str) -> Path | None:
     candidate = Path(__file__).resolve().parents[1] / name
     return candidate if candidate.is_dir() else None
@@ -80,7 +133,6 @@ def _copy_missing(source, target: Path) -> None:
         elif not dest.exists():
             with resources.as_file(entry) as src:
                 # Replace atomically; interruption cannot leave half a model.
-                import tempfile
                 with tempfile.NamedTemporaryFile(dir=target, delete=False) as handle:
                     pending = Path(handle.name)
                 try:
