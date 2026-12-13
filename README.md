@@ -125,7 +125,9 @@ Two pieces work together:
 
 ## What's new
 
-### Unreleased
+### 0.8.1
+
+A small release: what was merged since 0.8.0, a new icon and a README you can see.
 
 - **Clean blocks for drawings.** `place_clean_block` places 46 library objects as native Rhino
   blocks (closed parts on shared, lineweighted layers) instead of meshes, so Make2D gives clean
@@ -133,6 +135,15 @@ Two pieces work together:
   See [GeneratedAssetfiles/README.md](GeneratedAssetfiles/README.md#clean-blocks-for-drawings).
 - **16 new furniture models** (beds, wardrobes, kitchen units, sofas, tables), modelled by
   Almond's own scripts: the library is now 160 models.
+- **Light section drawing style.** `apply_drawing_style("light_section_v1")` sets up layers whose
+  lines get thinner and greyer behind the cut, with only the cut in solid black, plus dashed
+  linetypes and hatch patterns. A Claude skill in `skills/light-section-drawing` explains how to
+  make such a section.
+- **Works under Claude Desktop.** Files the server hands to Rhino (environment results, placed
+  models, clean-block cages, Grasshopper definitions) now go through the temp folder. Before,
+  Claude Desktop's sandbox hid them from Rhino and, for example, `show_environment_result`
+  failed with "Could not find a part of the path".
+- **New icon**, and a README with a live capture and pictures of what Almond does.
 
 ### 0.8.0
 
