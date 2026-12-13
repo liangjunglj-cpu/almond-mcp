@@ -223,6 +223,8 @@ public class Script {
       DrawGrid = false, DrawGridAxes = false, TransparentBackground = false };
     var zlog = new System.Text.StringBuilder();
     string outDir = @"__OUT__";
+    // Rhino makes the folders itself: ones only the MCP server created may be invisible here (MSIX redirect)
+    foreach (var pass in new[] { "rgb", "edge", "depth" }) Directory.CreateDirectory(Path.Combine(outDir, pass));
     foreach (var rec in "__DATA__".Split(';')) {
       var v = rec.Split(',');
       int f = int.Parse(v[0]);

@@ -152,8 +152,8 @@ def _draw(send: Sender, run_id: str, metric: str = "", vmin=None, vmax=None, uni
     quads, labels = render.legend_geometry(arrays["cells"], lo, hi, unit, title, ramp, normals=arrays.get("normals"))
     scale = units_to_m or float(result.get("inputs", {}).get("units_to_m") or 1.0)
     text = rhino.draw_file(arrays["cells"], colors, scale, labels, quads)
-    f = paths.user_data_dir() / "environment" / "exports" / f"draw-{uuid.uuid4().hex}.txt"
-    f.parent.mkdir(parents=True, exist_ok=True)
+    # Python writes, Rhino reads: the temp folder, never user_data_dir (see paths.exchange_dir)
+    f = paths.exchange_dir() / f"draw-{uuid.uuid4().hex}.txt"
     f.write_text(text, encoding="utf-8")
     try:
         reply = _execute(send, rhino.draw_script(str(f), f"{result.get('label', run_id)} {metric}", run_id), 120.0)
