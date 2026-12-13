@@ -10,10 +10,10 @@ will stand up, and studies sunlight and climate on your design.
 
 ## See it in action
 
-<p align="center"><img src="assets/media/almond-live-structure.webp" width="900" alt="Rhino 8 with the Almond panel: a Grasshopper rib roof is changed, checked with Almond's built-in structural solver, and passes at 1.9 mm deflection"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/almond-live-structure.webp" width="900" alt="Rhino 8 with the Almond panel: a Grasshopper rib roof is changed, checked with Almond's built-in structural solver, and passes at 1.9 mm deflection"></p>
 <p align="center"><sub>Live in Rhino 8: change a Grasshopper roof, check it with Almond's built-in solver from the panel, and read the result on the model.</sub></p>
 
-<a href="https://github.com/liangjunglj-cpu/almond-mcp/releases/download/v0.8.0/almond-0.8-reel.mp4"><img src="assets/media/reel-poster.jpg" width="240" align="right" alt="Almond 0.8 reel, 46 seconds: play"></a>
+<a href="https://github.com/liangjunglj-cpu/almond-mcp/releases/download/v0.8.0/almond-0.8-reel.mp4"><img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/reel-poster.jpg" width="240" align="right" alt="Almond 0.8 reel, 46 seconds: play"></a>
 
 **[Watch the 0.8 reel](https://github.com/liangjunglj-cpu/almond-mcp/releases/download/v0.8.0/almond-0.8-reel.mp4)** (46 s, with sound): a market hall modelled in Rhino,
 furnished from the library, checked for structure and studied for sun, all from one
@@ -26,9 +26,9 @@ indicative design checks, not certified calculations.
 
 ### Place real-sized models from the library
 
-<img src="assets/media/library-scene.jpg" alt="A balcony inside a steel shed, furnished with library chairs, tables and people at their real sizes">
+<img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/library-scene.jpg" alt="A balcony inside a steel shed, furnished with library chairs, tables and people at their real sizes">
 
-<img src="assets/media/library-cards.jpg" alt="Library models placed by Claude in a market hall: 90 people, 18 street pieces, 4 bikes and 4 trees; a walking person and a deciduous tree from the generated library">
+<img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/library-cards.jpg" alt="Library models placed by Claude in a market hall: 90 people, 18 street pieces, 4 bikes and 4 trees; a walking person and a deciduous tree from the generated library">
 
 Claude searches the generated model library, checks each model's real dimensions and
 clearances, and places it in your Rhino file. Above: furniture and people in a riverside
@@ -37,47 +37,47 @@ Claude.
 
 ### Check a structure, then right-size it
 
-<img src="assets/media/structure-resize.jpg" alt="The same timber frame three times: too thin fails at 32.8 mm deflection, right-sized passes at 4.3 mm, with 46 % less glulam than as drawn">
+<img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/structure-resize.jpg" alt="The same timber frame three times: too thin fails at 32.8 mm deflection, right-sized passes at 4.3 mm, with 46 % less glulam than as drawn">
 
 Almond's built-in frame solver checks the members you modelled: the undersized frame fails
 (32.8 mm deflection against a 16 mm limit), Claude resizes it, and the right-sized frame
 passes at 4.3 mm while using 46 % less glulam than the version as drawn.
 
-<img src="assets/media/construction-detail.jpg" alt="Construction details built through the bridge: a steel column shoe, a beam-column joint with bolted plates, and a glulam vault rib">
+<img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/construction-detail.jpg" alt="Construction details built through the bridge: a steel column shoe, a beam-column joint with bolted plates, and a glulam vault rib">
 
 Models can go down to the joint: the market hall has 10,005 parts, built in Rhino through
 Almond's bridge.
 
 ### Sun and climate on the same model
 
-<img src="assets/media/climate.jpg" alt="Sun study at 14:00, annual radiation on the roofs, and hours of sun on the floors of the market hall">
+<img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/climate.jpg" alt="Sun study at 14:00, annual radiation on the roofs, and hours of sun on the floors of the market hall">
 
 Sun position, annual radiation on the roofs and hours of sun on the floors, from an EPW
 weather file.
 
 ### Learn and explore Grasshopper
 
-<img src="assets/media/grasshopper-canopy.webp" width="900" alt="An annotated Grasshopper definition: four sliders rebuild a timber canopy roof">
+<img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/grasshopper-canopy.webp" width="900" alt="An annotated Grasshopper definition: four sliders rebuild a timber canopy roof">
 
 The parametric teaching library opens annotated Grasshopper definitions in Rhino; here four
 sliders rebuild a timber canopy.
 
 ### In development (not in a release yet)
 
-<img src="assets/media/wind-live.webp" width="900" alt="Live wind study: wind speed at pedestrian height around a long steel shed, updating in the Rhino viewport">
+<img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/wind-live.webp" width="900" alt="Live wind study: wind speed at pedestrian height around a long steel shed, updating in the Rhino viewport">
 
 **Live wind study.** A GPU wind solver (lattice-Boltzmann) runs beside Rhino and draws wind
 speed 1.5 m above the ground in the viewport while it runs. It is checked against the AIJ
 wind-tunnel case for a single building.
 
-<img src="assets/media/wind-street.jpg" alt="Wind speed at pedestrian height along the street inside the shed">
+<img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/wind-street.jpg" alt="Wind speed at pedestrian height along the street inside the shed">
 
-<img src="assets/media/laser-stack-guide.jpg" width="560" alt="Stacking guide for a laser-cut topographic model: 19 numbered layers and a 3D view of the stacked model">
+<img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/laser-stack-guide.jpg" width="560" alt="Stacking guide for a laser-cut topographic model: 19 numbered layers and a 3D view of the stacked model">
 
 **Laser cut and 3D print.** Sheets for laser cutting, including stacked layers for
 topographic models with a numbered stacking guide, and a 3D-print preview.
 
-<img src="assets/media/cli.jpg" width="720" alt="A terminal running almond-mcp read and edit commands that place 40 library models">
+<img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/cli.jpg" width="720" alt="A terminal running almond-mcp read and edit commands that place 40 library models">
 
 **Command line.** `almond-mcp read` and `almond-mcp edit` call Almond's tools from a terminal,
 for AI apps that work best with short commands.
