@@ -308,7 +308,7 @@ def main() -> None:
     log = harness(a.src, lesson, a.out)
     if a.manifest:
         a.manifest.write_text(json.dumps(manifest_for(lesson, log, a.out.name), indent=2, ensure_ascii=False) + "\n",
-                              encoding="utf-8")
+                              encoding="utf-8", newline="\n")  # LF: the manifest is hashed in the source register
     print(json.dumps(log, indent=1))
 
 
