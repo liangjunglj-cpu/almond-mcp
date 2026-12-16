@@ -24,6 +24,7 @@ from fastmcp import FastMCP
 from fastmcp.resources import ResourceContent, ResourceResult
 from almond_mcp.ghx_parser import GHParser, validate_capsule_manifest
 from almond_mcp.retrieval_store import AlmondStore
+from almond_mcp.manufacture import laser_cut, print_3d
 from almond_mcp import asset_passport, asset_loads, block_drawing, bridge_client, clean_blocks, conditioning, drawing_style, exchange, paths, drafting, native_structure, structure_study, design_codes, model_store, structural_references, parametric_library, scene_audit
 
 # ── Constants ────────────────────────────────────────────────────────────────
@@ -50,6 +51,10 @@ CHESTNUT_URL = os.environ.get(
 print(f"Chestnut publish target: {CHESTNUT_URL}", file=sys.stderr)
 
 # ── MCP Server ───────────────────────────────────────────────────────────────
+
+# Looks things up: changes neither the Rhino document, the scene ledger, nor files the user keeps. Apps may
+# run these without asking, and compact mode and the command line sort tools by it (tool_catalogue.py).
+READ_ONLY = {"readOnlyHint": True, "openWorldHint": False}
 
 mcp = FastMCP("Almond", instructions=(
     "Almond combines Rhino modelling with a semantic asset library. "
@@ -710,7 +715,7 @@ def _post_multipart(url: str, fields: dict[str, str], file_path: str) -> dict:
 
 # ── MCP Tools ────────────────────────────────────────────────────────────────
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def list_library() -> str:
     """
     Lists all available physics logic archetypes in the Grasshopper library.
@@ -727,7 +732,7 @@ def list_library() -> str:
     })
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def get_logic_by_id(logic_id: str) -> str:
     """
     Retrieves parsed physics context for a specific Kangaroo2 or Karamba3D archetype.
@@ -775,7 +780,7 @@ def get_logic_by_id(logic_id: str) -> str:
 
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def list_drawing_assets(
     category: str = "",
     limit: int = 20,
@@ -800,7 +805,7 @@ def list_drawing_assets(
     })
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def search_drawing_assets(
     query: str = "",
     category: str = "",
@@ -823,7 +828,7 @@ def search_drawing_assets(
     ))
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def get_drawing_asset(asset_id: str) -> str:
     """Returns one drawing asset's provenance, scale guidance, and availability."""
     asset = retrieval_store.get_asset(asset_id, library_id="drawing_assets")
@@ -835,7 +840,7 @@ def get_drawing_asset(asset_id: str) -> str:
     return json.dumps({"status": "success", "asset": asset})
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def list_generated_assets(
     category: str = "",
     limit: int = 20,
@@ -864,7 +869,7 @@ def list_generated_assets(
     })
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def search_generated_assets(
     query: str = "",
     category: str = "",
@@ -1123,7 +1128,7 @@ def generated_preview_resource(asset_id: str) -> ResourceResult:
     return ResourceResult([ResourceContent(preview.read_bytes(), mime_type="image/png")])
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def get_generated_asset(asset_id: str) -> str:
     """Returns one generated asset's measured dimensions, spatial contract,
     material, generation provenance (Meshy task ids, prompt) and availability."""
@@ -1413,7 +1418,7 @@ def parametric_lesson_resource(definition_id: str) -> ResourceResult:
     return ResourceResult([ResourceContent(get_parametric_definition(definition_id), mime_type="application/json")])
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def list_drawing_recipes() -> str:
     """Lists compact audited layer, lineweight, projection, and export recipes."""
     recipes = []
@@ -1428,7 +1433,7 @@ def list_drawing_recipes() -> str:
     return json.dumps({"total": len(recipes), "recipes": recipes})
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def get_drawing_recipe(recipe_id: str) -> str:
     """Returns one complete audited drawing recipe."""
     recipe = drawing_recipe_indexer.get(recipe_id)
@@ -1443,7 +1448,7 @@ def get_drawing_recipe(recipe_id: str) -> str:
     })
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def get_retrieval_status() -> str:
     """Returns compact diagnostics for the local structured retrieval system."""
     return json.dumps({
@@ -1474,7 +1479,7 @@ def create_design_scene(name: str, units: str = "mm") -> str:
         return json.dumps({"status": "error", "message": str(exc)})
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def get_design_scene(scene_id: str) -> str:
     """Returns a token-efficient scene summary by stable handle."""
     scene = retrieval_store.get_scene(scene_id)
@@ -1573,7 +1578,7 @@ def remove_design_room(scene_id: str, room_id: str) -> str:
         return json.dumps({"status": "error", "message": str(exc)})
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def validate_scene_layout(scene_id: str, detail_limit: int = 50) -> str:
     """
     Runs local R-tree broad-phase collision and room-containment checks.
@@ -1689,7 +1694,7 @@ def create_generation_plan(
         return json.dumps({"status": "error", "message": str(exc)})
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def get_generation_plan(plan_id: str) -> str:
     """Returns a compact dependency graph and current step states."""
     plan = retrieval_store.get_generation_plan(plan_id)
@@ -1883,7 +1888,7 @@ public class Script
 """
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def list_materials(category: str = "", query: str = "") -> str:
     """
     Lists the curated PBR material library used by assign_material.
@@ -1900,7 +1905,7 @@ def list_materials(category: str = "", query: str = "") -> str:
     })
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def get_construction_guidance(
     query: str = "",
     category: str = "",
@@ -1970,7 +1975,7 @@ def get_construction_guidance(
     return json.dumps(payload)
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def get_typology_narrative(
     query: str = "",
     construction_system: str = "",
@@ -2012,7 +2017,7 @@ def get_typology_narrative(
     })
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def check_egress(
     plate_bounds_mm: list[float],
     exits: list[dict],
@@ -2462,7 +2467,7 @@ def import_drawing_hatch_patterns(asset_id: str) -> str:
         })
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def list_diagram_assets(category: str = "", limit: int = 20, offset: int = 0) -> str:
     """Lists available vector and CAD diagram assets (people, trees, symbols)."""
     page = retrieval_store.search_assets(
@@ -2478,7 +2483,7 @@ def list_diagram_assets(category: str = "", limit: int = 20, offset: int = 0) ->
     })
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def search_diagram_assets(
     query: str = "",
     category: str = "",
@@ -2501,7 +2506,7 @@ def search_diagram_assets(
     ))
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def get_diagram_asset(asset_id: str) -> str:
     """Returns one diagram asset's metadata."""
     asset = retrieval_store.get_asset(asset_id, library_id="diagram_assets")
@@ -3028,7 +3033,7 @@ def _native_validation(guids, structure_type, load_kn, material, fixed_supports,
     return result, None
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def list_design_codes() -> str:
     """
     Lists the design code profiles validate_structure / visualize_structure accept as design_code.
@@ -4135,6 +4140,271 @@ def place_generated_asset(
     return json.dumps(result)
 
 
+@mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False})
+def prepare_laser_cut(
+    guids: list[str] | None = None,
+    material: str = "board",
+    thickness_mm: float = 3.0,
+    scale: float = 1.0,
+    sheet_width_mm: float = 600.0,
+    sheet_height_mm: float = 300.0,
+    spacing_mm: float = 2.0,
+    kerf_mm: float = 0.0,
+    materials: list[dict] | None = None,
+    max_layers: int = 4,
+    living_hinges: bool = True,
+    engrave_marks: bool = True,
+    assembly_preview: bool = True,
+    add_to_rhino: bool = True,
+    replace: bool = True,
+    output_dir: str = "",
+    labels: str = "engrave",
+    label_format: str = "auto",
+    label_prefix: str = "",
+    label_sheet_number: bool = False,
+    rotation: str = "free",
+    laser_power_w: float = 60.0,
+    colour_by: str = "level",
+) -> str:
+    """
+    Turns the selected Rhino solids into laser-cut sheets, with no layer setup
+    and no cleaned-up model: walls and slabs become flat parts in the real
+    sheet thickness, labelled and nested, as DXF and SVG files in millimetres
+    and as curves in the Rhino document.
+
+    What it decides, and reports line by line in "decisions":
+      - every pair of opposite parallel faces of a solid is a board, so a box
+        is one part and a building joined into one polysurface is its walls
+        and slabs;
+      - a board several sheets thick is laminated from that many layers;
+      - where boards meet, the one modelled running through keeps the joint
+        and the other is trimmed or extended to the real sheet thickness, so
+        the parts fit (butt joints; when both run through, slabs win over
+        walls, then the larger board);
+      - the board that runs through is engraved with where the others land;
+      - an evenly thick curved wall is unrolled flat with living-hinge cuts,
+        closer together where the bend is tighter (a rule of thumb: try it on
+        an offcut);
+      - parts are organised by storey: levels are found from the floor
+        slabs (stair treads and shelves do not count), and parts are
+        numbered in assembly order per level and type: L1-S01 (slab),
+        L1-W03 (wall), L3-R01 (roof or ramp), L1-C01 (curved); a model
+        without storeys keeps S1, W1 ...;
+      - parts are nested per material: several packing orders are tried
+        and the fewest sheets kept, gables and other part-empty shapes are
+        paired head to tail, and small parts are packed into window and
+        door openings of larger ones;
+      - a printable cut list (cut_list.html, cut_list.csv) lists the boards
+        to buy (type, thickness, sheet size, number of sheets), every part
+        (label, size, level, sheet) and a tinted map of each sheet, and a
+        100 x 70 mm label per sheet to tape on the board, with the laser
+        settings to start a test grid from.
+    Whatever cannot be made into a part is listed in "flags" with what to
+    change in the model (meshes, open surfaces, double curvature, blocks too
+    thick, parts larger than the sheet). Read the flags to the user.
+
+    In Rhino and in the files the processes are LightBurn's palette colours:
+    CUT red (through), SCORE blue (where parts land), LABEL black (labels,
+    vector engrave), SHEET grey (not output). In Rhino they are on
+    ALMOND-LASER::<material>::CUT / SCORE / LABEL / SHEET layers, laid out in front of the model at
+    cut size, one group per part, plus a 3D copy of the cut boards beside the
+    model on ::ASSEMBLY to check how they go together. The model itself is
+    not changed.
+
+    Args:
+        guids: solids to prepare; default: the current selection in Rhino.
+        material: what the sheet is: board (any), plywood, mdf, basswood,
+            balsa, acrylic, greyboard, cardboard, foamboard or card. It names
+            the sheets, layers and files ("3mm plywood"), decides how a curved
+            wall is made (hinge cuts in plywood, MDF and basswood; card bends
+            as it is; the rest are flagged), warns when the sheet is thicker
+            than a laser usually cuts, and reports the typical kerf.
+        thickness_mm: sheet thickness of the default material.
+        scale: the model's scale denominator: 100 turns a building drawn at
+            full size into a 1:100 model. 1 cuts the model at the size drawn.
+        sheet_width_mm, sheet_height_mm: sheet size (the laser bed).
+        spacing_mm: gap between parts on a sheet.
+        kerf_mm: laser kerf; outlines grow and openings shrink by half of it.
+        materials: other materials in the same run, each on its own sheets
+            and layers: [{"type": "card", "thickness_mm": 1,
+            "layers": ["Roof"], "guids": [...], "sheet_width_mm": 500,
+            "sheet_height_mm": 300, "kerf_mm": 0.1, "name": "roof card"}].
+            type, the sheet size, kerf_mm and name are optional. A solid
+            takes the material naming its guid or its layer (full path, a
+            parent layer or the layer name).
+        max_layers: thickest board to laminate, in sheets. Thicker solids
+            are flagged.
+        living_hinges: add the hinge cuts to unrolled curved walls.
+        engrave_marks: score (blue SCORE layer) where other boards land.
+        assembly_preview: add the 3D copy of the cut boards.
+        add_to_rhino: false writes the files and the report only.
+        replace: delete the earlier laser output in the document first.
+        output_dir: folder for the DXF, SVG, cut list and laser_report.json
+            files; default: a new folder in the Almond data directory.
+        labels: "engrave" (labels on the LABEL layer), "score" (on the
+            SCORE layer with the marks: one setting fewer) or "off".
+        label_format: "auto" (by level when the model has storeys, else by
+            type), "level" (L1-W03), "type" (W3) or "number" (1, 2, 3 in
+            assembly order).
+        label_prefix: up to 6 letters or digits before every label (a
+            building or model name, "A-").
+        label_sheet_number: add the sheet number to each label (L1-W03/2).
+        rotation: "free" (parts turn to pack best) or "grain" (parts keep
+            their direction, a wall's length along the sheet: plywood grain).
+        laser_power_w: the laser tube's power; the suggested settings are
+            for the 40 W, 60 W or 100 W class nearest below. They are starting
+            points for a test grid, not tested settings: say so.
+        colour_by: tint the assembly, sheet maps and cut list by "level" or
+            "material".
+    """
+    def execute(script: str, _what: str) -> dict:
+        try:
+            return json.loads(_send_and_receive(json.dumps(
+                {"type": "execute", "script": script, "timeout_s": 300}).encode("utf-8"), timeout=330.0))
+        except ConnectionRefusedError:
+            return {"status": "error", "message": "Rhino bridge is unavailable."}
+
+    reply = laser_cut.run(
+        execute, guids=guids, material=material, thickness_mm=thickness_mm, scale=scale, sheet_width_mm=sheet_width_mm,
+        sheet_height_mm=sheet_height_mm, spacing_mm=spacing_mm, kerf_mm=kerf_mm, materials=materials,
+        max_layers=max_layers, living_hinges=living_hinges, engrave_marks=engrave_marks,
+        assembly_preview=assembly_preview, add_to_rhino=add_to_rhino, replace=replace, output_dir=output_dir,
+        labels=labels, label_format=label_format, label_prefix=label_prefix, label_sheet_number=label_sheet_number,
+        rotation=rotation, laser_power_w=laser_power_w, colour_by=colour_by)
+    if reply["status"] == "success":
+        reply["next_step"] = ("Tell the user every flag and what to change. The DXF/SVG files are in millimetres: "
+                              "CUT (red) is cut through, SCORE (blue) and LABEL (black) are light vector lines. "
+                              "Point them to cut_list.html (print it; the last page has a label per sheet). The "
+                              "laser settings are starting points for a test grid on an offcut, not tested "
+                              "settings. Living hinges are a rule of thumb; cut one on an offcut first.")
+    return json.dumps(reply)
+
+
+@mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False})
+def prepare_3d_print(
+    guids: list[str] | None = None,
+    printer: str = "A1",
+    filament: str = "PLA",
+    layer_height_mm: float = 0.2,
+    wall_loops: int = 2,
+    top_layers: int | None = None,
+    bottom_layers: int | None = None,
+    infill_percent: float = 15.0,
+    infill_pattern: str = "grid",
+    supports: str = "normal",
+    support_angle: float = 30.0,
+    brim: str = "auto",
+    scale: float = 1.0,
+    nozzle_mm: float = 0.4,
+    cost_per_kg: float = 0.0,
+    toolpaths: str = "auto",
+    add_to_rhino: bool = True,
+    replace: bool = True,
+    output_dir: str = "",
+    gcode: bool = False,
+    gcode_flavour: str = "marlin",
+) -> str:
+    """
+    Slices the selected Rhino polysurfaces, extrusions, SubDs, meshes or
+    blocks for an FDM printer, inside Rhino: a preview of the print with its
+    layer lines, supports and tool paths, the print time and filament, and
+    the STL and 3MF files to print from. Manufacture, with prepare_laser_cut.
+
+    The settings carry the names and stock values of Bambu Studio's
+    "0.20mm Standard" profile. The slicer itself is Almond's own (planar
+    layers; walls, top and bottom shells, sparse infill, bridges, brim,
+    supports straight down from overhangs; a trapezoid speed model with the
+    filament's flow limit and minimum layer time). The time and filament are
+    estimates for comparing options and planning; say so when you report the
+    numbers. A Bambu Lab printer prints from the STL or 3MF in Bambu Studio.
+    gcode=true also writes EXPERIMENTAL, uncalibrated G-code from Almond's
+    own tool paths for Marlin or Klipper printers (never Bambu .gcode.3mf,
+    never sent to a printer), read back and checked ("gcode" in the reply);
+    only offer it when the user asks, and pass on its warning.
+
+    The folder also holds print_timeline.bin, the tool paths in print order
+    with their times, which the Almond panel's 3D print tab plays back.
+
+    The reply has "time" (total, printing, the fixed warm-up), "filament_use"
+    (grams, metres, grams of support, cost), "line_types" (time, length and
+    filament per line type), "decisions", and "flags" with what to change:
+    meshes that are not closed, features thinner than one line (common in
+    architectural models: walls must be at least two lines, 0.84 mm, at
+    print size), overhangs with supports off, objects with nothing under
+    them, a model larger than the build volume (with the scale that fits).
+    Read the flags to the user.
+
+    In Rhino the preview stands beside the model, at model size, on
+    ALMOND-PRINT::PRINT (the printed body, stepped where the layers step),
+    LAYER LINES (the outline of every layer on the body), SUPPORT,
+    BED (the bed, the build volume and a text summary) and
+    PATHS::<line type> (Outer wall, Inner wall, Sparse infill, Internal solid
+    infill, Top surface, Bottom surface, Bridge, Support, Support interface,
+    Brim), each path with its print layer in the almond:print_layer user
+    text. The paths run inside the body: hide PRINT and LAYER LINES to see
+    them, and hide path layers to see one line type.
+    The model itself is not changed.
+
+    Args:
+        guids: objects to print; default: the current selection in Rhino.
+        printer: A1mini, A1, P1S, X1C, P2S, H2S, H2D (Bambu Lab build
+            volumes) or generic (220 x 220 x 250 mm).
+        filament: PLA, PETG, ABS or TPU.
+        layer_height_mm: 0.08 to 0.28 are the stock profiles of a 0.4 mm nozzle.
+        wall_loops: walls around every layer.
+        top_layers, bottom_layers: solid shells; default: as the stock
+            profiles (at least 1 mm on top, 3 layers below at 0.2 mm).
+        infill_percent: sparse infill density; 100 is solid.
+        infill_pattern: concentric, rectilinear, aligned_rectilinear, grid,
+            line, cubic, adaptive_cubic (denser near walls and under tops),
+            triangles, tri_hexagon, gyroid, honeycomb, honeycomb_3d,
+            hilbert_curve, archimedean_chords, octagram_spiral, cross_hatch
+            or lightning (only under top surfaces: least filament).
+        supports: normal (a block under every overhang), buildplate (only
+            where it can stand on the bed), tree (thin branches from contact
+            points under the overhang that lean clear of the model, join
+            into trunks and stand on the bed where they can: less filament
+            and less of the model touched, a little slower per gram) or off.
+        support_angle: overhangs flatter than this, in degrees from the
+            horizontal, get supports.
+        brim: auto (when the part is tall for its footprint), on or off.
+        scale: the model's scale denominator: 100 prints a building drawn at
+            full size as a 1:100 model. 1 prints at the size drawn.
+        nozzle_mm: nozzle diameter; line widths follow it.
+        cost_per_kg: filament price, to get a cost.
+        toolpaths: auto (in a heavy print the lines inside, such as infill,
+            are drawn on every Nth layer; "rhino.note" in the reply says
+            so), all, or none (the body, layer lines and supports only).
+        add_to_rhino: false writes the files and the report only.
+        replace: delete the earlier print preview in the document first.
+        output_dir: folder for the STL, 3MF and print_report.json files;
+            default: a new folder in the Almond data directory.
+        gcode: also write almond_print.gcode (EXPERIMENTAL, at the user's
+            own risk; refused when the model is larger than the bed).
+        gcode_flavour: marlin or klipper.
+    """
+    def execute(script: str, _what: str) -> dict:
+        try:
+            return json.loads(_send_and_receive(json.dumps(
+                {"type": "execute", "script": script, "timeout_s": 300}).encode("utf-8"), timeout=330.0))
+        except ConnectionRefusedError:
+            return {"status": "error", "message": "Rhino bridge is unavailable."}
+
+    reply = print_3d.run(
+        execute, guids=guids, printer=printer, filament=filament, layer_height_mm=layer_height_mm,
+        wall_loops=wall_loops, top_layers=top_layers, bottom_layers=bottom_layers, infill_percent=infill_percent,
+        infill_pattern=infill_pattern, supports=supports, support_angle=support_angle, brim=brim, scale=scale,
+        nozzle_mm=nozzle_mm, cost_per_kg=cost_per_kg, toolpaths=toolpaths, add_to_rhino=add_to_rhino,
+        replace=replace, output_dir=output_dir, gcode=gcode, gcode_flavour=gcode_flavour)
+    if reply["status"] == "success":
+        reply["next_step"] = ("Tell the user every flag and what to change, and that the time and filament are "
+                              "estimates from Almond's own slicer. To print, open the STL or 3MF in the printer's "
+                              "slicer (Bambu Studio for a Bambu Lab printer)."
+                              + (" The G-code is experimental and uncalibrated: say so, and that it is for Marlin or "
+                                 "Klipper printers at the user's own risk." if gcode else ""))
+    return json.dumps(reply)
+
+
 @mcp.tool()
 def place_clean_block(
     asset_id: str,
@@ -4363,7 +4633,7 @@ def draw_clean_block(
     })
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def get_blender_helper_script(action: str, asset_id: str = "", name: str = "",
                               output_dir: str = "", material_id: str = "",
                               object_names: list[str] | None = None) -> str:
@@ -4411,7 +4681,7 @@ def get_blender_helper_script(action: str, asset_id: str = "", name: str = "",
     return json.dumps({"status": "error", "message": 'action must be "export" or "materials".'})
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def list_capsules(capability: str = "", audited_only: bool = False) -> str:
     """
     Lists Grasshopper capsules: GH definitions with a typed, audited input/output
@@ -4770,7 +5040,7 @@ def publish_to_chestnut(
     )
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def search_asset_repository(query: str = "", kind: str = "all", drawing_ready: bool = False, limit: int = 20) -> dict:
     """Search the unified model/drawing archive. kind: all, model or element.
 

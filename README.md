@@ -133,6 +133,11 @@ Two pieces work together:
 
 A small release: what was merged since 0.8.0, a new icon and a README you can see.
 
+- **Compact mode: far fewer tokens in AI apps that load every tool.** `almond-mcp serve --compact` lists 15
+  tools instead of 94 and lets the AI look up the rest: about 4,000 to 5,000 tokens instead of 27,000.
+- **Almond on the command line.** AIs that work in a terminal can skip the MCP server and run
+  `almond-mcp read` / `almond-mcp edit`. See [docs/compact-mode-and-command-line.md](docs/compact-mode-and-command-line.md).
+- **More tools are marked read-only** (50 of 94, was 25), so apps can tell look-ups from changes.
 - **Clean blocks for drawings.** `place_clean_block` places 46 library objects as native Rhino
   blocks (closed parts on shared, lineweighted layers) instead of meshes, so Make2D gives clean
   lines. `draw_clean_block` draws a placed block as plan and elevations at a chosen scale.
@@ -342,6 +347,9 @@ archive, and its size (well over 100 MB) is expected; the release notes say why.
 
 ```text
 almond-mcp               start the MCP server (also: almond-mcp serve)
+almond-mcp serve --compact   the same with a short tool list, for AI apps that load every tool
+almond-mcp tools         find one of Almond's tools and run it from a terminal, with almond-mcp describe,
+                         read and edit (docs/compact-mode-and-command-line.md)
 almond-mcp fetch-assets  download generated models; report missing/invalid model files and their sources
                          (--generated: only the generated models, to prefetch for offline use)
 almond-mcp doctor        check directories, manifests, state DB, bridge port
@@ -553,6 +561,53 @@ assignment so you can check it) or a parametric `shoebox` room for studies witho
 saved with PNG plans and can be drawn in Rhino as coloured meshes (`show_environment_result`).
 Install the `fast` extra for compiled ray casting: `uvx --from "almond-mcp[fast]" almond-mcp`.
 Methods, validation and limits: `docs/environmental-analysis.md`.
+
+## Manufacture: laser cut and 3D print
+
+Type **AlmondManufacture** in Rhino to open the Manufacture workspace of the Almond panel (settings,
+a run button and the result for both tools), or ask the assistant. Both tools leave the
+model untouched, take the model scale as a setting, add their result beside the model on their own
+layers, report every decision, and flag what cannot be made with what to change.
+Overview: `docs/manufacture.md`.
+
+### Laser-cut preparation
+
+**AlmondLaserCut**, or `prepare_laser_cut`: no layer setup and no cleaned-up model needed.
+
+* Settings are the stock: material type (plywood, MDF, acrylic, card, foam board and more),
+  sheet thickness, sheet size, spacing and kerf. The type decides how curved walls are handled
+  and flags a sheet too thick to cut.
+* Walls and slabs become flat parts in the real sheet thickness, also when the whole building is
+  one polysurface; thick ones are laminated from several layers.
+* Butt joints are trimmed or extended to the sheet thickness so the parts fit, and the board that
+  runs through is engraved with where the others land.
+* Evenly thick curved walls are unrolled flat with living-hinge cuts sized to each bend.
+* Parts are labelled, nested on sheets per material, written as DXF and SVG in millimetres and
+  added to Rhino on `ALMOND-LASER::*` layers with a 3D copy of the cut boards.
+
+Rules and limits: `docs/laser-cut.md`.
+
+### 3D-print preparation
+
+**AlmondPrint3D**, or `prepare_3d_print`: a slicer preview inside Rhino for any solid, surface,
+SubD or mesh.
+
+* Settings as in a desktop slicer: printer (Bambu Lab A1 mini to H2D, or a generic bed), filament
+  (PLA, PETG, ABS, TPU), layer height, walls, top and bottom layers, infill density and pattern
+  (17 patterns, from concentric and grid to gyroid, honeycomb, Hilbert curve and lightning),
+  supports (normal, from the bed only, or tree) and threshold angle, brim, scale.
+* The preview is added on `ALMOND-PRINT::*` layers: the printed body with its layer lines, the
+  supports, the tool paths coloured by line type, the bed and the build volume.
+* Print time and filament (grams, metres, optional cost) are estimated per line type from the
+  stock speeds, accelerations and flow limit.
+* An STL and a 3MF in millimetres are written to open in the printer's own slicer.
+* In the Almond panel, a tool-path viewer plays the print forward in time, layer by layer, with a
+  layer-range slider and colours by line type, speed or layer time.
+
+Almond's slicer is its own: it is for seeing and estimating before the model goes to the
+printer's software. It can also write G-code for Marlin and Klipper printers, off by default,
+experimental and uncalibrated; Bambu Lab printers print the 3MF from Bambu Studio. Rules and limits: `docs/3d-print.md`; background:
+`docs/research-2026-12-fdm-slicers.md`.
 
 ## Materials and cross-application exchange
 

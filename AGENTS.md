@@ -55,6 +55,15 @@ You are setting up **Almond MCP** — this specific project, not a generic
    `fetch-assets` verifies checksums. Do not attempt to automate the
    downloads or source the files from anywhere else.
 
+## Optional: fewer tokens
+
+Offer these only if the user asks to save tokens; the normal setup above is the default.
+Details: `docs/compact-mode-and-command-line.md`.
+
+- **AI apps that load every tool description:** register the server with args
+  `["almond-mcp", "serve", "--compact"]`.
+- **AIs that work in a terminal on the computer running Rhino:** start with `uvx almond-mcp tools`.
+
 ## Troubleshooting
 
 | Symptom | Cause / fix |
@@ -75,6 +84,9 @@ You are setting up **Almond MCP** — this specific project, not a generic
   references from original inputs. Refresh `GeneratedAssetfiles/source-register.json`
   after catalogue edits and run `tools/document_generation_sources.py --check`
   before packaging.
+
+- A new MCP tool must be added to `GROUPS` in `almond_mcp/tool_catalogue.py`, and marked
+  `annotations=READ_ONLY` if it only looks things up: compact mode and the command line rely on both.
 
 - Python ≥3.12, `uv run pytest` (set `UV_LINK_MODE=copy` on OneDrive paths;
   never sync the checkout's `.venv` while a live MCP server runs from it —

@@ -24,6 +24,7 @@ namespace RhinoAlmondBridge
         private string _page = StartPage;
         private readonly AnalysisWorkspace _analysis;
         private readonly EnvironmentWorkspace _environment;
+        private readonly ManufactureWorkspace _manufacture;
         private bool _disposed;
         private string _lastPalette;
         private string _lastDisplay;
@@ -39,6 +40,12 @@ namespace RhinoAlmondBridge
             // and a synchronous ExecuteScript there deadlocks the web view.
             _environment = new EnvironmentWorkspace(reply => {
                 string script = "window.almondEnvironmentReceive && window.almondEnvironmentReceive(" +
+                    JsonConvert.SerializeObject(reply,new JsonSerializerSettings{StringEscapeHandling=StringEscapeHandling.EscapeHtml}) + ");";
+                Eto.Forms.Application.Instance.AsyncInvoke(() => { if (_ready && _view != null && !_disposed) _view.ExecuteScript(script); });
+            });
+            // Posted for the same reason; progress lines also arrive while a job pumps Rhino's message loop.
+            _manufacture = new ManufactureWorkspace(reply => {
+                string script = "window.almondManufactureReceive && window.almondManufactureReceive(" +
                     JsonConvert.SerializeObject(reply,new JsonSerializerSettings{StringEscapeHandling=StringEscapeHandling.EscapeHtml}) + ");";
                 Eto.Forms.Application.Instance.AsyncInvoke(() => { if (_ready && _view != null && !_disposed) _view.ExecuteScript(script); });
             });
@@ -167,6 +174,15 @@ namespace RhinoAlmondBridge
                                 _environment.Request(environment.Groups[1].Value,Uri.UnescapeDataString(query.Substring(6)));
                             } catch(Exception ex) { RhinoApp.WriteLine("Almond environment: {0}",ex.Message); }
                         }
+                        var manufacture = Regex.Match(e.Uri.AbsolutePath,"^/almond-action/"+_session+"/manufacture/(laser|print|clear|show|show_upto|open_folder)$");
+                        if (_ready && manufacture.Success)
+                        {
+                            try {
+                                string query=e.Uri.Query;
+                                if(!query.StartsWith("?data=",StringComparison.Ordinal) || query.Length>12000) return;
+                                _manufacture.Request(manufacture.Groups[1].Value,Uri.UnescapeDataString(query.Substring(6)));
+                            } catch(Exception ex) { RhinoApp.WriteLine("Almond manufacture: {0}",ex.Message); }
+                        }
                         return;
                     }
                     // Keep the archive in the panel. Downloads and source pages use the browser.
@@ -196,7 +212,7 @@ namespace RhinoAlmondBridge
         }
         internal void ShowPage(string page)
         {
-            if (page!="home" && page!="library" && page!="karamba" && page!="environment") return;
+            if (page!="home" && page!="library" && page!="karamba" && page!="environment" && page!="manufacture") return;
             _page=page;
             if(_ready) _view.ExecuteScript("location.hash="+JsonConvert.SerializeObject(page)+";");
             else if(_view!=null) _view.Url=PanelUrl();

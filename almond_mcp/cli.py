@@ -12,6 +12,8 @@ Subcommands:
                 on stdout (the Rhino panel's solver)
   environment   the Rhino panel's environment engine: rooms, constructions and
                 studies, JSON request on stdin, JSON reply on stdout
+  tools, describe, read, edit, guide, background
+                Almond's tools on the command line (see tool_cli.py)
 """
 from __future__ import annotations
 
@@ -23,7 +25,7 @@ import sys
 import webbrowser
 from pathlib import Path
 
-from almond_mcp import __version__, bridge_client, paths
+from almond_mcp import __version__, bridge_client, paths, tool_cli
 
 BRIDGE_HOST = "127.0.0.1"
 BRIDGE_PORT = 5000
@@ -245,8 +247,12 @@ def cmd_serve(args: argparse.Namespace) -> int:
     # the module-level indexers in server.py find their directories.
     for env_var in paths.LIBRARY_DIRS:
         paths.resolve_dir(env_var)
-    from almond_mcp import server
+    from almond_mcp import compact, server
 
+    if compact.wanted(getattr(args, "compact", False)):
+        import asyncio
+        from almond_mcp import tool_catalogue
+        compact.enable(server.mcp, asyncio.run(tool_catalogue.records(server.mcp)))
     server.mcp.run()
     return 0
 
@@ -281,6 +287,25 @@ def cmd_environment(args: argparse.Namespace) -> int:
                        io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8"))
 
 
+def cmd_laser(args: argparse.Namespace) -> int:
+    """`almond-mcp laser`: the laser-cut engine behind the AlmondLaserCut command in Rhino."""
+    from almond_mcp.manufacture.laser_cut import main as laser
+    return _converse(laser)
+
+
+def cmd_print(args: argparse.Namespace) -> int:
+    """`almond-mcp print`: the 3D-print engine behind the AlmondPrint3D command in Rhino."""
+    from almond_mcp.manufacture.print_3d import main as slicer
+    return _converse(slicer)
+
+
+def _converse(engine) -> int:
+    import io
+    # a conversation in JSON lines with the Rhino command (see manufacture.serve); utf-8-sig as in cmd_solve
+    return engine(io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8-sig"),
+                  io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", newline="\n"))
+
+
 def cmd_library(args: argparse.Namespace) -> int:
     from almond_mcp.asset_repository import serve_library
     return serve_library(args.port, args.open)
@@ -295,7 +320,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command")
 
-    sub.add_parser("serve", help="start the MCP server (default)")
+    serve = sub.add_parser("serve", help="start the MCP server (default)")
+    serve.add_argument("--compact", action="store_true",
+                       help="list only the most used tools; the AI looks up the rest (saves tokens)")
+    tool_handlers = tool_cli.add_parsers(sub)
     fetch = sub.add_parser(
         "fetch-assets", help="report missing/invalid model files and their sources"
     )
@@ -316,6 +344,8 @@ def main(argv: list[str] | None = None) -> int:
                        help="fail for models not downloaded yet (default: list them)")
 
     sub.add_parser("solve", help="native structural study: JSON on stdin, JSON on stdout")
+    sub.add_parser("laser", help="laser-cut engine of the AlmondLaserCut command: JSON lines on stdin and stdout")
+    sub.add_parser("print", help="3D-print engine of the AlmondPrint3D command: JSON lines on stdin and stdout")
     sub.add_parser("environment", help="environment workspace engine (rooms, constructions, studies): JSON on stdin, JSON on stdout")
     codes = sub.add_parser("design-codes", help="list and validate design code profiles")
     codes.add_argument("--json", action="store_true", help="machine-readable listing")
@@ -334,8 +364,11 @@ def main(argv: list[str] | None = None) -> int:
         "library": cmd_library,
         "audit-assets": cmd_audit_assets,
         "solve": cmd_solve,
+        "laser": cmd_laser,
+        "print": cmd_print,
         "environment": cmd_environment,
         "design-codes": cmd_design_codes,
+        **tool_handlers,
     }
     return handlers[args.command](args)
 
