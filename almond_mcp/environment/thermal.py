@@ -873,7 +873,7 @@ def solar_on_surfaces(zones: list[Zone], scene, weather, north_deg: float = 0.0,
     nrm = np.vstack([np.repeat(np.asarray(s.normal, dtype=float)[None], len(s.samples), axis=0) for s in surfs])
     owner = np.concatenate([np.full(len(s.samples), i) for i, s in enumerate(surfs)])
     tracer = Tracer(scene)
-    q = Quality(rays=1, bounces=0, patch_samples=2, ground_samples=12, cache_cell=0.5, mf=1)
+    q = Quality(rays=1, bounces=0, patch_samples=2, ground_samples=96, cache_cell=0.5, mf=1)
     rng = np.random.default_rng(0)
     p = skymod.patches(1)
     D = tracer.direct_coefficients(pts, nrm, p, q, rng).sum(axis=0).astype(np.float64)   # (n, P)
