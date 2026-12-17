@@ -1902,8 +1902,11 @@ def build_key(plan: dict) -> str:
 def placement_script(plan: dict, *, x_mm: float, y_mm: float, z_mm: float,
                      rotation_degrees: float, layer: str, report_path: str,
                      material: dict | None = None, material_name: str = "",
-                     passport: dict | None = None, cage_path: str = "") -> str:
+                     passport: dict | None = None, cage_path: str = "", scene_cs: str = "") -> str:
     """C# that builds (or reuses) the asset's native block and inserts one instance.
+
+    ``scene_cs`` (scene_document.placement_cs) registers the instance ``id`` in a scene. It is added here and
+    not in _SCRIPT, whose hash tells whether a block already in a document is up to date.
 
     The definition holds one closed box or cylinder polysurface per part on
     ALMOND-PARTS::<role> layers (shared by every block, so Make2D lineweights
@@ -1998,6 +2001,12 @@ def placement_script(plan: dict, *, x_mm: float, y_mm: float, z_mm: float,
         "@@STORE@@": BUILD_STORE, "@@BUILD@@": build_key(plan),
     }.items():
         script = script.replace(key, value)
+    if scene_cs:
+        from almond_mcp.scene_document import HELPER_CS
+        placed = "        var inv = System.Globalization.CultureInfo.InvariantCulture;\n        System.IO.File.WriteAllText("
+        if script.count(placed) != 1:
+            raise ValueError("The block script has no single place to register the instance")
+        script = script.replace(placed, f"        {scene_cs}\n{placed}") + HELPER_CS
     return script
 
 

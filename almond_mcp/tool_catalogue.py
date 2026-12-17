@@ -25,7 +25,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
         "search_diagram_assets", "get_diagram_asset", "place_diagram_asset"),
     "Scene and planning": (
         "create_design_scene", "get_design_scene", "upsert_design_room", "remove_design_room",
-        "register_scene_instance", "remove_scene_instance", "validate_scene_layout", "create_generation_plan",
+        "register_scene_instance", "remove_scene_instance", "sync_scene", "validate_scene_layout", "create_generation_plan",
         "get_generation_plan", "update_generation_step", "capture_scene_metadata_snapshot",
         "audit_scene_metadata", "show_scene_metadata_issues"),
     "Structure": (

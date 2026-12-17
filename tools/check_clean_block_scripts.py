@@ -5,11 +5,12 @@
 almondbridge supports every Rhino 8 service release, so the scripts the MCP server sends
 must only use RhinoCommon API that exists in 8.0. This generates the placement script of
 every eligible plan in GeneratedAssetfiles/clean_blocks.json, a synthetic plan that uses
-every primitive shape, the SubD fit scripts and the block-drawing (Make2D and bake) scripts,
-and builds them all against the SDK version pinned in RhinoAlmondBridge/RhinoAlmondBridge.csproj.
+every primitive shape, the SubD fit scripts, the block-drawing (Make2D and bake) scripts and
+the scripts that tag placements for the scene ledger, and builds them all against the SDK version pinned in RhinoAlmondBridge/RhinoAlmondBridge.csproj.
 Run by tools/prepare_release.ps1.
 """
 import argparse
+import os
 import re
 import shutil
 import subprocess
@@ -19,7 +20,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
-from almond_mcp import block_drawing, clean_blocks  # noqa: E402
+from almond_mcp import block_drawing, clean_blocks, scene_document  # noqa: E402
 
 SYNTHETIC = {
     "asset_id": "check", "eligible": True, "strategy": "box", "plan_sha256": "0" * 64,
@@ -67,6 +68,22 @@ def scripts(library: Path) -> dict[str, str]:
                                                 views=block_drawing.ALL_VIEWS)
     out["bake"] = block_drawing.bake_script(r"C:\tmp\in.txt", r"C:\tmp\r.json", "0" * 36, "gen-x", 20,
                                             z_mm=-1.5, replace=True)
+    pose = {"x_mm": 1.0, "y_mm": -2.5, "z_mm": 0.0, "rotation_degrees": 90.0, "scale": 1.0}
+    row = {"instance_id": 'instance_"1"', "asset_id": "gen-x", "room_id": None, "locked": True, "pose": pose}
+    entries = {**scene_document.scene_entry('Flat "A"\n', "mm"), **scene_document.planned_entry(row), "room:r": ""}
+    out["scene_tags"] = scene_document.stamp_script("scene_1", entries, [
+        {"guid": "0" * 36, "tags": scene_document.instance_tags("scene_1", row), "reference_pose": pose},
+        {"guid": "0" * 36, "tags": scene_document.UNTRACK}], r"C:\tmp\r.txt", known_key="file:x")
+    out["scene_block"] = clean_blocks.placement_script(
+        SYNTHETIC, x_mm=0, y_mm=0, z_mm=0, rotation_degrees=0, layer="L", report_path="r.json",
+        scene_cs=scene_document.placement_cs("new[] { id }", "scene_1", row, entries))
+    # the server opens its state database on import: never the user's own from a check
+    os.environ["RHINO_MCP_STATE_DB"] = str(Path(tempfile.mkdtemp(prefix="almond_check_")) / "state.sqlite3")
+    from almond_mcp import server
+    out["scene_mesh"] = server._restore_and_place_script(
+        {"asset_id": "gen-x", "asset_key": "x", "_imported_guids": ["0" * 36], "_imported_layer_ids": [], "materials": [],
+         "placement": {}, "spatial": {}, "dimensions_mm": {"width": 1, "depth": 1, "height": 1}}, {}, 1.0, 2.0, 0.0, 90.0, "L",
+        scene_cs=scene_document.placement_cs("imported.Select(o => o.Id).ToList()", "scene_1", row, entries))
     return out
 
 
