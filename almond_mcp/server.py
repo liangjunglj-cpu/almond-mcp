@@ -3768,7 +3768,7 @@ public class Script
             (after.Max.Y - after.Min.Y) * toMM,
             (after.Max.Z - after.Min.Z) * toMM));
         System.IO.File.WriteAllText(
-            System.IO.Path.Combine(System.IO.Path.GetTempPath(), "almond_import_report.json"),
+            @"{Path(tempfile.gettempdir()) / "almond_import_report.json"}",
             "{{\\"stamped\\":" + stamped + ",\\"deduped\\":" + deduped
             + ",\\"vertices_before\\":" + verticesBefore + ",\\"vertices_after\\":" + verticesAfter
             + ",\\"width\\":" + ((after.Max.X - after.Min.X) * toMM).ToString("F1")
@@ -3910,11 +3910,11 @@ public class Script
             }
             if (!string.IsNullOrEmpty(mid)) rows.Add(mid + "|" + s);
         }
-        File.WriteAllLines(Path.Combine(Path.GetTempPath(), "almond_matgroups.txt"), rows);
+        File.WriteAllLines(@"%s", rows);
         return new List<Guid>();
     }
 }
-""" % ", ".join('"%s"' % g for g in guids)
+""" % (", ".join('"%s"' % g for g in guids), Path(tempfile.gettempdir()) / "almond_matgroups.txt")
     try:
         _send_and_receive(json.dumps({"type": "execute", "script": script}).encode("utf-8"),
                           timeout=45.0)

@@ -99,6 +99,24 @@ namespace RhinoAlmondBridge
             return null;
         }
 
+        /// <summary>Added when the bridge cannot get its port. macOS 12+ has a service of its own on port 5000.</summary>
+        internal static string PortHint => IsMac
+            ? " On a Mac this is usually AirPlay Receiver: turn it off in System Settings > General > AirDrop & Handoff, then restart Rhino."
+            : "";
+
+        /// <summary>
+        /// Stop a process with what it started. uvx runs the engine as its child: on Windows uv's job object ends the
+        /// child too, on macOS it would run on alone until its calculation is done.
+        /// </summary>
+        internal static void Kill(Process process)
+        {
+#if NETFRAMEWORK
+            process.Kill();
+#else
+            process.Kill(entireProcessTree: true);
+#endif
+        }
+
         /// <summary>One-line install hint for uv on this platform.</summary>
         internal static string InstallUvHint => IsWindows ? "winget install astral-sh.uv" : "brew install uv";
     }

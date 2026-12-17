@@ -61,6 +61,27 @@ def user_data_dir() -> Path:
     return base / APP_NAME
 
 
+def _use_login_temp_folder() -> None:
+    """On macOS, make this process use the temp folder that Rhino uses.
+
+    Every app started from the Dock has a private TMPDIR (/var/folders/.../T). MCP clients start servers with a
+    short list of variables that leaves TMPDIR out, and Python then falls back to /tmp: files Rhino puts in its
+    temp folder would not be found, and what this server writes would sit in a folder every user shares.
+    confstr gives the private folder without the variable."""
+    if sys.platform != "darwin" or os.environ.get("TMPDIR"):
+        return
+    try:
+        folder = os.confstr(65537)  # _CS_DARWIN_USER_TEMP_DIR
+    except (AttributeError, OSError, ValueError):
+        return
+    if folder and os.path.isdir(folder):
+        os.environ["TMPDIR"] = folder
+        tempfile.tempdir = None  # forget a /tmp that was looked up earlier
+
+
+_use_login_temp_folder()
+
+
 EXCHANGE_DIR_NAME = "almond-exchange"
 
 

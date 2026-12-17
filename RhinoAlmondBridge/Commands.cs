@@ -118,7 +118,7 @@ namespace RhinoAlmondBridge
             {
                 try
                 {
-                    _serverProcess.Kill();
+                    AlmondPlatform.Kill(_serverProcess);
                     _serverProcess.WaitForExit(3000);
                     RhinoApp.WriteLine("AlmondMCP: Server stopped.");
                 }
@@ -161,7 +161,7 @@ namespace RhinoAlmondBridge
         protected override Result RunCommand(RhinoDoc doc, RunMode mode)
         {
             RhinoApp.WriteLine("=== AlmondMCP Status ===");
-            RhinoApp.WriteLine("Bridge:  Port 5000 (active since plugin load)");
+            RhinoApp.WriteLine("Bridge:  {0}", BridgeServer.Status);
 
             // Check if server process is alive
             var serverField = typeof(AlmondMCPStartCommand)

@@ -129,7 +129,7 @@ namespace RhinoAlmondBridge
                 var done = Task.Run(() => process.WaitForExit(timeoutMs));
                 if (!await done.ConfigureAwait(false))
                 {
-                    try { process.Kill(); } catch { }
+                    try { AlmondPlatform.Kill(process); } catch { }
                     return Error($"The native solver did not answer within {timeoutMs / 1000} s ({command.Label}). " +
                                  "The first run downloads it; try again once that finishes.");
                 }

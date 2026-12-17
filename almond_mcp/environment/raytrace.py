@@ -12,6 +12,7 @@ in seconds, with no compiled dependency.
 from __future__ import annotations
 
 import os
+import threading
 
 import numpy as np
 
@@ -21,6 +22,9 @@ T_MIN = 1e-6
 
 _kernels = None
 _kernel_error = ""
+# One parallel kernel at a time. numba's macOS wheels bring only its "workqueue" threads, which end the whole
+# process when two background studies call in at once; each call uses every core anyway.
+_KERNEL_LOCK = threading.Lock()
 if not os.environ.get("ALMOND_NO_NUMBA"):
     if "NUMBA_CACHE_DIR" not in os.environ:
         # numba caches next to the module by default; inside a uv/pip environment that path can pass
@@ -120,9 +124,10 @@ class BVH:
         if _kernels is not None and self.depth < 120:
             try:
                 slot = np.full(n, -1, dtype=np.int64)
-                _kernels.intersect(np.ascontiguousarray(o_all), np.ascontiguousarray(d_all), tm_all,
-                                   self.bmin, self.bmax, self.left, self.right, self.axis, self.start, self.count,
-                                   self.v0, self.e1, self.e2, T_MIN, t_out, slot)
+                with _KERNEL_LOCK:
+                    _kernels.intersect(np.ascontiguousarray(o_all), np.ascontiguousarray(d_all), tm_all,
+                                       self.bmin, self.bmax, self.left, self.right, self.axis, self.start, self.count,
+                                       self.v0, self.e1, self.e2, T_MIN, t_out, slot)
                 hit = slot >= 0
                 tri_out[hit] = self.order[slot[hit]]
                 return t_out, tri_out

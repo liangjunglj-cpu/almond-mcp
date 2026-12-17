@@ -47,6 +47,7 @@ namespace RhinoAlmondBridge
                 try
                 {
                     _pending = doc => Execute(doc, action, input);
+                    PanelWebView.FocusRhino();
                     RhinoApp.RunScript("_AlmondEnvironmentAction", false);
                     if (_pending != null) { _pending = null; Busy = false; Send("error", "Rhino was busy. Try again."); }
                 }

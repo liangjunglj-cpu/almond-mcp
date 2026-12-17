@@ -131,6 +131,7 @@ class Program
                 ["user_data_dir"] = AlmondPlatform.UserDataDir,
                 ["token_path"] = BridgeAuth.TokenPath,
                 ["documents_dir"] = AlmondPlatform.DocumentsDir,
+                ["temp_dir"] = Path.GetTempPath(),
                 ["mono_font"] = AlmondPlatform.MonoFont,
                 ["uvx"] = AlmondPlatform.FindUvTool("uvx"),
                 ["uv"] = AlmondPlatform.FindUvTool("uv"),
@@ -161,6 +162,18 @@ class Program
             Console.ReadLine();
             BridgeAuth.Revoke();
             Console.WriteLine(File.Exists(BridgeAuth.TokenPath) ? "still-present" : "revoked");
+            return;
+        }
+        if (args[0] == "--kill-tree")
+        {
+            // Cancelling a run: args[1] args[2] starts a process that starts another and prints its id.
+            var info = new System.Diagnostics.ProcessStartInfo(args[1], args[2]) { UseShellExecute = false, RedirectStandardOutput = true };
+            using (var parent = System.Diagnostics.Process.Start(info))
+            {
+                Console.WriteLine(parent.StandardOutput.ReadLine());
+                AlmondPlatform.Kill(parent);
+                parent.WaitForExit();
+            }
             return;
         }
         if (args[0] == "--open-folder")

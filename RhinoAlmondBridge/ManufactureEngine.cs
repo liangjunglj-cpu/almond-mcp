@@ -113,7 +113,7 @@ namespace RhinoAlmondBridge
                 }
                 finally
                 {
-                    try { if (!process.HasExited) process.Kill(); } catch { }
+                    try { if (!process.HasExited) AlmondPlatform.Kill(process); } catch { }
                 }
             }
         }
