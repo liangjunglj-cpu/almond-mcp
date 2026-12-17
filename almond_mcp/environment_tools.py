@@ -10,12 +10,16 @@ import threading
 import time
 import uuid
 from pathlib import Path
-from typing import Callable
+from typing import Annotated, Callable, Literal
 
 import numpy as np
+from pydantic import Field
 
 from almond_mcp import paths
 from almond_mcp.environment import comfort, daylight, epw, rhino, render, scene as scenemod, solar, studies, thermal
+from almond_mcp.tool_params import (SHOEBOX_KEYS, Background, ContextGuids, Day, EdgeOffset, EpwPath, FloorGuids,
+                                    GroundReflectance, Guids, Materials, Month, Months, NorthDeg, PointInTime,
+                                    Quality, RunLabel, Shoebox, ShowInRhino, WorkPlane, one_of)
 
 Sender = Callable[[bytes, float], str]
 
@@ -183,22 +187,20 @@ def register(mcp, send: Sender) -> dict:
     """Register the environmental tools on ``mcp``; returns them by name."""
 
     @mcp.tool(annotations=READ_ONLY)
-    def climate_summary(epw_path: str, hdd_base_c: float = 18.0, cdd_base_c: float = 18.0,
-                        strategy_thresholds: dict | None = None, include_psychrometric_bins: bool = False,
-                        diurnal_chart: bool = False) -> dict:
-        """(BETA) Climate analysis of an EPW weather file (no Rhino needed): location and data quality (every
-        repaired or missing value is counted), monthly temperatures / humidity / solar radiation /
-        sunshine / wind, heating and cooling degree days, design temperatures, a 16-sector wind rose,
-        outdoor adaptive-comfort hours, and indicative passive-strategy hours on the bioclimatic chart
-        (comfort, natural ventilation, thermal mass + night flush, evaporative cooling, passive solar,
-        dehumidification, active heating/cooling; thresholds returned and adjustable through
-        strategy_thresholds, e.g. {"comfort": {"t_max": 27}}). include_psychrometric_bins adds the
-        hourly temperature x humidity-ratio histogram for drawing a psychrometric chart.
-        extreme_weeks gives the warmest and coldest 7-day periods computed from the data, the hottest /
-        coldest day in each (by the hourly outdoor extreme), and the file's own typical/extreme periods
-        with their real length (a file's "week" can cross the year end and run longer than 7 days).
-        diurnal_chart=True also writes the monthly diurnal averages (dry-bulb, wet-bulb, global and diffuse
-        horizontal, direct normal) as a chart (PNG + SVG) and a CSV, and returns their paths."""
+    def climate_summary(
+        epw_path: EpwPath,
+        hdd_base_c: Annotated[float, Field(description="Base of the heating degree days, degC.")] = 18.0,
+        cdd_base_c: Annotated[float, Field(description="Base of the cooling degree days, degC.")] = 18.0,
+        strategy_thresholds: Annotated[dict | None, Field(description=(
+            'Changed strategy limits, e.g. {"comfort": {"t_max": 27}}; the reply lists all.'))] = None,
+        include_psychrometric_bins: Annotated[bool, Field(description=(
+            "Add the temperature x humidity-ratio histogram, for a psychrometric chart."))] = False,
+        diurnal_chart: Annotated[bool, Field(description="Also write each month's average day as PNG, SVG and CSV.")] = False,
+    ) -> dict:
+        """(BETA) Climate of a site from an EPW weather file: temperature, humidity, sun, wind and passive-design hours. No
+        Rhino needed. Returns data quality (every repaired or missing value counted), monthly values, degree days, design
+        temperatures, wind rose, outdoor adaptive-comfort hours, indicative passive-strategy hours on the bioclimatic
+        chart, and extreme_weeks: the warmest and coldest 7 days, with the file's own typical / extreme periods."""
         try:
             w = _weather(epw_path)
             out = {"status": "success", **studies.climate_report(w, hdd_base_c, cdd_base_c, strategy_thresholds,
@@ -211,14 +213,22 @@ def register(mcp, send: Sender) -> dict:
             return _err(str(exc))
 
     @mcp.tool(annotations=READ_ONLY)
-    def sun_path(epw_path: str = "", latitude: float | None = None, longitude: float | None = None,
-                 time_zone: float | None = None, month: int = 6, day: int = 21, north_deg: float = 0.0,
-                 include_diagram: bool = False) -> dict:
-        """(BETA) Sun positions for a site (from an EPW file or latitude/longitude/time_zone, east and north
-        positive, time zone in hours from UTC): sunrise, solar noon, sunset and day length for
-        month/day, the hourly altitude/azimuth through that day, and with include_diagram the sun-path
-        diagram arcs (21st of each month) and hourly analemmas. Azimuth is clockwise from true north;
-        north_deg rotates the returned model-space sun vectors (angle of true north from +Y, CCW)."""
+    def sun_path(
+        epw_path: Annotated[str, Field(description=(
+            "Full path of the site's weather file (.epw); replaces latitude, longitude and time_zone."))] = "",
+        latitude: Annotated[float | None, Field(description="Degrees, north positive.")] = None,
+        longitude: Annotated[float | None, Field(description="Degrees, east positive.")] = None,
+        time_zone: Annotated[float | None, Field(description="Hours from UTC, e.g. 8.")] = None,
+        month: Month = 6,
+        day: Day = 21,
+        north_deg: Annotated[float, Field(description=(
+            "True north from the model's +Y, degrees counter-clockwise; turns the sun vectors."))] = 0.0,
+        include_diagram: Annotated[bool, Field(description=(
+            "Add the sun-path diagram: the 21st of each month and hourly analemmas."))] = False,
+    ) -> dict:
+        """(BETA) Sun positions at a site on one day: sunrise, solar noon, sunset, day length, and altitude, azimuth and sun
+        vector per hour. Give epw_path, or latitude, longitude and time_zone; no Rhino needed. Azimuth is clockwise from
+        true north; times are local standard time."""
         try:
             if epw_path:
                 loc = _weather(epw_path).location
@@ -246,19 +256,25 @@ def register(mcp, send: Sender) -> dict:
             return _err(str(exc))
 
     @mcp.tool(annotations=WRITES)
-    def shadow_study(epw_path: str, month: int = 3, day: int = 20, times: list[str] | None = None,
-                     geometry_guids: list[str] | None = None, shoebox: dict | None = None, pixels: int = 560,
-                     north_deg: float | None = None, rhino_view: str = "", rhino_display_mode: str = "Rendered") -> dict:
-        """(BETA) Sun and shadow study for a date (default 20 March at 09:00, 12:00 and 15:00). Times are LOCAL
-        STANDARD TIME (the EPW time zone, no daylight saving): 12:00 is clock noon, not solar noon; each shot
-        reports its solar time too. For each time Almond ray traces a shadow plan of the model seen from above
-        (every visible Rhino object, or geometry_guids, or a shoebox), with roofs, the ground, the shadows,
-        the sun's direction, north and a scale bar, and lays the times side by side on one sheet (PNG). The
-        plans use the analysis scene itself, so they show exactly what the daylight and thermal studies see;
-        closed room volumes are left out, glazing casts no shadow.
-        rhino_view (e.g. "Perspective") also captures that Rhino viewport with the document sun set to each
-        position, in rhino_display_mode; whether shadows appear there depends on that display mode's own
-        shadow settings. The sun, ground plane and display mode are restored afterwards."""
+    def shadow_study(
+        epw_path: EpwPath,
+        month: Month = 3,
+        day: Day = 20,
+        times: Annotated[list[str] | None, Field(description=(
+            'Local standard times "HH:MM" (no daylight saving; 12:00 is not solar noon); default 09:00, 12:00, 15:00.'))] = None,
+        geometry_guids: ContextGuids = None,
+        shoebox: Shoebox = None,
+        pixels: Annotated[int, Field(ge=160, le=2000, description="Size of each plan, pixels.")] = 560,
+        north_deg: NorthDeg = None,
+        rhino_view: Annotated[str, Field(description=(
+            'Also capture this Rhino viewport, e.g. "Perspective", with the document sun at each position (restored '
+            "afterwards)."))] = "",
+        rhino_display_mode: Annotated[str, Field(description=(
+            "Display mode of those captures; its settings decide whether shadows show."))] = "Rendered",
+    ) -> dict:
+        """(BETA) Sun and shadow study for a date: shadow plans of the model seen from above, side by side on one PNG sheet.
+        Ray traced on the scene the daylight and thermal studies use: closed room volumes are left out, glazing casts no
+        shadow. Each shot also reports its solar time."""
         from almond_mcp.environment import shadows
         try:
             loc = _weather(epw_path).location
@@ -293,52 +309,54 @@ def register(mcp, send: Sender) -> dict:
             return _bridge_errors(exc)
 
     @mcp.tool(annotations=WRITES)
-    def analyze_daylight(epw_path: str = "", study: str = "annual", grid_guids: list[str] | None = None,
-                         geometry_guids: list[str] | None = None, shoebox: dict | None = None,
-                         quality: str = "medium", grid_spacing_m: float = 0.6, work_plane_m: float = 0.76,
-                         edge_offset_m: float = 0.0, materials: dict | None = None, glazing: str = "",
-                         shade_transmittance: float | None = None, dynamic_shading: bool = True,
-                         aperture_grouping: str = "orientation", occupied_hours: list[float] | None = None,
-                         weekdays_only: bool = False, da_threshold_lux: float = 300.0,
-                         point_in_time: dict | None = None, views: list[dict] | None = None,
-                         ground_reflectance: float = 0.2, north_deg: float | None = None,
-                         probes: list[list[float]] | None = None, probe_distance_from_window_m: float | None = None,
-                         show_in_rhino: bool = True, label: str = "", background: bool = False) -> dict:
-        """(BETA) Daylight simulation by daylight coefficients (Almond's own native engine).
-        probes = points [x, y] (or [x, y, z]) in metres where every metric is reported from the nearest
-        sensor (e.g. DA300 2 m from the window); with a shoebox, probe_distance_from_window_m puts one on the
-        room's centreline at that distance from the facade.
+    def analyze_daylight(
+        epw_path: Annotated[str, Field(description=(
+            "Full path of the weather file (.epw). Needed for annual, and point_in_time unless the sky is overcast or "
+            "uniform; adds EN 17037 targets to daylight_factor."))] = "",
+        study: Annotated[Literal["annual", "daylight_factor", "point_in_time"], Field(description=(
+            "annual: the weather year. daylight_factor: CIE overcast sky. point_in_time: one hour."))] = "annual",
+        grid_guids: FloorGuids = None,
+        geometry_guids: ContextGuids = None,
+        shoebox: Shoebox = None,
+        quality: Quality = "medium",
+        grid_spacing_m: Annotated[float, Field(ge=0.1, le=20, description="Sensor spacing, m.")] = 0.6,
+        work_plane_m: WorkPlane = 0.76,
+        edge_offset_m: EdgeOffset = 0.0,
+        materials: Materials = None,
+        glazing: Annotated[str, Field(description=(
+            "Rhino only: library glazing for generic glass; default glazing_double_lowe."))] = "",
+        shade_transmittance: Annotated[float | None, Field(ge=0, le=1, description=(
+            "Diffuse transmittance of closed shades; default 0.15."))] = None,
+        dynamic_shading: Annotated[bool, Field(description=(
+            "Annual: shades close when over 2 % of sensors get over 1000 lux of direct sun."))] = True,
+        aperture_grouping: Annotated[str, one_of(
+            "Which windows share a shade: by facade direction, each object, or all.",
+            "orientation", "object", "single")] = "orientation",
+        occupied_hours: Annotated[list[float] | None, Field(description=(
+            "Annual: [start, end] hour; default [8, 18], as LM-83."))] = None,
+        weekdays_only: Annotated[bool, Field(description="Annual: Monday to Friday only (LM-83: every day).")] = False,
+        da_threshold_lux: Annotated[float, Field(description="Annual: lux that counts as daylit.")] = 300.0,
+        point_in_time: PointInTime = None,
+        views: Annotated[list[dict] | None, Field(description=(
+            'Annual: eye points for glare (DGPs), [{"position": [x, y, z], "direction": [dx, dy, dz]}] in metres.'))] = None,
+        ground_reflectance: GroundReflectance = 0.2,
+        north_deg: NorthDeg = None,
+        probes: Annotated[list[list[float]] | None, Field(description=(
+            "Points [x, y] or [x, y, z], m, where every metric is reported (nearest sensor)."))] = None,
+        probe_distance_from_window_m: Annotated[float | None, Field(description=(
+            "Shoebox: a probe on the centreline this far from the facade, m."))] = None,
+        show_in_rhino: ShowInRhino = True,
+        label: RunLabel = "",
+        background: Background = False,
+    ) -> dict:
+        """(BETA) Daylight simulation of rooms by daylight coefficients (Almond's own engine): sDA, ASE, daylight factor, lux,
+        glare. Give grid_guids in Rhino, or a shoebox (no Rhino). annual returns sDA300/50% and ASE1000,250h per IES
+        LM-83, DA, cDA, UDI, mean lux and EN 17037 daylight provision.
 
-        study: "annual" (climate-based, needs epw_path): sDA300/50% and ASE1000,250h per IES LM-83
-          with dynamic shades (a group's shade closes when > 2 % of sensors get > 1000 lux of direct
-          sun), DA, cDA, UDI bins, mean illuminance, EN 17037 daylight provision, and simplified DGP
-          for optional view points; "daylight_factor" (CIE overcast, no EPW needed; with an EPW also
-          the EN 17037 DF targets for the site); "point_in_time" (point_in_time={"month":6,"day":21,
-          "hour":12,"sky":"epw"} - or sky "cie_overcast", "uniform", "cie_1".."cie_15" with
-          "horizontal_illuminance" and optional "direct_normal_illuminance").
-
-        Geometry, one of:
-          - Rhino: grid_guids = floor surfaces to put sensors on (work_plane_m above them,
-            grid_spacing_m apart); geometry_guids = objects that take part (default: every visible
-            object; results layers are ignored). Materials come from layer / object / render-material
-            names (glass/glazing/window -> glazing; floor, ceiling, wall, roof, ground, context,
-            shading, furniture ...), user text almond:env_material, or the materials override
-            ({"<layer path or GUID or library name>": "glazing_double_clear" | {"reflectance": 0.6}
-            | {"transmittance": 0.5}}). Unmatched surfaces are classified by orientation.
-            The result lists how every object was classified - check it.
-          - shoebox (no Rhino): {"width":6,"depth":8,"height":3,"orientation":180,"wwr":0.4,
-            "sill":0.8,"glazing":"glazing_double_lowe","overhang":0,"fins":0,
-            "obstruction_height":0,"obstruction_distance":10}.
-
-        quality: draft | medium | high. glazing picks the library glazing for generic glass;
-        shade_transmittance sets every shade's diffuse transmittance (default 0.15).
-        occupied_hours [start, end] (default [8, 18], every day, as LM-83). views:
-        [{"position":[x,y,z],"direction":[dx,dy,dz]}] in metres for glare. north_deg: true north
-        angle from +Y, counter-clockwise (default: Rhino's Sun panel north).
-        Saves the run (see get_environment_run) with PNG plans, and draws the first metric in Rhino
-        when show_in_rhino (Rhino studies only).
-        background=True starts the study and returns a job_id at once - use it for annual studies on real models,
-        which can take longer than the client waits; poll get_environment_run(job_id)."""
+        A Rhino object's material comes from the materials override, its construction, its user text almond:env_material or
+        its layer / object / render-material name (glass, window, floor, ceiling, wall, roof, ground, context, shading,
+        furniture ...), else its orientation. The reply lists every classification: check it before trusting the numbers.
+        Saves the run with PNG plans; show_environment_result draws another metric."""
         if background:
             fn = getattr(analyze_daylight, "fn", analyze_daylight)
             args = _params(fn, locals())
@@ -390,19 +408,29 @@ def register(mcp, send: Sender) -> dict:
             return _bridge_errors(exc)
 
     @mcp.tool(annotations=WRITES)
-    def compare_daylight_cases(epw_path: str, cases: list[dict], base: dict | None = None, quality: str = "medium",
-                               grid_spacing_m: float = 0.6, work_plane_m: float = 0.76, edge_offset_m: float = 0.5,
-                               probe_distance_from_window_m: float = 2.0, view_out: bool = True,
-                               view_height_m: float = 1.2, label: str = "", background: bool = False) -> dict:
-        """(BETA) Daylight of shoebox design cases side by side. base = {"shoebox": {...}, "materials": {...},
-        "glazing": "...", "shade_transmittance": 0.15}; each case = {"id": "ID3", "shoebox": {...overrides},
-        "materials": {...}, "glazing": ..., "shade_transmittance": ..., "static_shade_transmittance": 0.14}
-        (shade_transmittance: the dynamic shade that closes against direct sun; static_shade_transmittance: a blind
-        kept down all year, multiplying the glazing's transmittance). Per case: mean daylight factor (CIE
-        overcast), annual sDA300/50 %, ASE, DA300 at probe_distance_from_window_m on the centreline, EN 17037
-        daylight provision (area meeting the minimum-level target 300 lx and minimum 100 lx, and the level met),
-        and with view_out the EN 17037 view-out shares. Writes a bar chart per metric (PNG + SVG) and a CSV
-        table in the run folder. background=True returns a job_id (poll get_environment_run)."""
+    def compare_daylight_cases(
+        epw_path: EpwPath,
+        cases: Annotated[list[dict], Field(min_length=1, max_length=12, description=(
+            'Each changes some of base: {"id": "ID3", "shoebox": {...}, "materials": {...}, "glazing": '
+            '"glazing_triple_lowe", "shade_transmittance": 0.1, "static_shade_transmittance": 0.14}.'))],
+        base: Annotated[dict | None, Field(description=(
+            f"What every case starts from, same keys as a case. shoebox: any of {SHOEBOX_KEYS}. shade_transmittance: the "
+            "dynamic shade that closes against direct sun. static_shade_transmittance: a blind kept down all year, which "
+            "multiplies the glazing's transmittance."))] = None,
+        quality: Quality = "medium",
+        grid_spacing_m: Annotated[float, Field(gt=0, description="Sensor spacing, m.")] = 0.6,
+        work_plane_m: WorkPlane = 0.76,
+        edge_offset_m: EdgeOffset = 0.5,
+        probe_distance_from_window_m: Annotated[float, Field(description=(
+            "Probe on the centreline, distance from the facade, m."))] = 2.0,
+        view_out: Annotated[bool, Field(description="Also assess EN 17037 view out.")] = True,
+        view_height_m: Annotated[float, Field(description="Eye height for view out, m.")] = 1.2,
+        label: RunLabel = "",
+        background: Background = False,
+    ) -> dict:
+        """(BETA) Daylight of shoebox design cases side by side, with a bar chart per metric and a CSV table. No Rhino needed.
+        Per case: mean daylight factor, annual sDA300/50 % and ASE, DA300 at the probe, EN 17037 daylight provision
+        (area reaching 300 lx and 100 lx, and the level met) and view out."""
         if background:
             fn = getattr(compare_daylight_cases, "fn", compare_daylight_cases)
             args = _params(fn, locals())
@@ -509,17 +537,21 @@ def register(mcp, send: Sender) -> dict:
         return sc, grid, {"grid_guids": grid_guids, "units_to_m": data.get("units_to_m")}
 
     @mcp.tool(annotations=WRITES)
-    def en17037_view_out(grid_guids: list[str] | None = None, geometry_guids: list[str] | None = None,
-                         shoebox: dict | None = None, view_height_m: float = 1.2, grid_spacing_m: float = 0.6,
-                         edge_offset_m: float = 0.5, north_deg: float | None = None, show_in_rhino: bool = True,
-                         label: str = "") -> dict:
-        """(BETA) EN 17037 view out, ray traced at viewpoints on a grid view_height_m above the floors (grid_guids in
-        Rhino, or a shoebox): horizontal sight angle through the windows, outside distance to the first
-        obstruction, and the layers seen (sky, landscape, ground). Each viewpoint gets the lowest of the three
-        levels (none / minimum / medium / high; thresholds 14 / 28 / 54 deg, 6 / 20 / 50 m, landscape / + one /
-        all layers, per EN 17037 Annex A). Returns the share of the floor reaching each level, a plan PNG per
-        metric, and draws the level map in Rhino. Indicative design check by Almond's own implementation;
-        not a certification."""
+    def en17037_view_out(
+        grid_guids: FloorGuids = None,
+        geometry_guids: ContextGuids = None,
+        shoebox: Shoebox = None,
+        view_height_m: Annotated[float, Field(description="Eye height above the floor, m.")] = 1.2,
+        grid_spacing_m: Annotated[float, Field(ge=0.2, le=5, description="Viewpoint spacing, m.")] = 0.6,
+        edge_offset_m: EdgeOffset = 0.5,
+        north_deg: NorthDeg = None,
+        show_in_rhino: ShowInRhino = True,
+        label: RunLabel = "",
+    ) -> dict:
+        """(BETA) EN 17037 view out of the windows, ray traced on a grid: the share of the floor at each level, minimum to high.
+        A viewpoint gets the lowest of three levels: horizontal sight angle (14 / 28 / 54 deg), outside distance (6 / 20 /
+        50 m) and layers seen (landscape / one more / sky, landscape and ground). Writes plan PNGs. Indicative, by
+        Almond's own implementation; not a certification."""
         from almond_mcp.environment import en17037 as en
         try:
             if not 0.2 <= grid_spacing_m <= 5:
@@ -556,20 +588,27 @@ def register(mcp, send: Sender) -> dict:
             return _bridge_errors(exc)
 
     @mcp.tool(annotations=WRITES)
-    def en17037_sunlight(epw_path: str, month: int = 3, day: int = 21, date_range: list[list[int]] | None = None,
-                         geometry_guids: list[str] | None = None, shoebox: dict | None = None,
-                         min_altitude_deg: float = 10.0, window_guids: list[str] | None = None,
-                         north_deg: float | None = None, label: str = "") -> dict:
-        """(BETA) EN 17037 exposure to sunlight: hours of direct sun on a reference point at the centre of each window
-        (on its inside face) on month/day, with the sun above min_altitude_deg and not blocked by the building
-        or its surroundings (every visible Rhino object, or geometry_guids, or a shoebox). Levels: >= 1.5 h
-        minimum, 3 h medium, 4 h high. The standard uses a day between 1 February and 21 March and a minimum
-        sun altitude that depends on the location: set min_altitude_deg to the value that applies (Almond's
-        default 10). date_range=[[2, 1], [3, 21]] also scans every day in the range, reports each window's
-        hours per day and the best day, and writes a chart. Windows: window_guids, or else the glazing that
-        carries a window construction (assign_construction) when the model has any, or else every glazing
-        object (check the list: glass objects inside the building would count too).
-        Indicative design check, not a certification."""
+    def en17037_sunlight(
+        epw_path: EpwPath,
+        month: Month = 3,
+        day: Day = 21,
+        date_range: Annotated[list[list[int]] | None, Field(description=(
+            "Also scan every day from one [month, day] to another, e.g. [[2, 1], [3, 21]] (at most 120 days), with a "
+            "chart."))] = None,
+        geometry_guids: ContextGuids = None,
+        shoebox: Shoebox = None,
+        min_altitude_deg: Annotated[float, Field(ge=0, lt=60, description=(
+            "Lowest sun that counts; the standard's value depends on the location."))] = 10.0,
+        window_guids: Annotated[Guids, Field(description=(
+            "Glazing to assess (GUIDs); default: glazing with a window construction, else all glazing, inside glass "
+            "too."))] = None,
+        north_deg: NorthDeg = None,
+        label: RunLabel = "",
+    ) -> dict:
+        """(BETA) EN 17037 exposure to sunlight: the hours of direct sun each window gets on one day, and the level met. Taken
+        at the window's centre on its inside face, with the building and surroundings blocking the sun. Levels: 1.5 h
+        minimum, 3 h medium, 4 h high. The standard uses a day from 1 February to 21 March. Check the windows listed in
+        the reply. Indicative design check, not a certification."""
         from almond_mcp.environment import en17037 as en
         try:
             loc = _weather(epw_path).location
@@ -587,23 +626,29 @@ def register(mcp, send: Sender) -> dict:
             return _bridge_errors(exc)
 
     @mcp.tool(annotations=WRITES)
-    def analyze_solar_radiation(epw_path: str, grid_guids: list[str] | None = None,
-                                geometry_guids: list[str] | None = None, shoebox: dict | None = None,
-                                months: list[int] | None = None, hours: list[float] | None = None,
-                                grid_spacing_m: float = 1.0, offset_m: float = 0.05, bounces: int = 1,
-                                quality: str = "draft", materials: dict | None = None,
-                                ground_reflectance: float = 0.2, north_deg: float | None = None,
-                                show_in_rhino: bool = True, label: str = "", background: bool = False) -> dict:
-        """(BETA) Incident solar irradiation (kWh/m2) and direct-sun hours on surfaces - roofs, facades,
-        ground, a site - over the year or a period (months e.g. [6,7,8]; hours [start, end] local
-        standard time). Perez cumulative sky by daylight coefficients plus the sun traced hourly, with
-        every object in the model shading and (bounces >= 1, the default) reflecting - modelled ground
-        and neighbours included; bounces=0 counts direct sky and sun only. Sensors sit offset_m off
-        each surface, on the side that faces open sky. Geometry: grid_guids (+ geometry_guids,
-        default all visible) in Rhino, or shoebox={...} (sensors on its glazed facade, no Rhino).
-        Returns per-month means, totals and PNG maps; draws in Rhino when show_in_rhino.
-        background=True starts the study and returns a job_id at once - use it for annual studies on real models,
-        which can take longer than the client waits; poll get_environment_run(job_id)."""
+    def analyze_solar_radiation(
+        epw_path: EpwPath,
+        grid_guids: Annotated[Guids, Field(description=(
+            "Surfaces to analyse (GUIDs), unless shoebox; sensors go on the side that faces open sky."))] = None,
+        geometry_guids: ContextGuids = None,
+        shoebox: Shoebox = None,
+        months: Annotated[Months, Field(description="e.g. [6, 7, 8]; default: all.")] = None,
+        hours: Annotated[list[float] | None, Field(description="[start, end], local standard time; default: all day.")] = None,
+        grid_spacing_m: Annotated[float, Field(gt=0, description="Sensor spacing, m.")] = 1.0,
+        offset_m: Annotated[float, Field(description="Distance of sensors from the surface, m.")] = 0.05,
+        bounces: Annotated[int, Field(description=(
+            "Reflections to follow, off ground and neighbours too; 0: direct sky and sun only."))] = 1,
+        quality: Quality = "draft",
+        materials: Materials = None,
+        ground_reflectance: GroundReflectance = 0.2,
+        north_deg: NorthDeg = None,
+        show_in_rhino: ShowInRhino = True,
+        label: RunLabel = "",
+        background: Background = False,
+    ) -> dict:
+        """(BETA) Incident solar irradiation (kWh/m2) and direct-sun hours on surfaces - roofs, facades, ground, a site. For the
+        year or a period: Perez cumulative sky plus the sun traced hourly, shaded by every object in the model. Give
+        grid_guids in Rhino, or a shoebox (its glazed facade, no Rhino). Returns totals, monthly means and PNG maps."""
         if background:
             fn = getattr(analyze_solar_radiation, "fn", analyze_solar_radiation)
             args = _params(fn, locals())
@@ -638,71 +683,90 @@ def register(mcp, send: Sender) -> dict:
             return _bridge_errors(exc)
 
     @mcp.tool(annotations=WRITES)
-    def analyze_thermal(epw_path: str, zone_guids: list[str] | None = None, geometry_guids: list[str] | None = None,
-                        shoebox: dict | None = None, construction: str = "typical", u_values: dict | None = None,
-                        thermal_mass: str = "", free_running: bool = False, heating_setpoint_c: float | None = 20.0,
-                        cooling_setpoint_c: float | None = 26.0, schedule: str = "office",
-                        infiltration_ach: float = 0.3, ventilation_ach: float | None = None,
-                        ventilation_l_s_m2: float | None = None,
-                        natural_ventilation_ach: float = 0.0, natural_ventilation_above_c: float = 24.0,
-                        occupancy_w_m2: float = 7.5, equipment_w_m2: float = 10.0, lighting_w_m2: float = 8.0,
-                        window_g: float | None = None, window_u: float | None = None,
-                        shading_g_factor: float = 1.0, shading_min_outdoor_c: float | None = None,
-                        clothing_summer: float = 0.5, clothing_winter: float = 1.0,
-                        metabolic_rate: float = 1.2, air_speed: float = 0.1, materials: dict | None = None,
-                        ground_z_m: float | None = None, tm52_months: list[int] | None = None,
-                        heating_setback_c: float | None = None, cooling_setback_c: float | None = None,
-                        people_per_m2: float | None = None, ventilation_l_s_person: float | None = None,
-                        heating_months: list[int] | None = None, cooling_months: list[int] | None = None,
-                        ventilation_months: list[int] | None = None, natural_ventilation_months: list[int] | None = None,
-                        natural_ventilation_min_outdoor_c: float = 12.0, shading_on_above_w_m2: float = 300.0,
-                        custom_schedule: dict | None = None, comfort_months: list[int] | None = None,
-                        lighting_control: str = "", lighting_target_lux: float = 300.0,
-                        lighting_steps: int = 3, lighting_min_power: float = 0.1,
-                        export_csv: bool = False,
-                        north_deg: float | None = None, label: str = "", background: bool = False) -> dict:
-        """(BETA) Hourly thermal simulation of zones for a year (ISO 13790 5R1C, one node set per zone) with
-        solar gains ray traced on the real geometry: heating/cooling energy and peaks (kWh/m2, W/m2),
-        operative temperatures, and comfort - adaptive ASHRAE 55 and EN 16798-1 (Cat II) hours, CIBSE
-        TM52 overheating criteria, PMV/PPD. free_running=True removes both set-points (use with
-        natural_ventilation_ach to test passive design).
-
-        Zones: zone_guids = closed polysurfaces / extrusions / closed meshes in Rhino, one per zone
-        (glazing objects parallel to a zone face and within 30 cm of it become its windows; faces
-        shared between listed zones are adiabatic; a zone's lowest floor is ground-coupled to the EPW
-        ground temperature unless building floors lie under it, when it is exposed to outside air -
-        list the zone below to make it adiabatic, or pass ground_z_m, the ground's z coordinate in
-        metres); geometry_guids = context that shades (default all visible). Or
-        shoebox={...} for a room with one exposed facade; materials overrides apply to it too.
-        TM52 is assessed over May-September north of the equator and November-March south of it, or
-        over tm52_months (e.g. [12,1,2]).
-        construction: insulated | typical | uninsulated_masonry | lightweight_tropical; u_values
-        overrides per kind ({"wall":0.3,"roof":0.2,"ground_floor":0.3,"window":1.4}); thermal_mass:
-        very_light | light | medium | heavy | very_heavy. schedule: office | school | residential | always.
-        shading_g_factor < 1 lowers a window's g when its irradiance passes 300 W/m2 (movable shading);
-        shading_min_outdoor_c keeps the shading up on days colder than that (summer mode, e.g. 12).
-        Fresh air when occupied: ventilation_l_s_m2 per floor area (default by schedule, EN 16798-1
-        Cat II: office 1.4, school 4.0, residential 0.42) or ventilation_ach; infiltration_ach always.
-        Brief-style inputs: people_per_m2 (their sensible heat at metabolic_rate replaces occupancy_w_m2;
-        60 % of the metabolic heat, an Almond assumption) and ventilation_l_s_person (added to
-        ventilation_l_s_m2, e.g. 5 l/s per person + 1 l/s m2); heating_setback_c / cooling_setback_c are the
-        set-points outside occupied hours (e.g. 21 occupied / 18 setback; default: off when unoccupied);
-        heating_months / cooling_months / ventilation_months / natural_ventilation_months limit each system to
-        a season (e.g. heating [11,12,1,2,3,4], natural ventilation [5,...,10]); natural_ventilation_above_c and
-        natural_ventilation_min_outdoor_c set when windows open; shading_on_above_w_m2 is the irradiance on the
-        window that lowers the shade (e.g. 150). custom_schedule = your own day profiles,
-        {"occupancy": {"weekday": [24 fractions], "weekend": [24]}, "lighting": {...}, "equipment": {...}}.
-        comfort_months = the season for the adaptive EN 16798-1 hour counts (adaptive_en16798_hours: too warm /
-        too cool / comfortable occupied hours per category I-III). lighting_control = continuous | stepped |
-        on_off dims or switches the lights to top up the daylight on the work plane to lighting_target_lux
-        (e.g. 300; stepped in lighting_steps equal steps; continuous down to lighting_min_power), from the
-        daylight traced at control points on a 1 m grid over each floor - shoebox zones here, rooms through
-        analyze_rooms(thermal_settings={"lighting_control": ...}); the lighting saving and the hours daylight
-        alone meets the target are reported per zone. Every zone reports its hourly energy balance
-        as annual gains / losses per term (energy_balance_kwh_m2) and lighting / equipment energy;
-        export_csv=True also writes each zone's hourly results and balance to a CSV in the run folder.
-        background=True starts the study and returns a job_id at once - use it for annual studies on real models,
-        which can take longer than the client waits; poll get_environment_run(job_id)."""
+    def analyze_thermal(
+        epw_path: EpwPath,
+        zone_guids: Annotated[Guids, Field(description=(
+            "Closed volumes, one per zone (GUIDs), unless shoebox. Glazing within 30 cm of a face is its window; "
+            "faces shared by listed zones are adiabatic."))] = None,
+        geometry_guids: Annotated[Guids, Field(description=(
+            "Windows and shading objects (GUIDs); default: all visible."))] = None,
+        shoebox: Shoebox = None,
+        construction: Annotated[Literal["insulated", "typical", "uninsulated_masonry", "lightweight_tropical"], Field(
+            description="Preset U-values and mass.")] = "typical",
+        u_values: Annotated[dict | None, Field(description=(
+            "W/m2K in place of the preset's. Keys: wall, roof, ground_floor, exposed_floor, window."))] = None,
+        thermal_mass: Annotated[str, one_of(
+            "Default: the construction's.", "very_light", "light", "medium", "heavy", "very_heavy")] = "",
+        free_running: Annotated[bool, Field(description=(
+            "No heating or cooling; test passive design with natural_ventilation_ach."))] = False,
+        heating_setpoint_c: Annotated[float | None, Field(description="degC when occupied; null: no heating.")] = 20.0,
+        cooling_setpoint_c: Annotated[float | None, Field(description="degC when occupied; null: no cooling.")] = 26.0,
+        schedule: Annotated[Literal["office", "school", "residential", "bedroom", "always"], Field(
+            description="Hours of people, lights and equipment.")] = "office",
+        infiltration_ach: Annotated[float, Field(ge=0, description="Air leakage, always, air changes/h.")] = 0.3,
+        ventilation_ach: Annotated[float | None, Field(ge=0, description=(
+            "Fresh air when occupied, air changes/h, instead of the l/s rates."))] = None,
+        ventilation_l_s_m2: Annotated[float | None, Field(ge=0, description=(
+            "Fresh air when occupied, l/s per m2; default by schedule (office 1.4, school 4.0, others 0.42)."))] = None,
+        natural_ventilation_ach: Annotated[float, Field(ge=0, description=(
+            "Extra air changes/h with windows open; 0: never open."))] = 0.0,
+        natural_ventilation_above_c: Annotated[float, Field(description="Windows open when inside is warmer, degC.")] = 24.0,
+        occupancy_w_m2: Annotated[float, Field(description="Heat from people, W/m2 of floor.")] = 7.5,
+        equipment_w_m2: Annotated[float, Field(description="Heat from equipment, W/m2 of floor.")] = 10.0,
+        lighting_w_m2: Annotated[float, Field(description="Lighting power, W/m2 of floor.")] = 8.0,
+        window_g: Annotated[float | None, Field(description="Solar factor of all windows; default: the glazing's.")] = None,
+        window_u: Annotated[float | None, Field(description="U-value of all windows, W/m2K; default: the glazing's.")] = None,
+        shading_g_factor: Annotated[float, Field(ge=0, le=1, description=(
+            "Multiplies a window's g while its movable shade is down; 1: no shade."))] = 1.0,
+        shading_min_outdoor_c: Annotated[float | None, Field(description=(
+            "Shade stays up on days colder than this, degC, e.g. 12."))] = None,
+        clothing_summer: Annotated[float, Field(description="clo, for PMV.")] = 0.5,
+        clothing_winter: Annotated[float, Field(description="clo, for PMV.")] = 1.0,
+        metabolic_rate: Annotated[float, Field(description="met (1.2: seated office work).")] = 1.2,
+        air_speed: Annotated[float, Field(description="Indoors, m/s.")] = 0.1,
+        materials: Materials = None,
+        ground_z_m: Annotated[float | None, Field(description=(
+            "z of the ground, m; default: a lowest floor is on the ground unless a building floor lies under it (then "
+            "exposed to outside air)."))] = None,
+        tm52_months: Annotated[Months, Field(description=(
+            "Default May-September; south of the equator November-March."))] = None,
+        heating_setback_c: Annotated[float | None, Field(ge=0, le=40, description=(
+            "degC when unoccupied; default: off."))] = None,
+        cooling_setback_c: Annotated[float | None, Field(ge=0, le=40, description=(
+            "degC when unoccupied; default: off."))] = None,
+        people_per_m2: Annotated[float | None, Field(ge=0, le=2, description=(
+            "Their heat at metabolic_rate replaces occupancy_w_m2."))] = None,
+        ventilation_l_s_person: Annotated[float | None, Field(ge=0, le=100, description=(
+            "Fresh air per person, l/s, added to ventilation_l_s_m2 (0 if not given); needs people_per_m2, not with "
+            "ventilation_ach."))] = None,
+        heating_months: Annotated[Months, Field(description="e.g. [11, 12, 1, 2, 3]; default: all.")] = None,
+        cooling_months: Annotated[Months, Field(description="Default: all.")] = None,
+        ventilation_months: Annotated[Months, Field(description="Mechanical fresh air; default: all.")] = None,
+        natural_ventilation_months: Annotated[Months, Field(description="Default: all.")] = None,
+        natural_ventilation_min_outdoor_c: Annotated[float, Field(description=(
+            "Windows stay shut when outside is colder, degC."))] = 12.0,
+        shading_on_above_w_m2: Annotated[float, Field(description="Sun on the window that lowers the shade, W/m2.")] = 300.0,
+        custom_schedule: Annotated[dict | None, Field(description=(
+            'Own day profiles: {"occupancy": {"weekday": [24 fractions], "weekend": [24]}, "lighting": {...}, '
+            '"equipment": {...}}.'))] = None,
+        comfort_months: Annotated[Months, Field(description=(
+            "Season of the adaptive EN 16798-1 hour counts; default: all."))] = None,
+        lighting_control: Annotated[str, one_of(
+            "Lights top up daylight on the work plane. Shoebox only (Rhino rooms: analyze_rooms); default: follow the "
+            "schedule.", "continuous", "stepped", "on_off")] = "",
+        lighting_target_lux: Annotated[float, Field(description="For lighting_control, 50-2000.")] = 300.0,
+        lighting_steps: Annotated[int, Field(description="For stepped, 1-10.")] = 3,
+        lighting_min_power: Annotated[float, Field(description="For continuous: lowest share of power, 0-1.")] = 0.1,
+        export_csv: Annotated[bool, Field(description="Also write each zone's hourly results and energy balance.")] = False,
+        north_deg: NorthDeg = None,
+        label: RunLabel = "",
+        background: Background = False,
+    ) -> dict:
+        """(BETA) Hourly thermal simulation of zones for a year: heating and cooling energy, peaks, temperatures and comfort.
+        ISO 13790 5R1C per zone, solar gains ray traced on the real geometry. Give zone_guids in Rhino, or a shoebox (one
+        exposed facade, no Rhino); for rooms with layered constructions use analyze_rooms. Returns kWh/m2, peak W/m2,
+        adaptive ASHRAE 55 and EN 16798-1 (Cat II) hours, CIBSE TM52 overheating, PMV/PPD, and each zone's annual gains
+        and losses per term."""
         if background:
             fn = getattr(analyze_thermal, "fn", analyze_thermal)
             args = _params(fn, locals())
@@ -753,24 +817,27 @@ def register(mcp, send: Sender) -> dict:
             return _bridge_errors(exc)
 
     @mcp.tool(annotations=WRITES)
-    def compare_thermal_cases(epw_path: str, cases: list[dict], base: dict | None = None,
-                              zone_guids: list[str] | None = None, geometry_guids: list[str] | None = None,
-                              balance_case: str = "", label: str = "") -> dict:
-        """(BETA) Run design cases side by side (one zone each) on the same weather year and compare them.
-        base = {"shoebox": {...}, "settings": {...}}; each case = {"id": "ID2", "settings": {...overrides},
-        "shoebox": {...overrides}} merged over the base. settings use the thermal setting names
-        (heating_setpoint, cooling_setpoint, heating_setback, people_per_m2, ventilation_l_s_person,
-        ventilation_l_s_m2, equipment_w_m2, lighting_w_m2, u_values, window_u, window_g, shading_g_factor,
-        shading_on_above_w_m2, infiltration_ach, heat_recovery, schedule, custom_schedule, comfort_months,
-        ...; "free_running": true clears both set-points); shoebox uses its fields (width, depth, height,
-        orientation, wwr, sill, overhang, fins, obstruction_height, obstruction_distance, glazing). Without a
-        shoebox, zone_guids[0] is the zone in Rhino and cases vary settings only.
-        Returns a table (heating / cooling / lighting kWh/m2, peaks, operative min / max, hours > 26 degC,
-        adaptive Cat II too-warm / too-cool hours in comfort_months, TM52) and writes, in the run folder: an
-        hourly CSV per case (temperatures and every energy-balance term, named columns), one CSV with each
-        case's operative temperature next to the outdoor air, charts of operative temperature through the
-        warmest and coldest week (from the weather data), and balance_case's (default the first) hourly energy
-        balance on the hottest and coldest day, as charts and CSVs in kWh/m2."""
+    def compare_thermal_cases(
+        epw_path: EpwPath,
+        cases: Annotated[list[dict], Field(min_length=1, max_length=12, description=(
+            'Each is merged over base: {"id": "ID2", "settings": {...}, "shoebox": {...}}.'))],
+        base: Annotated[dict | None, Field(description=(
+            f'What every case starts from: {{"shoebox": {{...}}, "settings": {{...}}}}. shoebox: any of {SHOEBOX_KEYS}. '
+            "settings: heating_setpoint, cooling_setpoint, heating_setback, cooling_setback, people_per_m2, "
+            "ventilation_l_s_person, ventilation_l_s_m2, infiltration_ach, natural_ventilation_ach, heat_recovery, "
+            "equipment_w_m2, lighting_w_m2, u_values, window_u, window_g, shading_g_factor, shading_on_above_w_m2, schedule, "
+            'custom_schedule, comfort_months ... (a wrong name lists all); "free_running": true clears both set-points.'))] = None,
+        zone_guids: Annotated[Guids, Field(description=(
+            "Without a shoebox: [GUID] of the zone's closed volume in Rhino; cases then vary settings only."))] = None,
+        geometry_guids: Annotated[Guids, Field(description=(
+            "With zone_guids: windows and shading objects (GUIDs); default: all visible."))] = None,
+        balance_case: Annotated[str, Field(description="id of a case; default: the first.")] = "",
+        label: RunLabel = "",
+    ) -> dict:
+        """(BETA) Run thermal design cases of one zone side by side on the same weather year and compare them. Returns heating /
+        cooling / lighting kWh/m2, peaks, operative min / max, hours above 26 degC, adaptive Cat II too-warm / too-cool
+        hours and TM52, with hourly CSVs (every energy-balance term), charts of the warmest and coldest week, and
+        balance_case's energy balance on the hottest and coldest day."""
         from almond_mcp.environment import cases as cs
         try:
             weather = _weather(epw_path)
@@ -801,14 +868,20 @@ def register(mcp, send: Sender) -> dict:
             return _bridge_errors(exc)
 
     @mcp.tool(annotations=READ_ONLY)
-    def thermal_comfort(air_temperature_c: float, mean_radiant_temperature_c: float | None = None,
-                        relative_humidity: float = 50.0, air_speed: float = 0.1, metabolic_rate: float = 1.2,
-                        clothing: float = 0.5, outdoor_running_mean_c: float | None = None) -> dict:
-        """(BETA) Comfort calculator for one condition: PMV/PPD (ISO 7730, with its validity range), operative
-        temperature, psychrometrics (humidity ratio, dew point, wet bulb, enthalpy), and - when
-        outdoor_running_mean_c (the prevailing / running mean outdoor temperature) is given - the
-        adaptive ASHRAE 55 (80 / 90 %, with the elevated-air-speed allowance) and EN 16798-1
-        category I-III limits."""
+    def thermal_comfort(
+        air_temperature_c: Annotated[float, Field(gt=-50, lt=60, description="degC.")],
+        mean_radiant_temperature_c: Annotated[float | None, Field(gt=-50, lt=80, description=(
+            "degC; default: the air temperature."))] = None,
+        relative_humidity: Annotated[float, Field(ge=0, le=100, description="%.")] = 50.0,
+        air_speed: Annotated[float, Field(ge=0, description="m/s.")] = 0.1,
+        metabolic_rate: Annotated[float, Field(ge=0.5, le=6, description="met (1.2: seated office work).")] = 1.2,
+        clothing: Annotated[float, Field(ge=0, le=4, description="clo (0.5 summer, 1.0 winter).")] = 0.5,
+        outdoor_running_mean_c: Annotated[float | None, Field(description=(
+            "Running mean outdoor temperature, degC; needed for the adaptive limits."))] = None,
+    ) -> dict:
+        """(BETA) Comfort calculator for one condition, with PMV/PPD, operative temperature, psychrometrics and adaptive limits.
+        PMV/PPD per ISO 7730, with its validity range; adaptive limits per ASHRAE 55 (80 / 90 %, with the elevated-air-speed
+        allowance) and EN 16798-1 categories I-III."""
         try:
             tr = air_temperature_c if mean_radiant_temperature_c is None else mean_radiant_temperature_c
             if not (-50 < air_temperature_c < 60 and -50 < tr < 80 and 0 <= relative_humidity <= 100):
@@ -846,16 +919,19 @@ def register(mcp, send: Sender) -> dict:
             return _err(str(exc))
 
     @mcp.tool(annotations=READ_ONLY)
-    def comfort_setpoints(metabolic_rate: float = 1.2, clothing_heating: float = 1.0, clothing_cooling: float = 0.5,
-                          relative_humidity: float = 50.0, air_speed: float = 0.1, category: str = "II",
-                          radiant_minus_air_k: float = 0.0) -> dict:
-        """(BETA) Heating and cooling set-points from PMV for an activity and clothing: the lowest operative
-        temperature that keeps PMV at or above the EN 16798-1 / ISO 7730 category's lower limit with the
-        winter clothing (heating set-point), and the highest that keeps PMV at or below the upper limit with
-        the summer clothing (cooling set-point). Category I +/-0.2, II +/-0.5, III +/-0.7, IV +/-1.0.
-        Typical inputs: seated office 1.2 met, bedroom (sleeping) 0.8 met; clothing 1.0 clo winter, 0.5
-        summer; radiant_minus_air_k < 0 for cold windows. Use the result as heating_setpoint_c /
-        cooling_setpoint_c, and state the assumptions with it."""
+    def comfort_setpoints(
+        metabolic_rate: Annotated[float, Field(ge=0.7, le=4, description="met: seated office 1.2, sleeping 0.8.")] = 1.2,
+        clothing_heating: Annotated[float, Field(ge=0, le=2, description="Winter clothing, clo.")] = 1.0,
+        clothing_cooling: Annotated[float, Field(ge=0, le=2, description="Summer clothing, clo.")] = 0.5,
+        relative_humidity: Annotated[float, Field(ge=0, le=100, description="%.")] = 50.0,
+        air_speed: Annotated[float, Field(ge=0, le=2, description="m/s.")] = 0.1,
+        category: Annotated[Literal["I", "II", "III", "IV"], Field(description=(
+            "EN 16798-1: PMV within 0.2, 0.5, 0.7 or 1.0."))] = "II",
+        radiant_minus_air_k: Annotated[float, Field(ge=-10, le=10, description="K; negative for cold windows.")] = 0.0,
+    ) -> dict:
+        """(BETA) Heating and cooling set-points from PMV for an activity and clothing, to use in the thermal studies. Heating:
+        the lowest operative temperature within the category in winter clothing; cooling: the highest in summer clothing.
+        Use them as heating_setpoint_c / cooling_setpoint_c, and state the assumptions with them."""
         try:
             if not (0.7 <= metabolic_rate <= 4 and 0 <= clothing_heating <= 2 and 0 <= clothing_cooling <= 2
                     and 0 <= relative_humidity <= 100 and 0 <= air_speed <= 2 and -10 <= radiant_minus_air_k <= 10):
@@ -866,12 +942,17 @@ def register(mcp, send: Sender) -> dict:
             return _err(str(exc))
 
     @mcp.tool(annotations=WRITES)
-    def show_environment_result(run_id: str = "", metric: str = "", clear: bool = False,
-                                min_value: float | None = None, max_value: float | None = None) -> dict:
-        """(BETA) Draw a saved daylight or radiation run in Rhino as a vertex-coloured mesh with a legend, on
-        layer Almond::Environment::<label metric> (replacing that layer's previous drawing). metric:
-        one of the run's display_metrics (e.g. da, ase_hours, udi_useful, mean_lux, df, lux, kwh_m2,
-        sun_hours). clear=True removes the drawings (of this run's label, or all when run_id is empty)."""
+    def show_environment_result(
+        run_id: Annotated[str, Field(description="See list_environment_runs. With clear, empty: all runs.")] = "",
+        metric: Annotated[str, Field(description=(
+            "One of the run's display_metrics, e.g. da, ase_hours, udi_useful, df, lux, kwh_m2, sun_hours; default: "
+            "the first."))] = "",
+        clear: Annotated[bool, Field(description="Remove the run's drawings instead.")] = False,
+        min_value: Annotated[float | None, Field(description="Low end of the colour scale; default: by metric.")] = None,
+        max_value: Annotated[float | None, Field(description="High end of the colour scale.")] = None,
+    ) -> dict:
+        """(BETA) Draw a saved daylight, radiation or view-out run in Rhino as a vertex-coloured mesh with a legend. It goes on
+        layer Almond::Environment::<label metric>, replacing that layer's drawing."""
         try:
             if clear:
                 label = ""
@@ -893,18 +974,21 @@ def register(mcp, send: Sender) -> dict:
             return _bridge_errors(exc)
 
     @mcp.tool(annotations=READ_ONLY)
-    def list_environment_runs(limit: int = 20) -> dict:
+    def list_environment_runs(limit: Annotated[int, Field(description="1-200.")] = 20) -> dict:
         """(BETA) Saved environmental analysis runs, newest first, with their headline results."""
         return {"status": "success", "runs": studies.list_runs(max(1, min(int(limit), 200))),
                 "directory": str(studies.runs_dir())}
 
     @mcp.tool(annotations=READ_ONLY)
-    def get_environment_run(run_id: str, include_values: bool = False, metric: str = "") -> dict:
-        """(BETA) A saved run's full summary (inputs, assumptions, classification, metrics, image paths).
-        include_values adds the per-sensor values (and sensor points, metres) of one metric.
-        Also takes a job_id from a background study: 'running' with elapsed_s (no progress
-        estimate) until it finishes, then its result. Job ids live in the server's memory and are
-        lost if it restarts; a finished run's run_id is saved to disk."""
+    def get_environment_run(
+        run_id: Annotated[str, Field(description="run_id, or the job_id of a background study.")],
+        include_values: Annotated[bool, Field(description=(
+            "Add one metric's value at every sensor, with the points in metres."))] = False,
+        metric: Annotated[str, Field(description="For include_values; default: the run's first.")] = "",
+    ) -> dict:
+        """(BETA) A saved run in full (inputs, assumptions, classification, metrics, image paths), or a background job's state. A
+        job answers 'running' with elapsed_s (no progress estimate), then its result. Job ids are lost if the server
+        restarts; a finished run's run_id is saved to disk."""
         job = _job_status(run_id)
         if job is not None:
             if job.get("status") != "success" or not include_values:
@@ -925,9 +1009,8 @@ def register(mcp, send: Sender) -> dict:
 
     @mcp.tool(annotations=READ_ONLY)
     def list_environment_materials() -> dict:
-        """(BETA) The environmental material library (visible reflectance; glazing transmittance, shade
-        transmittance, g and U) and the layer-name rules that pick them. Use the names in
-        analyze_* materials overrides or as Rhino user text almond:env_material."""
+        """(BETA) The environmental material library (reflectance; glazing and shade transmittance, g and U) and the layer-name
+        rules that pick from it. Use the names in materials overrides or as Rhino user text almond:env_material."""
         lib = [{"name": m.name, "kind": m.kind, **({"reflectance": m.reflectance} if m.kind == "opaque" else
                                                     {"transmittance": m.transmittance, "shade_transmittance": m.shade_transmittance,
                                                      "g_value": m.g_value, "u_value": m.u_value} if m.kind == "glazing" else {})}
@@ -941,12 +1024,16 @@ def register(mcp, send: Sender) -> dict:
     # ── rooms, constructions, code packs ─────────────────────────────────────
 
     @mcp.tool(annotations=READ_ONLY)
-    def list_constructions(kind: str = "", region: str = "") -> dict:
-        """(BETA) The construction library: layered assemblies (walls, roofs, floors, partitions, windows) with their
-        U-value, areal heat capacity, finishes and glazing g / visible transmittance, plus construction sets
-        (defaults per surface kind) and the sources and licences of the material data. kind: wall_external |
-        wall_internal | roof | floor_ground | floor_exposed | floor_internal | window | door; region: eu, ch, de,
-        uk, sg, tropical, temperate. Assign one to Rhino elements with assign_construction."""
+    def list_constructions(
+        kind: Annotated[str, one_of(
+            "Default: all.", "wall_external", "wall_internal", "roof", "floor_ground", "floor_exposed",
+            "floor_internal", "ceiling_internal", "window", "door")] = "",
+        region: Annotated[str, one_of(
+            "Default: all.", "eu", "ch", "de", "uk", "sg", "tropical", "temperate")] = "",
+    ) -> dict:
+        """(BETA) The construction library: layered walls, roofs, floors, partitions, windows and doors with U-value, mass and
+        finishes. Also glazing g and visible transmittance, construction sets (defaults per surface kind, for define_room),
+        and the sources and licences of the data. Assign one with assign_construction."""
         from almond_mcp.environment import constructions as asm
         try:
             sets = asm._load("assemblies.json")["sets"]
@@ -966,12 +1053,16 @@ def register(mcp, send: Sender) -> dict:
             return _err(str(exc))
 
     @mcp.tool(annotations=READ_ONLY)
-    def get_construction(construction: str = "", custom: dict | None = None, diagram: bool = True) -> dict:
-        """(BETA) One construction in full: its layers (outside to inside, with conductivity, density, specific heat,
-        thermal resistance and source), U-value by the EN ISO 6946 procedure, areal heat capacity each side
-        (EN ISO 13786 periodic method), finishes; windows: U_g, U_w, g, visible transmittance. custom = an
-        inline assembly {"kind": "wall_external", "layers": [{"material": "concrete_2400", "thickness_m": 0.2},
-        ...]} to evaluate your own build-up. diagram=True adds an SVG section detail."""
+    def get_construction(
+        construction: Annotated[str, Field(description="Library id (list_constructions), or give custom.")] = "",
+        custom: Annotated[dict | None, Field(description=(
+            'Own build-up, outside to inside: {"kind": "wall_external", "layers": [{"material": "concrete_2400", '
+            '"thickness_m": 0.2}, ...]}.'))] = None,
+        diagram: Annotated[bool, Field(description="Add an SVG section detail.")] = True,
+    ) -> dict:
+        """(BETA) One construction in full: layers from outside to inside, U-value, heat capacity and finishes, or a window's
+        values. U-value by EN ISO 6946, areal heat capacity each side by EN ISO 13786 (periodic method); windows give U_g,
+        U_w, g and visible transmittance. Layers list conductivity, density, specific heat, resistance and source."""
         from almond_mcp.environment import constructions as asm
         try:
             if custom and construction:
@@ -989,26 +1080,32 @@ def register(mcp, send: Sender) -> dict:
 
     @mcp.tool(annotations=READ_ONLY)
     def list_code_packs() -> dict:
-        """(BETA) Regional code packs for envelope checks: what each contains, whether its values are bundled (licence
-        recorded) or only its method is implemented, and the attribution to show. Packs: sg_bca (ETTV / RETV /
-        RTTV, method; indicative, not a Green Mark assessment), uk_adl_2021 (Approved Document L limiting
-        U-values, OGL), de_banz_2020 (German age-band U-values, public domain), eu_hotmaps (EU stock U-values,
-        CC BY 4.0)."""
+        """(BETA) Regional code packs for envelope checks: what each contains, its licence and the attribution to show. Packs:
+        sg_bca (ETTV / RETV / RTTV; only the method, indicative, not a Green Mark assessment), uk_adl_2021 (Approved
+        Document L limiting U-values, OGL), de_banz_2020 (German age-band U-values, public domain), eu_hotmaps (EU stock
+        U-values, CC BY 4.0)."""
         from almond_mcp.environment import codes
         return {"status": "success", "packs": codes.packs()}
 
     @mcp.tool(annotations=WRITES)
-    def define_room(name: str, guids: list[str], use: str = "living", construction_set: str = "",
-                    heating_setpoint_c: float | str | None = None, cooling_setpoint_c: float | str | None = None,
-                    height_m: float | None = None, remove: bool = False) -> dict:
-        """(BETA) Mark Rhino objects as one room (user text almond:room...). guids: a closed volume, several surfaces
-        that bound the room (roof, walls - the room is the prism over their plan), or a closed planar curve
-        with height_m. Rooms need not be enclosed: open pavilions and loggias are assessed with a warning.
-        use: living | bedroom | kitchen | bath | circulation | office | classroom | outdoor (sets gains,
-        schedule and set-points); construction_set fills faces with no construction (list_constructions).
-        Set-points in degC (5-40, heating below cooling) or "off"; height_m in metres, for a boundary curve only.
-        Room names must be unique: objects are grouped into a room by name. remove=True clears the room tags.
-        Nothing is tagged if any GUID is missing. Undoable in Rhino."""
+    def define_room(
+        name: Annotated[str, Field(description="Must be unique: objects are grouped into a room by name.")],
+        guids: Annotated[list[str], Field(description="The volume, the bounding surfaces or the boundary curve.")],
+        use: Annotated[str, one_of(
+            "Sets gains, schedule and set-points.", "living", "bedroom", "kitchen", "bath", "circulation", "office",
+            "classroom", "outdoor")] = "living",
+        construction_set: Annotated[str, Field(description=(
+            "Set for faces with no construction, e.g. eu_new_build (list_constructions)."))] = "",
+        heating_setpoint_c: Annotated[float | str | None, Field(description='degC (5-40) or "off"; default: by use.')] = None,
+        cooling_setpoint_c: Annotated[float | str | None, Field(description=(
+            'degC (5-40, above heating) or "off"; default: by use.'))] = None,
+        height_m: Annotated[float | None, Field(description="For a boundary curve only, in metres.")] = None,
+        remove: Annotated[bool, Field(description="Clear these objects' room tags instead.")] = False,
+    ) -> dict:
+        """(BETA) Mark Rhino objects as one room for the room studies (user text almond:room...). The objects are a closed volume,
+        several surfaces that bound the room (roof, walls - the room is the prism over their plan), or a closed planar
+        curve with height_m. Rooms need not be enclosed: open pavilions and loggias are assessed with a warning. Nothing
+        is tagged if any GUID is missing. Undoable in Rhino."""
         from almond_mcp.environment import rooms as rm
         try:
             if not guids:
@@ -1040,10 +1137,13 @@ def register(mcp, send: Sender) -> dict:
             return _bridge_errors(exc)
 
     @mcp.tool(annotations=WRITES)
-    def assign_construction(guids: list[str], construction: str) -> dict:
-        """(BETA) Give Rhino elements (walls, slabs, roofs, windows) a construction from list_constructions (user text
-        almond:construction). An empty construction removes it. Rooms pick up the construction of each element
-        that bounds them; analyses use its U-value, thermal mass, finishes and glazing. Undoable in Rhino."""
+    def assign_construction(
+        guids: Annotated[list[str], Field(description="GUIDs of the elements.")],
+        construction: Annotated[str, Field(description="Id from list_constructions; empty: remove it.")],
+    ) -> dict:
+        """(BETA) Give Rhino elements (walls, slabs, roofs, windows) a construction (user text almond:construction). Rooms pick up
+        the construction of each element that bounds them; analyses use its U-value, mass, finishes and glazing. Undoable
+        in Rhino."""
         from almond_mcp.environment import constructions as asm
         try:
             if construction:
@@ -1055,10 +1155,9 @@ def register(mcp, send: Sender) -> dict:
             return _bridge_errors(exc)
 
     @mcp.tool(annotations=READ_ONLY)
-    def list_rooms(geometry_guids: list[str] | None = None) -> dict:
-        """(BETA) The rooms defined in Rhino with their enclosure check: enclosed / semi-open / open, open share of the
-        sides and top, openings by orientation, and the constructions found on their boundaries. geometry_guids:
-        what to export (default every visible object)."""
+    def list_rooms(geometry_guids: ContextGuids = None) -> dict:
+        """(BETA) The rooms defined in Rhino with their enclosure check: enclosed, semi-open or open. Also the open share of
+        the sides and top, openings by orientation, and the constructions found on their boundaries."""
         from almond_mcp.environment import rooms as rm
         try:
             data = _export(send, list(geometry_guids or []))
@@ -1074,32 +1173,50 @@ def register(mcp, send: Sender) -> dict:
             return _bridge_errors(exc)
 
     @mcp.tool(annotations=WRITES)
-    def analyze_rooms(epw_path: str, study: str = "thermal", geometry_guids: list[str] | None = None,
-                      construction: str = "typical", schedule: str = "residential", infiltration_ach: float = 0.3,
-                      natural_ventilation_ach: float = 0.0, shading_g_factor: float = 1.0,
-                      shading_min_outdoor_c: float | None = None, daylight_study: str = "annual",
-                      quality: str = "medium", spacing_m: float = 0.5, envelope_pack: str = "",
-                      pack_options: dict | None = None, cooling: bool = True, heat_recovery: float = 0.0, label: str = "",
-                      point_in_time: dict | None = None, thermal_settings: dict | None = None,
-                      background: bool = False) -> dict:
+    def analyze_rooms(
+        epw_path: Annotated[str, Field(description="Full path of the weather file (.epw); may be empty for daylight_factor.")],
+        study: Annotated[Literal["thermal", "daylight"], Field(description="What to analyse.")] = "thermal",
+        geometry_guids: ContextGuids = None,
+        construction: Annotated[str, one_of(
+            "Thermal: preset for faces with no construction.",
+            "insulated", "typical", "uninsulated_masonry", "lightweight_tropical")] = "typical",
+        schedule: Annotated[str, one_of(
+            "Thermal: fallback only; a room's use sets its schedule.",
+            "office", "school", "residential", "bedroom", "always")] = "residential",
+        infiltration_ach: Annotated[float, Field(description="Thermal: air leakage, air changes/h.")] = 0.3,
+        natural_ventilation_ach: Annotated[float, Field(description=(
+            "Thermal: extra air changes/h with windows open; 0: never open."))] = 0.0,
+        shading_g_factor: Annotated[float, Field(description=(
+            "Thermal: multiplies a window's g while its movable shade is down, 0-1; 1: no shade."))] = 1.0,
+        shading_min_outdoor_c: Annotated[float | None, Field(description=(
+            "Thermal: shade stays up on days colder than this, degC."))] = None,
+        daylight_study: Annotated[str, one_of(
+            "As study in analyze_daylight.", "annual", "daylight_factor", "point_in_time")] = "annual",
+        quality: Annotated[str, one_of("Daylight: ray-tracing effort.", "draft", "medium", "high")] = "medium",
+        spacing_m: Annotated[float, Field(description="Daylight: sensor spacing, m.")] = 0.5,
+        envelope_pack: Annotated[str, one_of(
+            "Thermal: also check this code pack (list_code_packs); default: none.",
+            "sg_bca", "uk_adl_2021", "de_banz_2020", "eu_hotmaps")] = "",
+        pack_options: Annotated[dict | None, Field(description=(
+            '{"residential": true} (sg_bca: RETV), {"dwelling": false, "flat_roof": false} (uk_adl_2021), '
+            '{"age_band": "1958-1968"} (de_banz_2020), {"country": "de", "sector": "service"} (eu_hotmaps).'))] = None,
+        cooling: Annotated[bool, Field(description="Thermal: false: no mechanical cooling.")] = True,
+        heat_recovery: Annotated[float, Field(description=(
+            "Thermal: efficiency on the mechanical fresh air, 0-0.95 (0.8: a typical unit)."))] = 0.0,
+        label: RunLabel = "",
+        point_in_time: PointInTime = None,
+        thermal_settings: Annotated[dict | None, Field(description=(
+            'Other settings by name, e.g. {"heating_months": [11, 12, 1, 2, 3], "natural_ventilation_months": [5, 6, '
+            '7, 8, 9], "natural_ventilation_on_above": 18, "natural_ventilation_min_outdoor": 10, "comfort_months": '
+            '[5, 6, 7, 8, 9], "heating_setback": 16, "lighting_control": "continuous", "custom_schedule": {...}}; a '
+            "wrong name lists all."))] = None,
+        background: Background = False,
+    ) -> dict:
         """(BETA) Analyse the rooms defined in Rhino (define_room) with their constructions (assign_construction).
-        thermal_settings: any further thermal setting by name, e.g. {"heating_months": [11,12,1,2,3,4],
-        "natural_ventilation_months": [5,6,7,8,9,10], "natural_ventilation_on_above": 18,
-        "natural_ventilation_min_outdoor": 10, "comfort_months": [5,...,10], "heating_setback": 16,
-        "custom_schedule": {...}}; the result's "building" gives whole-building heating / cooling / lighting
-        kWh/m2 over the simulated rooms.
-        study: thermal | daylight. Thermal: enclosed and semi-open rooms as coupled ISO 13790 zones (mass from
-        the constructions, heat flow between rooms through shared walls and floors, air through openings);
-        open rooms as semi-outdoor comfort (MRT with sun on the body, SET*). Rooms without a construction set
-        use the preset `construction` for untagged faces. Daylight: one work-plane grid per room, metrics
-        per room (sDA/ASE annual, or daylight_factor / point_in_time via daylight_study). envelope_pack
-        (sg_bca, uk_adl_2021, de_banz_2020, eu_hotmaps) adds a code check with pack_options such as
-        {"residential": true} for RETV, {"dwelling": false}, {"age_band": "1958-1968"}, {"country": "de"}.
-        cooling=False runs every room without mechanical cooling (free-running in warm weather); heat_recovery =
-        efficiency of heat recovery on the mechanical fresh air (0.8 for a typical heat-recovery ventilation unit).
-        point_in_time (daylight_study="point_in_time"): {"month", "day", "hour", "sky": "epw" | "cie_overcast" |
-        ...} as in analyze_daylight; per-room mean and minimum lux. Writes a saved run (get_environment_run).
-        background=True returns a job_id (poll get_environment_run)."""
+        Thermal: enclosed and semi-open rooms as coupled ISO 13790 zones (mass from the constructions, heat flow between
+        rooms, air through openings), open rooms as semi-outdoor comfort (MRT with sun on the body, SET*); "building" in
+        the reply is the whole-building heating / cooling / lighting kWh/m2. Daylight: a work-plane grid and metrics per
+        room. Saves the run."""
         if background:
             fn = getattr(analyze_rooms, "fn", analyze_rooms)
             args = _params(fn, locals())
@@ -1132,18 +1249,28 @@ def register(mcp, send: Sender) -> dict:
             return _bridge_errors(exc)
 
     @mcp.tool(annotations=READ_ONLY)
-    def check_envelope(pack: str, epw_path: str = "", geometry_guids: list[str] | None = None,
-                       residential: bool = False, dwelling: bool = True, age_band: str = ">=2002",
-                       country: str = "de", sector: str = "residential", flat_roof: bool = True,
-                       user_tables_path: str = "") -> dict:
-        """(BETA) Check the envelope of the rooms defined in Rhino against a code pack (list_code_packs). sg_bca: ETTV
-        (or RETV with residential=True) per facade and overall, with solar correction factors derived from the
-        site EPW (epw_path required) and shading from the glazing g-value; user_tables_path = a JSON file of your
-        own licensed CF tables to use instead ({"ETTV_walls": {"N": 0.8, ...}}). uk_adl_2021: area-weighted U per
-        element against the limiting values (flat_roof=False for pitched roofs). de_banz_2020 / eu_hotmaps:
-        reference U-values of the building stock for an age band / country to compare with (they do not check
-        the model). Faces with no construction use the preset U-values and are listed. Indicative design checks,
-        not certification."""
+    def check_envelope(
+        pack: Annotated[Literal["sg_bca", "uk_adl_2021", "de_banz_2020", "eu_hotmaps"], Field(
+            description="See list_code_packs.")],
+        epw_path: Annotated[str, Field(description=(
+            "Full path of the weather file (.epw); sg_bca needs it for its solar correction factors."))] = "",
+        geometry_guids: ContextGuids = None,
+        residential: Annotated[bool, Field(description="sg_bca: RETV instead of ETTV.")] = False,
+        dwelling: Annotated[bool, Field(description="uk_adl_2021: false: not a dwelling.")] = True,
+        age_band: Annotated[str, one_of(
+            "de_banz_2020: year built.", "<=1918", "1919-1948", "1949-1957", "1958-1968", "1969-1978",
+            "1979-1983", "1984-1994", "1995-2001", ">=2002")] = ">=2002",
+        country: Annotated[str, Field(description='eu_hotmaps: e.g. "fr"; Greece "gr", UK "uk".')] = "de",
+        sector: Annotated[str, one_of("For eu_hotmaps.", "residential", "service")] = "residential",
+        flat_roof: Annotated[bool, Field(description="uk_adl_2021: false for pitched roofs.")] = True,
+        user_tables_path: Annotated[str, Field(description=(
+            'sg_bca: JSON file of your own licensed CF tables to use instead, {"ETTV_walls": {"N": 0.8, ...}}.'))] = "",
+    ) -> dict:
+        """(BETA) Check the envelope of the rooms defined in Rhino against a code pack (list_code_packs). Packs: sg_bca, ETTV or
+        RETV per facade and overall, shading from the glazing g-value; uk_adl_2021, area-weighted U per element against the
+        limiting values; de_banz_2020 / eu_hotmaps, U-values of the building stock to compare with (they do not check the
+        model). Faces with no construction use preset U-values and are listed. Indicative design checks, not
+        certification."""
         from almond_mcp.environment import codes, rooms as rm
         try:
             options = {"residential": residential, "dwelling": dwelling, "age_band": age_band, "country": country,
@@ -1168,17 +1295,14 @@ def register(mcp, send: Sender) -> dict:
             return _bridge_errors(exc)
 
     @mcp.tool(annotations=WRITES)
-    def place_simulation_tutorial(part: str = "all", origin: list[float] | None = None) -> dict:
-        """(BETA) Place Almond's simulation tutorial model in Rhino: a small annotated scene that shows what each
-        analysis needs before it can run. part: all | environment | structure. environment: an enclosed room
-        (closed volume, tagged as a room, with a construction set), a window (planar glazing surface with a window
-        construction), an open loggia (closed curve + height), a neighbouring block as context, a north arrow, and
-        numbered text dots for room, glazing, open room, context, site (weather file) and how to run, explained in a
-        notes block beside it. structure: a 6 x 4 m frame (four columns, four beams as line axes, sized with
-        almond:section so it passes 10 kN + 2.0/1.0 kN/m2) with support points, dots and notes for members,
-        supports, loads and how to run. origin: [x, y, z] in metres; default beside the visible model. Placed on
-        'Almond Tutorial::<Part>' layers; placing a part again replaces it. The weather file is never part of
-        the model: pass one to analyze_rooms. Undoable in Rhino."""
+    def place_simulation_tutorial(
+        part: Annotated[Literal["all", "environment", "structure"], Field(description="Which part to place.")] = "all",
+        origin: Annotated[list[float] | None, Field(description="[x, y, z], m; default: beside the visible model.")] = None,
+    ) -> dict:
+        """(BETA) Place Almond's simulation tutorial model in Rhino: an annotated scene that shows what each analysis needs. The
+        environment part is a room with a window, a loggia, a neighbouring block and a north arrow, ready for analyze_rooms
+        with your own weather file; the structure part a 6 x 4 m frame that passes 10 kN + 2.0/1.0 kN/m2 in
+        validate_structure. On 'Almond Tutorial::<Part>' layers; placing a part again replaces it. Undoable in Rhino."""
         from almond_mcp import tutorial
         try:
             if origin is not None and (len(origin) != 3 or not all(math.isfinite(float(v)) for v in origin)):
