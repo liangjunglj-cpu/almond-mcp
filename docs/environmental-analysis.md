@@ -224,7 +224,7 @@ Mark the rooms yourself, in the panel (Environment → Rooms) or with `define_ro
 - a **closed planar curve** with a height, which is extruded.
 
 The tags are Rhino user text: `almond:room`, `almond:room_use`, `almond:room_set`, `almond:room_heat_c`,
-`almond:room_cool_c` and `almond:room_height`. Room uses (living, bedroom, kitchen, bath, circulation,
+`almond:room_cool_c`, `almond:room_height` and `almond:room_enclosure`. Room uses (living, bedroom, kitchen, bath, circulation,
 office, classroom, outdoor) set gains, schedule, set-points and fresh air. They are Almond's documented
 assumptions (`rooms.ROOM_USES`) and can be overridden per room.
 
@@ -254,8 +254,17 @@ Heat recovery bypasses in mild weather: it runs below the heating set-point + 2 
 set-point when cooling.
 
 Internal openings are treated as adiabatic, with no air exchange between the rooms. Define open-plan
-spaces as one room. When nothing is modelled around a closed room volume, its own faces are the
-envelope, which is the classic zone workflow.
+spaces as one room.
+
+**What bounds a closed room volume.** When nothing is modelled around it, its own faces are the envelope,
+which is the classic zone workflow. Elements nearby are its envelope only when they model its faces (cover at
+least half of a face, a quarter of it opaque): a roof with walls on two or more sides (a loggia), or walls on
+nearly all sides. Scattered cover (fins, an overhang, a screen in front of one facade) is shading: the volume
+stays the envelope and the reply names the elements taken as shading. Two cases can be read both ways and are
+marked `envelope.ambiguous` in `list_rooms` and in the study notes: a roof or slab alone over the volume is
+assessed as an open pavilion, and walls on some sides without a roof as screens in front of a closed room. The
+tag `almond:room_enclosure` (`define_room` `enclosure`) settles it: `closed` (the room's own faces, whatever is
+around it) or `open` (only the modelled elements).
 
 Rooms exchange heat through shared walls and floors (H = U·A), across a slab or partition up to 0.35 m
 thick. The coupling uses the previous pass's air temperatures, over three passes; the net exchange

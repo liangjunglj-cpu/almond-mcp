@@ -58,12 +58,29 @@ namespace RhinoAlmondBridge
         private static StructureConduit _conduit;
         private static readonly ModelConditioner Conditioner = new ModelConditioner();
 
+        /// <summary>The overlay belongs to the document it was drawn for: it is not shown in another one
+        /// (File > New, Open, or a second document on the Mac) and goes when that document closes.</summary>
+        private static void Ensure(RhinoDoc doc)
+        {
+            if (_conduit == null)
+            {
+                _conduit = new StructureConduit();
+                RhinoDoc.CloseDocument += (s, e) =>
+                {
+                    if (_conduit?.Data == null || e.Document == null || e.Document.RuntimeSerialNumber != _conduit.Data.DocSerial) return;
+                    _conduit.Enabled = false;
+                    _conduit.Data = null;
+                };
+            }
+            if (_conduit.Data != null && _conduit.Data.DocSerial != doc.RuntimeSerialNumber) _conduit.Data = null;
+        }
+
         public static string Handle(JObject jobj)
         {
             var req = jobj.ToObject<StructureViewRequest>();
             var doc = RhinoDoc.ActiveDoc;
             if (doc == null) return Error("No active Rhino document.");
-            if (_conduit == null) _conduit = new StructureConduit();
+            Ensure(doc);
 
             if (req.Clear)
             {
@@ -104,7 +121,7 @@ namespace RhinoAlmondBridge
                     Result = res, ToDoc = 1.0 / cond.UnitScaleToMeters, SpanM = spanM,
                     LimitMM = spanM * 1000.0 / Math.Max(1, req.LimitRatio), LimitRatio = req.LimitRatio,
                     Material = req.Material, LoadKN = req.LoadKN, SelfWeight = req.IncludeSelfWeight,
-                    Engine = "api", DefaultTitle = "ALMOND  //  KARAMBA LIVE ANALYSIS",
+                    Engine = "api", DefaultTitle = "ALMOND  //  KARAMBA LIVE ANALYSIS", DocSerial = doc.RuntimeSerialNumber,
                 };
             }
             return Present(doc, req);
@@ -121,7 +138,7 @@ namespace RhinoAlmondBridge
             var req = jobj.ToObject<StructureViewRequest>();
             var doc = RhinoDoc.ActiveDoc;
             if (doc == null) return Error("No active Rhino document.");
-            if (_conduit == null) _conduit = new StructureConduit();
+            Ensure(doc);
             var result = jobj["result"] as JObject;
             if (result != null)
             {
@@ -163,6 +180,8 @@ namespace RhinoAlmondBridge
                     DriftLimitMM = Num(drift?["limit_mm"]),
                     DriftUtilization = Num(drift?["utilization"]),
                     DriftChecked = drift?["checked"]?.Type == JTokenType.Boolean && drift["checked"].Value<bool>(),
+                    DocSerial = doc.RuntimeSerialNumber,
+                    SupportRowsM = (jobj["support_rows_m"] as JArray)?.Select(t => (t as JArray)?.ToObject<double[]>()).ToList(),
                 };
             }
             else if (_conduit.Data == null)
@@ -247,6 +266,24 @@ namespace RhinoAlmondBridge
         public bool DriftChecked;
         /// <summary>The MCP server's verdict for this result (validate_structure's checks), when sent.</summary>
         public string VerdictStatus;
+        /// <summary>RuntimeSerialNumber of the document the result was drawn for.</summary>
+        public uint DocSerial;
+        /// <summary>The panel's Supports table rows (points in metres): a support at one of them is labelled
+        /// with its row number, as in the panel.</summary>
+        public List<double[]> SupportRowsM;
+
+        /// <summary>1-based row of the support at s in the panel's Supports table, or 0.</summary>
+        public int SupportNumber(double[] s)
+        {
+            if (SupportRowsM == null || s == null) return 0;
+            for (int i = 0; i < SupportRowsM.Count; i++)
+            {
+                var q = SupportRowsM[i];
+                if (q != null && q.Length >= 3 && s.Length >= 3 &&
+                    Math.Abs(q[0] - s[0]) < 1e-4 && Math.Abs(q[1] - s[1]) < 1e-4 && Math.Abs(q[2] - s[2]) < 1e-4) return i + 1;
+            }
+            return 0;
+        }
 
         /// <summary>The deflection judged against the limit: member-relative when the solver sent it.</summary>
         public double CheckedDeflectionMM => MaxDeflectionMM ?? (Result?.MaxDisplacementMM ?? 0.0);
@@ -282,9 +319,12 @@ namespace RhinoAlmondBridge
         private Point3d P(double[] m, double[] d, double s) =>
             new Point3d((m[0] + d[0] * s) * Data.ToDoc, (m[1] + d[1] * s) * Data.ToDoc, (m[2] + d[2] * s) * Data.ToDoc);
 
+        private bool Shows(DrawEventArgs e) =>
+            Data?.Result != null && e.RhinoDoc != null && e.RhinoDoc.RuntimeSerialNumber == Data.DocSerial;
+
         protected override void CalculateBoundingBox(CalculateBoundingBoxEventArgs e)
         {
-            if (Data?.Result == null) return;
+            if (!Shows(e)) return;
             // everything drawn, not just the undeformed members: the view's clipping planes come from this box,
             // so support symbols below a base, load arrows and the exaggerated shape would otherwise be cut off
             var pts = new List<Point3d>();
@@ -312,7 +352,7 @@ namespace RhinoAlmondBridge
 
         protected override void DrawForeground(DrawEventArgs e)
         {
-            if (Data?.Result == null) return;
+            if (!Shows(e)) return;
             var r = Data.Result;
             int n = r.Elements.Count;
             int shown = (int)Math.Ceiling(n * Data.Reveal);
@@ -388,6 +428,9 @@ namespace RhinoAlmondBridge
                 if (!side.Unitize()) side = Vector3d.XAxis;
                 string glyph = si < r.SupportTypes.Count ? SupportSpec.Glyph(r.SupportTypes[si]) : "pinned";
                 DrawSupport(e, p, side, arrow * 0.22, glyph, Math.Max(1, thick / 3));
+                int number = Data.SupportNumber(s);
+                if (number > 0)
+                    e.Display.Draw2dText(number.ToString(), Color.White, p + side * (arrow * 0.3), false, Math.Max(12, (int)(16 * dpi)), AlmondPlatform.MonoFont);
             }
             if (Data.Reveal >= 0.999)
                 foreach (var lp in r.LoadedPointsM)
@@ -547,15 +590,18 @@ namespace RhinoAlmondBridge
                 new Point2d(tx, y0 + 206 * dpi), false, fs, AlmondPlatform.MonoFont);
         }
 
-        /// <summary>Legend title shrunk to fit the panel width (long stage/iteration titles).</summary>
+        /// <summary>Legend title at the size of the legend text: a long stage/iteration title gives up at most
+        /// two points and is then cut with an ellipsis (shrinking it to fit made the header unreadably small).</summary>
         private void DrawTitle(DrawEventArgs e, Color c, int x, double y, int maxW, int fs)
         {
             // The native engine is stable (0.8.0); the Karamba route is still in beta and its legend says so.
             string title = Data.Title ?? "";
             if (Data.Engine != "native" && title.IndexOf("BETA", StringComparison.OrdinalIgnoreCase) < 0)
                 title = ("(BETA)  " + title).Trim();   // first: long titles are cut at the end
-            int size = fs;
-            while (size > 8 && e.Display.Measure2dText(title, new Point2d(0, 0), false, 0, size, AlmondPlatform.MonoFont).Width > maxW) size--;
+            int size = fs, smallest = Math.Max(10, fs - 2);
+            Func<string, double> width = t => e.Display.Measure2dText(t, new Point2d(0, 0), false, 0, size, AlmondPlatform.MonoFont).Width;
+            while (size > smallest && width(title) > maxW) size--;
+            while (title.Length > 4 && width(title) > maxW) title = title.Substring(0, title.Length - 2).TrimEnd() + "…";
             e.Display.Draw2dText(title, c, new Point2d(x, y), false, size, AlmondPlatform.MonoFont);
         }
 

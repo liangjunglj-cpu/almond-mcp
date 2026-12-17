@@ -376,6 +376,9 @@ def test_tools_constructions_and_rooms(server, monkeypatch, tropical_epw):
     assert r["status"] == "success" and r["envelope_check"]["pack"] == "uk_adl_2021"
     tag = _call(server.define_room, name="Hall", guids=["0b6e3f1e-1111-2222-3333-444455556666"], use="circulation")
     assert tag["status"] == "success" and "BeginUndoRecord" in bridge.payloads[-1][0]["script"]
+    closed = _call(server.define_room, name="Hall", guids=["0b6e3f1e-1111-2222-3333-444455556666"], enclosure="closed")
+    assert closed["status"] == "success" and '"room_enclosure", "closed"' in bridge.payloads[-1][0]["script"]
+    assert all("ambiguous" in r["enclosure"]["envelope"] for r in listed["rooms"])
     bad = _call(server.define_room, name="Hall", guids=["0b6e3f1e-1111-2222-3333-444455556666"], use="ballroom")
     assert bad["status"] == "error"
     asg = _call(server.assign_construction, guids=["0b6e3f1e-1111-2222-3333-444455556666"], construction="ew_clt")
