@@ -284,6 +284,8 @@ def recommend(assets: list[dict], query: str = "", category: str = "",
         matched = sorted(terms & set(re.findall(r"[a-z0-9]+", text)))
         if terms and not matched:
             continue
+        fields = {"name": asset["product"] + " " + asset.get("variant", ""), "category": asset["category"],
+                  "tags": " ".join(passport["tags"]), "suggested_rooms": " ".join(rooms)}
         fits = []
         if width_mm:
             fits = [evaluate_fit(asset, width_mm, depth_mm, height_mm, r, include_clearances) for r in (0, 90)]
@@ -297,12 +299,22 @@ def recommend(assets: list[dict], query: str = "", category: str = "",
             reasons.append("Fits supplied rectangle at " + ", ".join(str(int(f["rotation_degrees"])) for f in fits) + " degrees")
         ranked.append({"asset_id": asset["asset_id"], "name": passport["name"],
                        "category": asset["category"], "dimensions_mm": asset["dimensions_mm"],
+                       "dimension_basis": passport["quality"]["dimension_basis"],
+                       "clearance_mm": passport["spatial"].get("clearance_mm", {}),
+                       "clearance_basis": passport["usage"]["clearance_basis"],
+                       "suggested_rooms": rooms, "suggested_rooms_basis": passport["usage"]["basis"],
                        "triangle_count": asset["triangle_count"],
                        "score": len(matched), "reasons": reasons,
+                       "matched_in": {term: [f for f, words in fields.items()
+                                             if term in re.findall(r"[a-z0-9]+", words.lower())] for term in matched},
+                       "unmatched_terms": sorted(terms - set(matched)),
                        "fit_options": fits, "quality_notes": passport["quality"]["warnings"],
                        "passport_uri": f"almond://generated/{asset['asset_id']}/passport",
                        "preview_uri": f"almond://generated/{asset['asset_id']}/preview"})
     ranked.sort(key=lambda a: (-a["score"], a["asset_id"]))
     return {"status": "success", "total_matches": len(ranked), "assets": ranked[:limit],
             "ranking": "exact token overlap; explicit category, room, polygon and envelope filters",
+            "basis": "Heuristic shortlist, not a design decision. Dimensions, clearances and fit are computed from "
+                     "each model's measured record; the score only counts matching words, and suggested rooms are "
+                     "inferred from category and labels.",
             "next_step": "Inspect passport/preview, then place_generated_asset; register placement and validate_scene_layout."}
