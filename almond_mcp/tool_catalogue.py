@@ -26,7 +26,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
         "import_drawing_hatch_patterns"),
     "Scene ledger": (
         "create_design_scene", "get_design_scene", "upsert_design_room", "remove_design_room",
-        "register_scene_instance", "remove_scene_instance", "validate_scene_layout",
+        "register_scene_instance", "remove_scene_instance", "sync_scene", "validate_scene_layout",
         "capture_scene_metadata_snapshot", "audit_scene_metadata", "show_scene_metadata_issues"),
     "Structure": (
         "validate_structure", "visualize_structure", "set_support_type", "list_design_codes",

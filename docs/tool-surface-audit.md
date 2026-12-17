@@ -15,7 +15,7 @@ really differ.
 | | Tools listed | Tokens up front |
 | --- | --- | --- |
 | Before, normal | 96 | 31,200 |
-| After, normal | 81 | 30,000 |
+| After, normal | 82 | 30,000 |
 | Before, compact mode | 15 | 3,800 |
 | After, compact mode | 15 | 3,900 |
 
@@ -120,10 +120,11 @@ needs more care than a merge.
 | `create_design_scene` | action | none | Leave for later: saved state other tools need. |
 | `get_design_scene` | fact | none | Leave for later. |
 | `upsert_design_room` | action | `define_room` (rooms for climate studies, tagged in Rhino) | Leave for later: two kinds of room confuse a model. Let one read the other. |
-| `register_scene_instance` | action | every placement tool asks for it next | Leave for later: let the placement tools register when given a `scene_id`. |
+| `register_scene_instance` | action | every placement tool asks for it next | Leave for later: the placement tools now register when given a `scene_id`; this remains for planned items. |
 | `remove_design_room` | action | `remove_scene_instance` | Leave for later: one `remove_from_scene(scene_id, room_id or instance_id)` would do. |
 | `remove_scene_instance` | action | `remove_design_room` | Leave for later: as above. |
-| `validate_scene_layout` | computation | none | Leave for later: bounding boxes only, and it says so. |
+| `sync_scene` | action | none | New in 0.9: makes the ledger match the open document, which is the source of truth. |
+| `validate_scene_layout` | computation | none | Leave for later: bounding boxes only, and it says so. Checks the open document when there is one. |
 | `capture_scene_metadata_snapshot` | action | none | Leave for later. |
 | `audit_scene_metadata` | computation | `show_scene_metadata_issues` runs the same audit | Leave for later. |
 | `show_scene_metadata_issues` | action | `audit_scene_metadata` | Leave for later: keep apart, because the audit is read-only and this draws. |

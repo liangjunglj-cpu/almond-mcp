@@ -165,6 +165,17 @@ class AlmondStore:
                     PRIMARY KEY (scene_id, revision)
                 );
 
+                -- Which Rhino document a scene was last read from, and the ledger edits that document
+                -- does not have yet (docs/scene-sync.md). A scene made before 0.9 has no row.
+                CREATE TABLE IF NOT EXISTS scene_documents (
+                    scene_id TEXT PRIMARY KEY REFERENCES scenes(scene_id) ON DELETE CASCADE,
+                    document_key TEXT,
+                    document_name TEXT,
+                    synced_at TEXT,
+                    synced_revision INTEGER,
+                    pending_json TEXT NOT NULL DEFAULT '{}'
+                );
+
                 CREATE TABLE IF NOT EXISTS generation_plans (
                     plan_id TEXT PRIMARY KEY,
                     scene_id TEXT REFERENCES scenes(scene_id) ON DELETE SET NULL,
@@ -729,6 +740,7 @@ class AlmondStore:
                 """,
                 (scene_id, name.strip() or "Untitled scene", units, now, now),
             )
+            connection.execute("INSERT INTO scene_documents(scene_id) VALUES (?)", (scene_id,))
         return self.get_scene(scene_id)
 
     def get_scene(self, scene_id: str) -> dict[str, Any] | None:
@@ -747,6 +759,10 @@ class AlmondStore:
                 "SELECT COUNT(*) AS count FROM instances WHERE scene_id = ?",
                 (scene_id,),
             ).fetchone()["count"])
+            source = connection.execute(
+                "SELECT document_name, synced_at FROM scene_documents WHERE scene_id = ?",
+                (scene_id,),
+            ).fetchone()
         return {
             "scene_id": scene["scene_id"],
             "name": scene["name"],
@@ -755,6 +771,8 @@ class AlmondStore:
             "rooms": room_count,
             "instances": instance_count,
             "updated_at": scene["updated_at"],
+            "document": source["document_name"] if source else None,
+            "synced_at": source["synced_at"] if source else None,
         }
 
     def upsert_room(
@@ -792,6 +810,9 @@ class AlmondStore:
             "bounds_mm": values,
         }
         with self._connect() as connection:
+            owner = connection.execute("SELECT scene_id FROM rooms WHERE room_id = ?", (room_id,)).fetchone()
+            if owner and owner["scene_id"] != scene_id:
+                raise KeyError("room_id belongs to another scene.")
             connection.execute(
                 """
                 INSERT INTO rooms(
@@ -819,6 +840,7 @@ class AlmondStore:
             revision = self._record_revision(
                 connection, scene_id, "upsert_room", patch
             )
+            self._mark_pending(connection, scene_id, "rooms", room_id)
         return {"room_id": room_id, "scene_id": scene_id, "revision": revision}
 
     def upsert_instance(
@@ -861,6 +883,8 @@ class AlmondStore:
         if scale <= 0:
             raise ValueError("scale must be greater than zero.")
 
+        from .scene_document import as_guid
+        rhino_guid = as_guid(rhino_guid) or rhino_guid
         instance_id = instance_id.strip() or f"instance_{uuid.uuid4().hex[:12]}"
         bounds = self._world_aabb(
             asset,
@@ -879,6 +903,18 @@ class AlmondStore:
             "locked": bool(locked),
         }
         with self._connect() as connection:
+            before = connection.execute(
+                "SELECT scene_id, metadata_json FROM instances WHERE instance_id = ?", (instance_id,)
+            ).fetchone()
+            if before and before["scene_id"] != scene_id:
+                raise KeyError("instance_id belongs to another scene.")
+            if before and metadata is None:
+                # A new pose outdates what was read from Rhino; only the link to the objects still holds.
+                metadata = _decode(before["metadata_json"], {})
+                if "document" in metadata:
+                    metadata["document"] = {"guids": metadata["document"].get("guids", [])}
+                    if rhino_guid and rhino_guid not in metadata["document"]["guids"]:
+                        metadata.pop("document")
             connection.execute(
                 """
                 INSERT INTO instances(
@@ -890,7 +926,7 @@ class AlmondStore:
                 ON CONFLICT(instance_id) DO UPDATE SET
                     room_id = excluded.room_id,
                     asset_id = excluded.asset_id,
-                    rhino_guid = excluded.rhino_guid,
+                    rhino_guid = COALESCE(excluded.rhino_guid, instances.rhino_guid),
                     x_mm = excluded.x_mm,
                     y_mm = excluded.y_mm,
                     z_mm = excluded.z_mm,
@@ -933,6 +969,7 @@ class AlmondStore:
             revision = self._record_revision(
                 connection, scene_id, "upsert_instance", patch
             )
+            self._mark_pending(connection, scene_id, "instances", instance_id)
         return {
             "instance_id": instance_id,
             "scene_id": scene_id,
@@ -1064,16 +1101,20 @@ class AlmondStore:
         if not self.get_scene(scene_id):
             raise KeyError(f"Unknown scene_id: {scene_id}")
         with self._connect() as connection:
-            cursor = connection.execute(
-                "DELETE FROM instances WHERE scene_id = ? AND instance_id = ?",
+            row = connection.execute(
+                "SELECT * FROM instances WHERE scene_id = ? AND instance_id = ?",
                 (scene_id, instance_id),
-            )
-            if cursor.rowcount == 0:
+            ).fetchone()
+            if not row:
                 raise KeyError(f"Unknown instance_id: {instance_id}")
+            before = self._instance_record(row)
+            self._delete_instance(connection, row["id"])
             revision = self._record_revision(
-                connection, scene_id, "remove_instance", {"instance_id": instance_id}
+                connection, scene_id, "remove_instance", {"instance_id": instance_id, "before": before}
             )
-        return {"instance_id": instance_id, "scene_id": scene_id, "revision": revision}
+            self._mark_pending(connection, scene_id, "instances", instance_id, before["guids"])
+        return {"instance_id": instance_id, "scene_id": scene_id, "revision": revision,
+                "rhino_guids": before["guids"]}
 
     def remove_room(self, scene_id: str, room_id: str) -> dict[str, Any]:
         """Deletes a room; its instances stay in the scene, orphaned."""
@@ -1094,6 +1135,7 @@ class AlmondStore:
                 connection, scene_id, "remove_room",
                 {"room_id": room_id, "orphaned_instances": orphaned},
             )
+            self._mark_pending(connection, scene_id, "rooms", room_id)
         return {
             "room_id": room_id,
             "scene_id": scene_id,
@@ -1143,11 +1185,15 @@ class AlmondStore:
             ).fetchall()
         return [dict(r) for r in rows]
 
-    def validate_scene(self, scene_id: str, limit: int = 100) -> dict[str, Any]:
+    def validate_scene(self, scene_id: str, limit: int = 100, plan: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Collisions and room containment. With a ``plan`` (scene_document.plan_sync) the layout is checked as
+        if that plan were applied; nothing is saved."""
         if not self.get_scene(scene_id):
             raise KeyError(f"Unknown scene_id: {scene_id}")
         limit = max(1, min(int(limit), 500))
         with self._connect() as connection:
+            if plan:
+                self._apply_plan(connection, plan)
             collision_rows = connection.execute(
                 """
                 SELECT
@@ -1171,6 +1217,7 @@ class AlmondStore:
             outside_rows = connection.execute(
                 """
                 SELECT i.instance_id, i.room_id,
+                    i.min_x, i.min_y, i.min_z, i.max_x, i.max_y, i.max_z,
                     i.min_x < r.min_x - :tol OR i.max_x > r.max_x + :tol AS out_x,
                     i.min_y < r.min_y - :tol OR i.max_y > r.max_y + :tol AS out_y,
                     i.min_z < r.min_z - :tol OR i.max_z > r.max_z + :tol AS out_z
@@ -1187,6 +1234,10 @@ class AlmondStore:
                 """,
                 {"scene": scene_id, "limit": limit, "tol": SCENE_TOLERANCE_MM},
             ).fetchall()
+            rooms = {row["room_id"]: {"bounds_mm": [row[k] for k in ("min_x", "min_y", "min_z", "max_x", "max_y", "max_z")]}
+                     for row in connection.execute("SELECT * FROM rooms WHERE scene_id = ?", (scene_id,))}
+            if plan:
+                connection.rollback()
         collisions = [
             {
                 "instances": [row["a"], row["b"]],
@@ -1195,8 +1246,10 @@ class AlmondStore:
             }
             for row in collision_rows
         ]
-        outside = [
-            {
+        from .scene_document import room_at
+        outside = []
+        for row in outside_rows:
+            item = {
                 "instance_id": row["instance_id"],
                 "room_id": row["room_id"],
                 "failing_axes": [
@@ -1205,8 +1258,10 @@ class AlmondStore:
                     if flag
                 ],
             }
-            for row in outside_rows
-        ]
+            stands_in = room_at(rooms, [row[k] for k in ("min_x", "min_y", "min_z", "max_x", "max_y", "max_z")])
+            if stands_in and stands_in != row["room_id"]:
+                item["stands_in_room"] = stands_in
+            outside.append(item)
         return {
             "scene_id": scene_id,
             "passed": not collisions and not outside,
@@ -1217,6 +1272,184 @@ class AlmondStore:
             "method": "rtree_world_aabb_broad_phase",
             "tolerance_mm": SCENE_TOLERANCE_MM,
         }
+
+    # The scene as the Rhino document holds it (scene_document.py) -------
+
+    @staticmethod
+    def _delete_instance(connection: sqlite3.Connection, row_id: int) -> None:
+        connection.execute("DELETE FROM instance_rtree WHERE instance_rowid = ?", (row_id,))
+        connection.execute("DELETE FROM instances WHERE id = ?", (row_id,))
+
+    @staticmethod
+    def _instance_record(row: sqlite3.Row) -> dict[str, Any]:
+        metadata = _decode(row["metadata_json"], {})
+        from .scene_document import as_guid
+        guid = as_guid(row["rhino_guid"]) or None
+        guids = (metadata.get("document") or {}).get("guids") or []
+        return {
+            "instance_id": row["instance_id"], "asset_id": row["asset_id"], "room_id": row["room_id"],
+            "rhino_guid": guid, "guids": guids if guid in guids else [guid] if guid else [],
+            "pose": {"x_mm": row["x_mm"], "y_mm": row["y_mm"], "z_mm": row["z_mm"],
+                     "rotation_degrees": row["rotation_degrees"], "scale": row["scale"]},
+            "locked": bool(row["locked"]), "metadata": metadata,
+            "bounds_mm": [row[k] for k in ("min_x", "min_y", "min_z", "max_x", "max_y", "max_z")],
+        }
+
+    @staticmethod
+    def _pending(connection: sqlite3.Connection, scene_id: str) -> dict[str, Any]:
+        row = connection.execute("SELECT pending_json FROM scene_documents WHERE scene_id = ?", (scene_id,)).fetchone()
+        pending = _decode(row["pending_json"], {}) if row else {}
+        return {"rooms": pending.get("rooms", {}), "instances": pending.get("instances", {})}
+
+    def _mark_pending(self, connection: sqlite3.Connection, scene_id: str, kind: str, item_id: str,
+                      guids: list[str] | None = None) -> None:
+        """Note a ledger edit the Rhino document does not have yet; on the next sync it wins over the document.
+        A scene without a scene_documents row predates the table: all of it is such an edit, so no row is made."""
+        pending = self._pending(connection, scene_id)
+        pending[kind][item_id] = guids or []
+        connection.execute("UPDATE scene_documents SET pending_json = ? WHERE scene_id = ?", (_json(pending), scene_id))
+
+    def scene_state(self, scene_id: str) -> dict[str, Any] | None:
+        """The whole ledger of one scene, as scene_document.plan_sync compares it with the document."""
+        with self._connect() as connection:
+            scene = connection.execute("SELECT * FROM scenes WHERE scene_id = ?", (scene_id,)).fetchone()
+            rooms = connection.execute("SELECT * FROM rooms WHERE scene_id = ? ORDER BY room_id", (scene_id,)).fetchall()
+            instances = connection.execute(
+                "SELECT * FROM instances WHERE scene_id = ? ORDER BY instance_id", (scene_id,)).fetchall()
+            others = connection.execute("SELECT * FROM instances WHERE scene_id != ?", (scene_id,)).fetchall()
+            other_rooms = connection.execute("SELECT room_id FROM rooms WHERE scene_id != ?", (scene_id,)).fetchall()
+            source = connection.execute("SELECT * FROM scene_documents WHERE scene_id = ?", (scene_id,)).fetchone()
+            pending = self._pending(connection, scene_id)
+        foreign = [self._instance_record(row) for row in others]
+        return {
+            "scene_id": scene_id,
+            "exists": scene is not None,
+            "name": scene["name"] if scene else None,
+            "units": scene["units"] if scene else None,
+            "revision": int(scene["revision"]) if scene else 0,
+            "rooms": {row["room_id"]: {
+                "room_id": row["room_id"], "name": row["name"], "metadata": _decode(row["metadata_json"], {}),
+                "bounds_mm": [row[k] for k in ("min_x", "min_y", "min_z", "max_x", "max_y", "max_z")],
+            } for row in rooms},
+            "instances": {row["instance_id"]: self._instance_record(row) for row in instances},
+            "other_instance_ids": {row["instance_id"] for row in foreign},
+            "other_guids": {guid for row in foreign for guid in row["guids"]},
+            "other_room_ids": {row["room_id"] for row in other_rooms},
+            # "before 0.9": a scene whose placements were never tagged with their ledger row
+            "legacy": scene is not None and source is None,
+            "document_key": source["document_key"] if source else None,
+            "document_name": source["document_name"] if source else None,
+            "synced_at": source["synced_at"] if source else None,
+            "pending": pending,
+        }
+
+    def _apply_plan(self, connection: sqlite3.Connection, plan: dict[str, Any]) -> int | None:
+        """Make the ledger match a scene_document.plan_sync plan; the new revision, or None if nothing differed."""
+        scene_id, now = plan["scene_id"], _utc_now()
+        if plan.get("create_scene"):
+            connection.execute(
+                "INSERT INTO scenes(scene_id, name, units, revision, created_at, updated_at) VALUES (?, ?, ?, 0, ?, ?)",
+                (scene_id, plan["create_scene"]["name"], plan["create_scene"]["units"], now, now),
+            )
+        for room in plan["rooms"]:
+            low, high = room["bounds_mm"][:3], room["bounds_mm"][3:]
+            connection.execute(
+                """
+                INSERT INTO rooms(room_id, scene_id, name, min_x, max_x, min_y, max_y, min_z, max_z,
+                                  metadata_json, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(room_id) DO UPDATE SET name = excluded.name,
+                    min_x = excluded.min_x, max_x = excluded.max_x, min_y = excluded.min_y, max_y = excluded.max_y,
+                    min_z = excluded.min_z, max_z = excluded.max_z,
+                    metadata_json = excluded.metadata_json, updated_at = excluded.updated_at
+                """,
+                (room["room_id"], scene_id, room["name"], low[0], high[0], low[1], high[1], low[2], high[2],
+                 _json(room["metadata"]), now, now),
+            )
+        for instance_id in plan["remove_instances"]:
+            row = connection.execute("SELECT id FROM instances WHERE scene_id = ? AND instance_id = ?",
+                                     (scene_id, instance_id)).fetchone()
+            if row:
+                self._delete_instance(connection, row["id"])
+        for item in plan["instances"]:
+            pose, b = item["pose"], item["bounds_mm"]
+            bounds = (b[0], b[3], b[1], b[4], b[2], b[5])
+            connection.execute(
+                """
+                INSERT INTO instances(instance_id, scene_id, room_id, asset_id, rhino_guid,
+                    x_mm, y_mm, z_mm, rotation_degrees, scale, locked,
+                    min_x, max_x, min_y, max_y, min_z, max_z, metadata_json, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(instance_id) DO UPDATE SET
+                    room_id = excluded.room_id, asset_id = excluded.asset_id, rhino_guid = excluded.rhino_guid,
+                    x_mm = excluded.x_mm, y_mm = excluded.y_mm, z_mm = excluded.z_mm,
+                    rotation_degrees = excluded.rotation_degrees, scale = excluded.scale, locked = excluded.locked,
+                    min_x = excluded.min_x, max_x = excluded.max_x, min_y = excluded.min_y, max_y = excluded.max_y,
+                    min_z = excluded.min_z, max_z = excluded.max_z,
+                    metadata_json = excluded.metadata_json, updated_at = excluded.updated_at
+                """,
+                (item["instance_id"], scene_id, item["room_id"], item["asset_id"], item["rhino_guid"],
+                 pose["x_mm"], pose["y_mm"], pose["z_mm"], pose["rotation_degrees"], pose["scale"],
+                 int(item["locked"]), *bounds, _json(item["metadata"]), now, now),
+            )
+            row = connection.execute("SELECT id FROM instances WHERE instance_id = ?", (item["instance_id"],)).fetchone()
+            connection.execute("DELETE FROM instance_rtree WHERE instance_rowid = ?", (row["id"],))
+            connection.execute(
+                "INSERT INTO instance_rtree(instance_rowid, min_x, max_x, min_y, max_y, min_z, max_z) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)", (row["id"], *bounds))
+        for room_id in plan["remove_rooms"]:
+            connection.execute("DELETE FROM rooms WHERE scene_id = ? AND room_id = ?", (scene_id, room_id))
+        if not plan["differences"]:
+            return None
+        return self._record_revision(connection, scene_id, "sync_document", {
+            "document": plan["document"], "differences": plan["differences"], "before": plan["before"]})
+
+    def apply_document_plan(self, plan: dict[str, Any]) -> int:
+        """Save a plan: ledger rows, one revision holding every changed row as it was, and the document it came from.
+        Returns the scene's revision. Pending edits stay until document_saved() says the document has them."""
+        with self._connect() as connection:
+            row = connection.execute("SELECT revision FROM scenes WHERE scene_id = ?", (plan["scene_id"],)).fetchone()
+            if (int(row["revision"]) if row else 0) != plan["ledger_revision"]:
+                raise ValueError("The ledger changed while the document was being read; run sync_scene again.")
+            revision = self._apply_plan(connection, plan)
+            if revision is None:
+                revision = plan["ledger_revision"]
+            connection.execute(
+                """
+                INSERT INTO scene_documents(scene_id, document_key, document_name, synced_at, synced_revision, pending_json)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(scene_id) DO UPDATE SET document_key = excluded.document_key,
+                    document_name = excluded.document_name, synced_at = excluded.synced_at,
+                    synced_revision = excluded.synced_revision, pending_json = excluded.pending_json
+                """,
+                (plan["scene_id"], plan["document"]["key"], plan["document"]["name"], _utc_now(), revision,
+                 _json(plan["pending"])),
+            )
+        return revision
+
+    def find_scenes(self, document_key: str, guids: list[str]) -> set[str]:
+        """Scenes last read from this document, or linked to one of these Rhino objects."""
+        from .scene_document import as_guid
+        wanted = set(guids)
+        with self._connect() as connection:
+            found = {row["scene_id"] for row in connection.execute(
+                "SELECT scene_id FROM scene_documents WHERE document_key = ?", (document_key,))}
+            found.update(row["scene_id"] for row in connection.execute(
+                "SELECT scene_id, rhino_guid FROM instances WHERE rhino_guid IS NOT NULL") if as_guid(row["rhino_guid"]) in wanted)
+        return found
+
+    def document_saved(self, scene_id: str, document_key: str, document_name: str,
+                       rooms: list[str], instances: list[str]) -> None:
+        """The document now holds these ledger edits."""
+        with self._connect() as connection:
+            pending = self._pending(connection, scene_id)
+            for kind, ids in (("rooms", rooms), ("instances", instances)):
+                for item_id in ids:
+                    pending[kind].pop(item_id, None)
+            connection.execute(
+                "UPDATE scene_documents SET document_key = ?, document_name = ?, pending_json = ? WHERE scene_id = ?",
+                (document_key, document_name, _json(pending), scene_id),
+            )
 
     def _record_revision(
         self,

@@ -26,7 +26,7 @@ from almond_mcp.ghx_parser import GHParser, validate_capsule_manifest
 from almond_mcp.retrieval_store import AlmondStore
 from almond_mcp.manufacture import laser_cut, print_3d
 from almond_mcp.tool_params import AddToRhino, Guids, OutputDir, ReplaceEarlier, one_of
-from almond_mcp import asset_passport, asset_loads, block_drawing, bridge_client, clean_blocks, conditioning, drawing_style, exchange, paths, drafting, native_structure, structure_study, design_codes, model_store, structural_references, parametric_library, scene_audit
+from almond_mcp import asset_passport, asset_loads, block_drawing, bridge_client, clean_blocks, conditioning, drawing_style, exchange, paths, drafting, native_structure, structure_study, design_codes, model_store, structural_references, parametric_library, scene_audit, scene_document
 
 # ── Constants ────────────────────────────────────────────────────────────────
 
@@ -1427,11 +1427,14 @@ def get_retrieval_status() -> str:
 
 
 @mcp.tool()
-def create_design_scene(name: str, units: str = "mm") -> str:
+def create_design_scene(
+    name: Annotated[str, Field(description="Name of the house, apartment or layout.")],
+    units: Annotated[str, Field(description="Units the project is discussed in: mm, cm, m, in or ft. Tools always take mm.")] = "mm",
+) -> str:
     """
-    Creates a persistent scene handle for a house or interior generation.
-    Scene metadata remains local and is retrieved by ID instead of being
-    repeated in the model context.
+    Creates a scene: a lasting handle for the rooms and furniture of one
+    layout. The first room or placement saves it in the open Rhino document, so
+    the scene travels with the .3dm (sync_scene reads it back).
     """
     try:
         return json.dumps({
@@ -1443,8 +1446,10 @@ def create_design_scene(name: str, units: str = "mm") -> str:
 
 
 @mcp.tool(annotations=READ_ONLY)
-def get_design_scene(scene_id: str) -> str:
-    """Returns a token-efficient scene summary by stable handle."""
+def get_design_scene(
+    scene_id: Annotated[str, Field(description="Scene handle from create_design_scene or sync_scene.")],
+) -> str:
+    """Returns a short scene summary: name, number of rooms and instances, and the document it was last read from."""
     scene = retrieval_store.get_scene(scene_id)
     if not scene:
         return json.dumps({"status": "error", "message": f"Unknown scene_id: {scene_id}"})
@@ -1453,16 +1458,16 @@ def get_design_scene(scene_id: str) -> str:
 
 @mcp.tool()
 def upsert_design_room(
-    scene_id: str,
-    name: str,
-    bounds_mm: list[float],
-    room_id: str = "",
+    scene_id: Annotated[str, Field(description="Scene handle.")],
+    name: Annotated[str, Field(description="Room name, unique in the scene.")],
+    bounds_mm: Annotated[list[float], Field(description="[min_x, min_y, min_z, max_x, max_y, max_z] in world millimetres.")],
+    room_id: Annotated[str, Field(description="Room to change. Empty: the room with this name, or a new one.")] = "",
 ) -> str:
     """
-    Creates or updates a room in the local scene ledger.
-    bounds_mm is [min_x, min_y, min_z, max_x, max_y, max_z]. When room_id is
-    omitted, an existing room with the same name in the scene is updated
-    instead of creating a duplicate.
+    Creates or updates a room of the scene, as a box, in the ledger and in the
+    open Rhino document. A room drawn in Rhino and marked with define_room needs
+    no call: sync_scene and validate_scene_layout read it, and its geometry sets
+    the bounds of a scene room with the same name.
     """
     try:
         result = retrieval_store.upsert_room(
@@ -1471,6 +1476,11 @@ def upsert_design_room(
             bounds_mm=bounds_mm,
             room_id=room_id,
         )
+        state = retrieval_store.scene_state(scene_id)
+        room_id = result["room_id"]
+        result["document"] = _save_to_document(
+            scene_id, {**scene_document.scene_entry(state["name"], state["units"]),
+                       **scene_document.room_entry(state["rooms"][room_id])}, [], rooms=[room_id])
         return json.dumps({"status": "success", **result})
     except Exception as exc:
         return json.dumps({"status": "error", "message": str(exc)})
@@ -1478,25 +1488,28 @@ def upsert_design_room(
 
 @mcp.tool()
 def register_scene_instance(
-    scene_id: str,
-    asset_id: str,
-    x_mm: float,
-    y_mm: float,
-    z_mm: float | None = None,
-    rotation_degrees: float = 0,
-    scale: float = 1,
-    room_id: str = "",
-    instance_id: str = "",
-    locked: bool = False,
-    rhino_guid: str = "",
+    scene_id: Annotated[str, Field(description="Scene handle.")],
+    asset_id: Annotated[str, Field(description="Library asset the item is made of.")],
+    x_mm: Annotated[float, Field(description="World X of the asset's bottom centre.")],
+    y_mm: Annotated[float, Field(description="World Y of the asset's bottom centre.")],
+    z_mm: Annotated[float | None, Field(description="World Z of its underside. Empty: the floor of its room, else 0.")] = None,
+    rotation_degrees: Annotated[float, Field(description="Rotation about world Z, counter-clockwise.")] = 0,
+    scale: Annotated[float, Field(description="Uniform scale; 1 is true size.")] = 1,
+    room_id: Annotated[str, Field(description="Room it belongs to; validate_scene_layout reports it when it stands outside.")] = "",
+    instance_id: Annotated[str, Field(description="Instance to change. Empty: a new one.")] = "",
+    locked: Annotated[bool, Field(description="Marks an item that should stay where it is.")] = False,
+    rhino_guid: Annotated[str, Field(description="Rhino object this item already is, if any. Empty: a planned item.")] = "",
 ) -> str:
     """
-    Registers or moves an asset instance in millimetres without retransmitting
-    its full metadata. Returns a stable instance handle and scene revision.
-    When z_mm is omitted the instance stands on its room's floor (the room's
-    min_z), so rooms at storey elevation validate correctly.
+    Registers an item in the scene, or changes one. Without rhino_guid it is a
+    planned item: checked by validate_scene_layout and saved in the document, but
+    not drawn. place_generated_asset and place_clean_block register what they
+    place when given a scene_id, so they need no call here. This never moves
+    Rhino geometry: an item that has an object is where the object is.
     """
     try:
+        if rhino_guid.strip() and not scene_document.as_guid(rhino_guid.strip()):
+            raise ValueError(f"rhino_guid is not a Rhino object id: {rhino_guid}")
         result = retrieval_store.upsert_instance(
             scene_id=scene_id,
             asset_id=asset_id,
@@ -1508,52 +1521,276 @@ def register_scene_instance(
             room_id=room_id,
             instance_id=instance_id,
             locked=locked,
-            rhino_guid=rhino_guid,
+            rhino_guid=rhino_guid.strip(),
         )
+        result["document"] = _save_instance(scene_id, result["instance_id"])
         return json.dumps({"status": "success", **result})
     except Exception as exc:
         return json.dumps({"status": "error", "message": str(exc)})
 
 
 @mcp.tool()
-def remove_scene_instance(scene_id: str, instance_id: str) -> str:
+def remove_scene_instance(
+    scene_id: Annotated[str, Field(description="Scene handle.")],
+    instance_id: Annotated[str, Field(description="Instance to take out of the scene.")],
+) -> str:
     """
-    Removes an instance from the scene ledger (recorded as a revision delta).
-    The Rhino geometry, if any, is not touched.
+    Takes an item out of the scene (kept in a revision record). Its Rhino object
+    stays, tagged as belonging to no scene so that syncing does not add it again.
+    To delete furniture, delete the object in Rhino and call sync_scene.
     """
     try:
         result = retrieval_store.remove_instance(scene_id, instance_id)
+        result["document"] = _save_to_document(
+            scene_id, {f"planned:{instance_id}": ""}, instances=[instance_id],
+            stamps=[{"guid": g, "instance_id": instance_id, "tags": scene_document.UNTRACK} for g in result["rhino_guids"]])
         return json.dumps({"status": "success", **result})
     except Exception as exc:
         return json.dumps({"status": "error", "message": str(exc)})
 
 
 @mcp.tool()
-def remove_design_room(scene_id: str, room_id: str) -> str:
+def remove_design_room(
+    scene_id: Annotated[str, Field(description="Scene handle.")],
+    room_id: Annotated[str, Field(description="Room to remove.")],
+) -> str:
     """
-    Removes a room from the scene ledger. Instances that referenced it stay
-    in the scene, orphaned (re-home them with register_scene_instance).
+    Removes a room from the scene, in the ledger and the open document. Its
+    furniture stays, without a room. A room marked on Rhino objects comes back on
+    the next sync: clear it with define_room(remove=True) instead.
     """
     try:
         result = retrieval_store.remove_room(scene_id, room_id)
+        result["document"] = _save_to_document(scene_id, {f"room:{room_id}": ""}, [], rooms=[room_id])
         return json.dumps({"status": "success", **result})
     except Exception as exc:
         return json.dumps({"status": "error", "message": str(exc)})
 
 
-@mcp.tool(annotations=READ_ONLY)
-def validate_scene_layout(scene_id: str, detail_limit: int = 50) -> str:
+def _rhino_answers() -> bool:
+    return bridge_client.listening(BRIDGE_HOST, BRIDGE_PORT)
+
+
+def _read_open_document(guids=(), timeout: float = 60.0) -> dict:
+    """scene_document.read_document on the live bridge, failing at once when Rhino is closed."""
+    if not _rhino_answers():
+        raise scene_document.DocumentUnavailable("Rhino is not running, or the Almond bridge is not loaded in it")
+    return scene_document.read_document(_send_and_receive, guids, timeout)
+
+
+def _linked_guids(state: dict) -> list[str]:
+    return [guid for row in state["instances"].values() for guid in row["guids"]]
+
+
+def _save_to_document(scene_id: str, entries: dict, stamps: list[dict], *, rooms=(), instances=(),
+                      document_key: str = "") -> dict:
+    """Write scene record entries and object tags to the open document as one undo step. What cannot be written
+    stays marked in the ledger and goes out with the next sync_scene."""
+    later = "The ledger has the change; sync_scene writes it to the document."
+    if not _rhino_answers():
+        return {"saved": False, "reason": f"Rhino is not running. {later}"}
+    source = retrieval_store.scene_state(scene_id)
+    report_path = paths.exchange_dir() / f"scene_{uuid.uuid4().hex}.txt"
+    try:
+        script = scene_document.stamp_script(
+            scene_id, entries, stamps, str(report_path), document_key=document_key,
+            known_key=source["document_key"], bind=source["document_key"] is None and not source["legacy"])
+        reply = json.loads(_send_and_receive(
+            json.dumps({"type": "execute", "script": script}).encode("utf-8"), timeout=60.0))
+        if reply.get("status") != "success":
+            return {"saved": False, "reason": f"{reply.get('message') or 'Rhino refused the script.'} {later}"}
+        report = scene_document.parse_report(report_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, AttributeError) as exc:
+        return {"saved": False, "reason": f"Rhino could not be reached ({exc}). {later}"}
+    finally:
+        report_path.unlink(missing_ok=True)
+    if report["outcome"] != "saved":
+        last = f" (last one: {source['document_name']})" if source["document_name"] else ""
+        return {"saved": False, "document": report["document_name"],
+                "reason": f"The open document does not hold this scene{last}. {later}"}
+    missed = set(report["not_tagged"])
+    failed = {s.get("instance_id") for s in stamps if s["guid"] in missed}
+    retrieval_store.document_saved(scene_id, report["document_key"], report["document_name"], list(rooms),
+                                   [i for i in instances if i not in failed])
+    return {"saved": True, "document": report["document_name"],
+            **({"objects_not_found": sorted(missed)} if missed else {})}
+
+
+def _save_instance(scene_id: str, instance_id: str) -> dict:
+    """Write one ledger row to the document: tags on its objects, or a planned item in the scene record."""
+    state = retrieval_store.scene_state(scene_id)
+    row = state["instances"][instance_id]
+    entries = scene_document.scene_entry(state["name"], state["units"])
+    if row["room_id"] in state["rooms"]:
+        entries.update(scene_document.room_entry(state["rooms"][row["room_id"]]))
+    entries.update({f"planned:{instance_id}": ""} if row["guids"] else scene_document.planned_entry(row))
+    stamps = [{"guid": guid, "instance_id": instance_id,
+               "tags": {**scene_document.instance_tags(scene_id, row), "instance_guid": "@self"}} for guid in row["guids"]]
+    return _save_to_document(scene_id, entries, stamps, rooms=[row["room_id"]], instances=[instance_id])
+
+
+def _placement_scene(scene_id: str, room_id: str) -> dict | None:
+    """The ledger state a placement registers into (None without a scene_id). ValueError says why it cannot."""
+    if not scene_id:
+        if room_id:
+            raise ValueError("room_id needs the scene_id it belongs to.")
+        return None
+    state = retrieval_store.scene_state(scene_id)
+    if not state["exists"]:
+        raise ValueError(f"Unknown scene_id: {scene_id} (create_design_scene, or sync_scene for one kept in the document)")
+    if room_id and room_id not in state["rooms"]:
+        raise ValueError("room_id does not belong to the scene.")
+    document = _read_open_document(_linked_guids(state))
+    if scene_document.holds(state, document) is False:
+        raise ValueError(f"The open document ({document['name']}) does not hold scene {scene_id}, which is kept in "
+                         f"{state['document_name']}. Open that document, or place without scene_id.")
+    return {**state, "open_document": document}
+
+
+def _new_row(state: dict, asset_id: str, room_id: str, locked: bool, pose: dict) -> tuple[dict, dict]:
+    """(ledger row to be, scene record entries) for a placement into a scene."""
+    row = {"instance_id": f"instance_{uuid.uuid4().hex[:12]}", "asset_id": asset_id, "room_id": room_id or None,
+           "locked": locked, "pose": pose}
+    entries = scene_document.scene_entry(state["name"], state["units"])
+    if room_id:
+        entries.update(scene_document.room_entry(state["rooms"][room_id]))
+    return row, entries
+
+
+def _register_placement(state: dict, row: dict, guids: list[str]) -> dict:
+    """Ledger row for objects Rhino just placed and tagged."""
+    pose, document = row["pose"], state["open_document"]
+    result = retrieval_store.upsert_instance(
+        scene_id=state["scene_id"], asset_id=row["asset_id"], room_id=row["room_id"] or "", locked=row["locked"],
+        instance_id=row["instance_id"], rhino_guid=guids[0], metadata={"document": {"guids": guids}}, **pose)
+    retrieval_store.document_saved(state["scene_id"], document["document_key"], document["name"], [row["room_id"]],
+                                   [row["instance_id"]])
+    return {"scene_id": state["scene_id"], "instance_id": row["instance_id"], "revision": result["revision"],
+            "next_step": "validate_scene_layout"}
+
+
+def _sync_report(plan: dict, detail_limit: int) -> dict:
+    counts: dict[str, int] = {}
+    for item in plan["differences"]:
+        counts[item["change"]] = counts.get(item["change"], 0) + 1
+    limit = max(1, min(int(detail_limit), 500))
+    return {
+        "scene_id": plan["scene_id"], "document": plan["document"]["name"], "document_units": plan["document"]["units"],
+        "differences": plan["differences"][:limit], "difference_counts": counts,
+        **({"omitted_differences": len(plan["differences"]) - limit} if len(plan["differences"]) > limit else {}),
+        **({"planned_instances": plan["planned"]} if plan["planned"] else {}),
+        **({"hidden_instances": plan["hidden"]} if plan["hidden"] else {}),
+        **({"not_tracked_guids": plan["not_tracked"][:limit]} if plan["not_tracked"] else {}),
+        **({"notes": plan["notes"]} if plan["notes"] else {}),
+    }
+
+
+@mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False})
+def sync_scene(
+    scene_id: Annotated[str, Field(description="Scene to update. Empty: the scene kept in the open document; a document "
+                                               "with placed furniture but no scene gets a new one.")] = "",
+    dry_run: Annotated[bool, Field(description="Only list the differences; change neither the ledger nor the document.")] = False,
+    detail_limit: Annotated[int, Field(description="Most differences to list (1-500); the counts are always complete.")] = 50,
+) -> dict:
     """
-    Runs local R-tree broad-phase collision and room-containment checks.
-    Only compact violations are returned; geometry remains in Rhino.
+    Makes the scene ledger match the open Rhino document, after furniture was
+    moved, copied, deleted or pasted there, or a .3dm arrived from another
+    computer. Position, rotation and scale are read from the objects. Planned
+    items without a Rhino object are kept. Also saves the scene's rooms and
+    planned items in the document and tags its furniture, as one undo step;
+    geometry is never changed. Changed ledger rows are kept in a revision.
     """
     try:
-        return json.dumps({
-            "status": "success",
-            **retrieval_store.validate_scene(scene_id, limit=detail_limit),
-        })
+        scene_id = scene_id.strip()
+        if scene_id:
+            state = retrieval_store.scene_state(scene_id)
+            document = _read_open_document(_linked_guids(state))
+        else:
+            document = _read_open_document()
+            found = scene_document.scenes_in(document) or retrieval_store.find_scenes(
+                document["document_key"], [o["id"] for o in document["objects"]])
+            if len(found) > 1:
+                return {"status": "error", "scene_ids": sorted(found), "document": document["name"],
+                        "message": "This document holds several scenes; pass one scene_id."}
+            if not found and not any(o["tags"].get("asset_id") for o in document["objects"]):
+                return {"status": "error", "document": document["name"],
+                        "message": "The open document holds no Almond scene and no placed library object."}
+            scene_id = next(iter(found), "")
+            state = retrieval_store.scene_state(scene_id or f"scene_{uuid.uuid4().hex[:12]}")
+            if state["exists"]:
+                document = _read_open_document(_linked_guids(state))
+        there = scene_document.holds(state, document)
+        if not state["exists"] and scene_id and not there:
+            return {"status": "error", "message": f"Unknown scene_id: {scene_id} (not in the ledger, nor in {document['name']})."}
+        if there is False:
+            return {"status": "error", "document": document["name"], "message":
+                    f"The open document holds nothing of this scene, which was last read from {state['document_name']}. "
+                    "Nothing was changed. Open that document, or create a scene for this one."}
+        plan = scene_document.plan_sync(state, document, retrieval_store.get_asset)
+        report = {"status": "success", "dry_run": dry_run, "in_sync": not plan["differences"], **_sync_report(plan, detail_limit)}
+        if dry_run:
+            return {**report, "scene_id": report["scene_id"] if scene_id else None,
+                    "document_updates": len(plan["entries"]) + len(plan["stamps"]),
+                    **({"would_create_scene": plan["create_scene"]["name"]} if plan["create_scene"] else {})}
+        report["revision"] = retrieval_store.apply_document_plan(plan)
+        if plan["entries"] or plan["stamps"]:
+            report["saved_to_document"] = _save_to_document(
+                state["scene_id"], plan["entries"], plan["stamps"], rooms=plan["pending"]["rooms"],
+                instances=plan["pending"]["instances"], document_key=document["document_key"])
+        return report
+    except (scene_document.DocumentUnavailable, ValueError, KeyError) as exc:
+        return {"status": "error", "message": str(exc).strip("'")}
+
+
+@mcp.tool(annotations=READ_ONLY)
+def validate_scene_layout(
+    scene_id: Annotated[str, Field(description="Scene handle from create_design_scene or sync_scene.")],
+    detail_limit: Annotated[int, Field(description="Most collisions and most outside-room items to list (1-500).")] = 50,
+) -> str:
+    """
+    Checks a scene for overlapping furniture and items outside their room
+    (bounding boxes, rooms as boxes). When Rhino is open with the scene's
+    document, the furniture is checked where it stands now, without saving
+    anything; otherwise the stored ledger is checked. "checked" says which
+    ("open_document" or "ledger_only"), with the reason, and whether the ledger
+    matches the document. sync_scene saves what differs.
+    """
+    try:
+        state = retrieval_store.scene_state(scene_id)
+        if not state["exists"]:
+            raise KeyError(f"Unknown scene_id: {scene_id}. sync_scene loads a scene kept in the open document.")
+        plan = None
+        try:
+            document = _read_open_document(_linked_guids(state), timeout=30.0)
+            there = scene_document.holds(state, document)
+            plan = scene_document.plan_sync(state, document, retrieval_store.get_asset) if there is not False else None
+            # Never saved to a document: take this one for its document only if registered items stand in it.
+            if there is None and not any(d["change"] == "linked" and "from" not in d for d in plan["differences"]):
+                plan = None
+            if plan is None:
+                reason = f"The open document ({document['name']}) does not hold this scene"
+                reason += "." if state["document_key"] else " yet; sync_scene links the two."
+        except scene_document.DocumentUnavailable as exc:
+            reason = f"The open document was not read: {exc}."
+        result = retrieval_store.validate_scene(scene_id, limit=detail_limit, plan=plan)
+        if plan:
+            report = _sync_report(plan, detail_limit)
+            differ = bool(plan["differences"])
+            result.update(
+                checked="open_document", document=report["document"], ledger_matches_document=not differ,
+                **({"ledger_differences": report["difference_counts"],
+                    "next_step": "sync_scene saves these differences to the ledger."} if differ else {}),
+                **{k: report[k] for k in ("planned_instances", "hidden_instances", "not_tracked_guids", "notes") if k in report})
+        else:
+            linked = bool(_linked_guids(state)) or state["legacy"]
+            result.update(checked="ledger_only", reason=reason, ledger_matches_document=None,
+                          document=state["document_name"], synced_at=state["synced_at"])
+            if linked:
+                result["warning"] = ("This is the layout as last recorded, not as drawn: furniture moved, copied or deleted in "
+                                     "Rhino since then is not in it.")
+        return json.dumps({"status": "success", **result})
     except Exception as exc:
-        return json.dumps({"status": "error", "message": str(exc)})
+        return json.dumps({"status": "error", "message": str(exc).strip("'\"")})
 
 
 def _scene_inventory(guids: list[str]) -> dict:
@@ -1569,7 +1806,10 @@ def _scene_inventory(guids: list[str]) -> dict:
 
 
 @mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False})
-def capture_scene_metadata_snapshot(name: str, guids: list[str]) -> dict:
+def capture_scene_metadata_snapshot(
+    name: Annotated[str, Field(description="Name of the baseline, 1-200 characters.")],
+    guids: Annotated[list[str], Field(description="The 1-500 Rhino objects to record.")],
+) -> dict:
     """Explicitly record 1-500 Rhino objects as an immutable local baseline.
 
     Reads hidden/locked objects too. Stores bounds and quantities in mm, Almond
@@ -1586,13 +1826,17 @@ def capture_scene_metadata_snapshot(name: str, guids: list[str]) -> dict:
 
 
 @mcp.tool(annotations={"readOnlyHint": True, "openWorldHint": False})
-def audit_scene_metadata(snapshot_id: str, absolute_mm: float = 0.1,
-                         relative: float = 1e-6, detail_limit: int = 100) -> dict:
+def audit_scene_metadata(
+    snapshot_id: Annotated[str, Field(description="Baseline from capture_scene_metadata_snapshot.")],
+    absolute_mm: Annotated[float, Field(description="Length difference still treated as unchanged.")] = 0.1,
+    relative: Annotated[float, Field(description="Difference relative to object size still treated as unchanged.")] = 1e-6,
+    detail_limit: Annotated[int, Field(description="Most changed objects to list (1-500); counts are always complete.")] = 100,
+) -> dict:
     """Read-only comparison of the current Rhino document with a recorded snapshot.
 
     Reports deleted/moved/resized objects, block transforms/definition changes,
-    changed Almond user text and geometric quantities. Never refreshes the
-    baseline, repairs metadata, selects objects or changes their appearance.
+    changed Almond user text and geometric quantities. Tags the scene ledger
+    adds later are not reported as changes. Never refreshes the baseline, repairs metadata, selects objects or changes their appearance.
     A unit conversion is compared physically in mm; native CRC/linear transform
     checks are skipped across different unit systems and reported as limited
     coverage. A different document is an error, not a deletion verdict.
@@ -1611,7 +1855,10 @@ def audit_scene_metadata(snapshot_id: str, absolute_mm: float = 0.1,
 
 
 @mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False})
-def show_scene_metadata_issues(snapshot_id: str = "", clear: bool = False) -> dict:
+def show_scene_metadata_issues(
+    snapshot_id: Annotated[str, Field(description="Baseline to audit and show; not needed with clear.")] = "",
+    clear: Annotated[bool, Field(description="Remove the boxes instead of showing them.")] = False,
+) -> dict:
     """Show temporary warning boxes/labels for a fresh audit, or clear them.
 
     Does not bake geometry, change attributes, alter selection or repair data.
@@ -3409,10 +3656,13 @@ def export_structural_report(path: str = "", limit: int = 50) -> str:
 def _restore_and_place_script(contract: dict, materials: dict[str, dict],
                               x_mm: float, y_mm: float, z_mm: float,
                               rotation_degrees: float, layer: str,
-                              weld_mesh: bool = False) -> str:
+                              weld_mesh: bool = False, scene_cs: str = "") -> str:
     """C# run after a GLB import: optionally weld the meshes for clean Make2D,
     restore metadata, correct the colour drift, collapse duplicate materials,
-    then place per the contract anchor."""
+    then place per the contract anchor. scene_cs (scene_document.placement_cs)
+    tags the placed meshes as a scene item."""
+    reference = scene_document.reference_cs("imported.Select(o => o.Id).ToList()", {
+        "x_mm": x_mm, "y_mm": y_mm, "z_mm": z_mm, "rotation_degrees": rotation_degrees, "scale": 1.0})
     lib_rows = []
     for material_id, material in materials.items():
         r, g, b = (int(v) for v in material["base_color"])
@@ -3568,6 +3818,10 @@ public class Script
         xform = xform * scale;
         foreach (var o in imported) doc.Objects.Transform(o.Id, xform, true);
 
+        // a loose mesh keeps no transform of its own: leave what is needed to read it back
+        {reference}
+        {scene_cs}
+
         // 5. measure what actually landed, for the contract dimension check
         var after = BoundingBox.Empty;
         foreach (var o in imported)
@@ -3613,7 +3867,7 @@ public class Script
         return new List<Guid>();
     }}
 }}
-"""
+{scene_document.HELPER_CS}"""
 
 
 @mcp.tool()
@@ -3796,7 +4050,7 @@ def _read_guid_lines(path: Path) -> list[str]:
 
 
 def _receive_contract(contract: dict, x_mm: float, y_mm: float, z_mm: float,
-                      rotation_degrees: float, layer: str, weld_mesh: bool = False) -> dict:
+                      rotation_degrees: float, layer: str, weld_mesh: bool = False, scene_cs: str = "") -> dict:
     """Import a loaded contract's GLB into Rhino, restore materials and
     metadata, place it per the contract anchor, and report the dimension
     check. Shared by import_asset_contract and place_generated_asset."""
@@ -3860,7 +4114,7 @@ public class Script
     unknown = sorted(mid for mid, spec in library.items() if not spec)
 
     script = _restore_and_place_script(contract, known, x_mm, y_mm, z_mm,
-                                       rotation_degrees, layer, weld_mesh=weld_mesh)
+                                       rotation_degrees, layer, weld_mesh=weld_mesh, scene_cs=scene_cs)
     try:
         restore = json.loads(_send_and_receive(
             json.dumps({"type": "execute", "script": script}).encode("utf-8"),
@@ -3899,30 +4153,25 @@ public class Script
 
 @mcp.tool()
 def place_generated_asset(
-    asset_id: str,
-    x_mm: float = 0,
-    y_mm: float = 0,
-    z_mm: float = 0,
-    rotation_degrees: float = 0,
-    layer: str = "ALMOND-GEN",
-    weld_mesh: bool = True,
+    asset_id: Annotated[str, Field(description="Library asset, e.g. gen-park-bench-1 (search_generated_assets).")],
+    x_mm: Annotated[float, Field(description="World X of the asset's bottom centre.")] = 0,
+    y_mm: Annotated[float, Field(description="World Y of the asset's bottom centre.")] = 0,
+    z_mm: Annotated[float, Field(description="World Z of its underside.")] = 0,
+    rotation_degrees: Annotated[float, Field(description="Rotation about world Z, counter-clockwise.")] = 0,
+    layer: Annotated[str, Field(description="Layer for the meshes, created if absent.")] = "ALMOND-GEN",
+    weld_mesh: Annotated[bool, Field(description="Weld the mesh and drop its unused texture coordinates, so Make2D draws "
+                                                "outlines instead of texture seams. The shape is unchanged.")] = True,
+    scene_id: Annotated[str, Field(description="Scene to register the item in, so validate_scene_layout checks it.")] = "",
+    room_id: Annotated[str, Field(description="Room of that scene the item belongs to.")] = "",
+    locked: Annotated[bool, Field(description="With scene_id: marks an item that should stay where it is.")] = False,
 ) -> str:
     """
-    Imports a generated-library asset into the open Rhino document and places
-    it at a point (contract anchor = bottom centre, mm), restoring its Almond
-    material and almond:* metadata and verifying the landed size against the
-    contract. Use search_generated_assets to choose an asset_id; afterwards
-    call register_scene_instance so the scene ledger and layout validation
-    know about it. For drawings, place_clean_block gives native, Make2D-clean
+    Places a generated-library asset in the open Rhino document at a point
+    (anchor = bottom centre, mm). Restores its Almond material and almond:*
+    metadata and checks the landed size against the contract. Use search_generated_assets to choose an asset_id. With a
+    scene_id the item is registered in that scene and its document in the same
+    step. For drawings, place_clean_block gives native, Make2D-clean
     geometry for the assets whose fitted plan passes its gates.
-
-    Args:
-        asset_id: e.g. "gen-park-bench-1".
-        x_mm, y_mm, z_mm: placement point in millimetres.
-        rotation_degrees: rotation about world Z.
-        layer: destination layer, created if absent.
-        weld_mesh: weld the mesh and drop its (unused) texture coordinates so
-            Make2D draws outlines, not texture seams. Shape is unchanged.
     """
     asset = generated_asset_indexer.get(asset_id)
     if not asset:
@@ -3938,10 +4187,16 @@ def place_generated_asset(
         # First placement on a PyPI install downloads the GLB + contract (sha256-verified).
         contract_path = model_store.ensure_generated_files(asset, GENERATED_LIBRARY_DIR)["contract"]
         contract = exchange.load_contract(contract_path)
+        scene = _placement_scene(scene_id.strip(), room_id.strip())
     except Exception as exc:
         return json.dumps({"status": "error", "message": str(exc)})
+    scene_cs = ""
+    if scene:
+        row, entries = _new_row(scene, asset_id, room_id.strip(), locked, {
+            "x_mm": x_mm, "y_mm": y_mm, "z_mm": z_mm, "rotation_degrees": rotation_degrees, "scale": 1.0})
+        scene_cs = scene_document.placement_cs("imported.Select(o => o.Id).ToList()", scene["scene_id"], row, entries)
     result = _receive_contract(contract, x_mm, y_mm, z_mm, rotation_degrees, layer,
-                               weld_mesh=weld_mesh)
+                               weld_mesh=weld_mesh, scene_cs=scene_cs)
     if result.get("status") == "success":
         result.update({
             "library_id": "generated_assets",
@@ -3949,8 +4204,9 @@ def place_generated_asset(
             "dimensions_mm": asset.get("dimensions_mm"),
             "clearance_mm": (asset.get("spatial") or {}).get("clearance_mm"),
             "render_material_id": asset.get("render_material_id"),
-            "next_step": "register_scene_instance(scene_id, asset_id=..., x, y, rotation) "
-                         "so validate_scene_layout can see this placement.",
+            **(_register_placement(scene, row, result["imported_guids"]) if scene else {
+                "next_step": "sync_scene adds this placement to the document's scene for validate_scene_layout "
+                             "(or place with a scene_id)."}),
         })
     return json.dumps(result)
 
@@ -4118,18 +4374,20 @@ def prepare_3d_print(
 
 @mcp.tool()
 def place_clean_block(
-    asset_id: str,
-    x_mm: float = 0,
-    y_mm: float = 0,
-    z_mm: float = 0,
-    rotation_degrees: float = 0,
-    layer: str = "ALMOND-BLOCKS",
+    asset_id: Annotated[str, Field(description="Library asset, e.g. gen-dining-table-rect-1.")],
+    x_mm: Annotated[float, Field(description="World X of the asset's bottom centre.")] = 0,
+    y_mm: Annotated[float, Field(description="World Y of the asset's bottom centre.")] = 0,
+    z_mm: Annotated[float, Field(description="World Z of its underside.")] = 0,
+    rotation_degrees: Annotated[float, Field(description="Rotation about world Z, counter-clockwise.")] = 0,
+    layer: Annotated[str, Field(description="Layer for the block instance, created if absent.")] = "ALMOND-BLOCKS",
+    scene_id: Annotated[str, Field(description="Scene to register the item in, so validate_scene_layout checks it.")] = "",
+    room_id: Annotated[str, Field(description="Room of that scene the item belongs to.")] = "",
+    locked: Annotated[bool, Field(description="With scene_id: marks an item that should stay where it is.")] = False,
 ) -> str:
     """
     Places a generated-library asset as a native Rhino block instead of its
-    mesh: one closed box or cylinder polysurface per part (top, legs, rails,
-    slats, carcass boards...),
-    repeated parts as one nested block, parts on shared ALMOND-PARTS::<role>
+    mesh. One closed box or cylinder polysurface per part (top, legs, rails,
+    slats, carcass boards...), repeated parts as one nested block, parts on shared ALMOND-PARTS::<role>
     layers with lineweights, insertion point at the bottom centre, almond:*
     metadata and the passport on the instance. Make2D then gives a handful of
     clean lines instead of hundreds of mesh fragments.
@@ -4138,13 +4396,8 @@ def place_clean_block(
     max <= 25 mm from the source mesh) can be placed this way; the error lists
     the eligible ids. Others: use place_generated_asset (which welds the mesh).
     The block definition is reused when it is already in the document.
-    Afterwards call register_scene_instance like any placement.
-
-    Args:
-        asset_id: e.g. "gen-dining-table-rect-1".
-        x_mm, y_mm, z_mm: insertion point in millimetres (bottom centre).
-        rotation_degrees: rotation about world Z.
-        layer: layer for the block instance, created if absent.
+    With a scene_id the item is registered in that scene and its document in the
+    same step.
     """
     asset = generated_asset_indexer.get(asset_id)
     if not asset:
@@ -4173,6 +4426,15 @@ def place_clean_block(
         return json.dumps({"status": "error",
                            "message": f"The clean-block plan for {asset_id} was fitted to a different GLB; "
                                       "rebuild it with python tools/build_clean_blocks.py."})
+    try:
+        scene = _placement_scene(scene_id.strip(), room_id.strip())
+    except (ValueError, scene_document.DocumentUnavailable) as exc:
+        return json.dumps({"status": "error", "message": str(exc)})
+    scene_cs = ""
+    if scene:
+        row, entries = _new_row(scene, asset_id, room_id.strip(), locked, {
+            "x_mm": x_mm, "y_mm": y_mm, "z_mm": z_mm, "rotation_degrees": rotation_degrees, "scale": 1.0})
+        scene_cs = scene_document.placement_cs("new[] { id }", scene["scene_id"], row, entries)
     material_id = next((row["material_id"] for row in contract.get("materials", []) if row.get("material_id")), "")
     material = material_library.get(material_id) if material_id else None
     report_path = Path(tempfile.gettempdir()) / "almond_clean_block_report.json"
@@ -4182,7 +4444,7 @@ def place_clean_block(
             plan, x_mm=x_mm, y_mm=y_mm, z_mm=z_mm, rotation_degrees=rotation_degrees, layer=layer,
             report_path=str(report_path), material=material,
             material_name=exchange.material_name(material_id) if material else "",
-            passport=contract.get("passport"),
+            passport=contract.get("passport"), scene_cs=scene_cs,
             cage_path=str(paths.rhino_readable(library_root / plan["cage_file"])) if plan.get("cage_file") else "")
         result = json.loads(_send_and_receive(
             json.dumps({"type": "execute", "script": script}).encode("utf-8"), timeout=120.0))
@@ -4215,9 +4477,9 @@ def place_clean_block(
         "dimension_check": exchange.dimension_report(contract, report),
         "layer": layer,
         "part_layers": f"{clean_blocks.PART_LAYER_ROOT}::<role>",
-        "next_step": "register_scene_instance(scene_id, asset_id=..., x, y, rotation) "
-                     "so validate_scene_layout can see this placement; draw_clean_block "
-                     "for its plan and elevations.",
+        **(_register_placement(scene, row, [report["instance"]]) if scene else {
+            "next_step": "sync_scene adds this placement to the document's scene for validate_scene_layout (or "
+                         "place with a scene_id); draw_clean_block for its plan and elevations."}),
     })
 
 

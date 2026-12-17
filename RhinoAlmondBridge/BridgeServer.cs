@@ -25,6 +25,7 @@ namespace RhinoAlmondBridge
     ///   {"type": "export_glb", "guids": [...], "output_path": "..."}
     ///   {"type": "place_furniture", "asset_id": "...", "file_path": "...", ...}
     ///   {"type": "place_drawing_asset", "asset_id": "...", "file_path": "...", ...}
+    ///   {"type": "scene_state", "guids": [...]}  (read-only: tagged objects, rooms and the scene record)
     ///   {"type": "import_hatch_patterns", "file_path": "..."}
     ///   {"type": "apply_drawing_style", "recipe_id": "...", "layers": [...]}
     /// Runs on a background thread, marshals execution to Rhino UI thread.
@@ -332,6 +333,9 @@ namespace RhinoAlmondBridge
 
                     case "scene_inventory":
                         return SceneMetadata.Inventory(jobj);
+
+                    case "scene_state":
+                        return SceneState.Handle(jobj);
 
                     case "scene_audit_overlay":
                         return SceneMetadata.Overlay(jobj);

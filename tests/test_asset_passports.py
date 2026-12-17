@@ -217,7 +217,7 @@ def test_placement_scripts_return_no_guids_and_clean_up_import_layers(asset, tmp
     assert result["imported_guids"] == object_ids
     import_script, restore_script = scripts
     for script in scripts:
-        run_body = script[script.index("public static List<Guid> Run"):]
+        run_body = script[script.index("public static List<Guid> Run"):].partition("public static class AlmondScene")[0]
         returns = [line.strip() for line in run_body.splitlines() if line.strip().startswith("return ")]
         assert returns and all(r == "return new List<Guid>();" for r in returns), returns
     assert str(tmp_path) in import_script
