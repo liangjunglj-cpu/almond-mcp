@@ -17,6 +17,9 @@ identity `c337dbb8-394a-4593-9c2b-a3d7cfc91893` is unchanged. Build mechanics ar
 | Environment: climate, daylight, radiation, thermal, comfort, rooms, code packs | **(BETA)** | No real-EPW test in CI, no ASHRAE 140 / BESTEST thermal benchmark, no reference-engine daylight comparison yet |
 | Generated model library (144 models) | stable | Source register 0 errors; release verifier checks every model, image and script |
 
+The environment evidence was extended after this release: see "Validation" in `docs/environmental-analysis.md`. The
+label stays (BETA), because the BESTEST cooling results are partly outside the range.
+
 The shell-roof α_cr difference against OpenSees recorded in the GH stress test (−17 %) is an under-meshed
 OpenSees reference. *Corrected for 0.9:* this note first said that 16× refinement brings OpenSees "to −1.3 %
 of Almond" and that Almond is exact at ×4 and conservative. Measured against a mesh-free reference, OpenSees

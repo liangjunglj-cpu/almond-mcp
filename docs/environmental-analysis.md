@@ -148,7 +148,8 @@ sky, a uniform sky, and the 15 CIE general standard skies (ISO 15469).
 five-phase):
 
 * direct sky coefficients: every patch is sampled with stratified shadow rays through clear glazing
-  (Fresnel angular transmittance of a single-pane equivalent, n = 1.52);
+  (Fresnel angular transmittance of a single-pane equivalent, n = 1.52), and the ground half with an even
+  lattice of 36 to 96 directions;
 * interreflections: an irradiance-cache radiosity solve. Sensors' eye rays find the surface cells
   they see, those cells' rays find the next ones (one level per bounce), every cell gets
   deterministic direct sky coefficients, and E = Dc + F·ρ·E is iterated. Sensors gather from
@@ -339,7 +340,9 @@ The steps follow the order a comfort course works in, with Almond's own layout a
   the cases through the warmest and coldest week. Kept cases live in the panel's browser storage. The runs
   themselves stay in the runs folder.
 
-## Validation (tests/test_environment.py)
+## Validation
+
+In `tests/test_environment.py`, `test_daylight_reference.py`, `test_bestest.py` and `test_real_epw.py`.
 
 | Check | Reference | Result |
 | --- | --- | --- |
@@ -351,10 +354,92 @@ The steps follow the order a comfort course works in, with Almond's own layout a
 | Interreflection cache solve | unbiased path tracer, 2,048–4,096 paths/sensor | +2 to +5 % mean, medium quality |
 | Open horizontal sensor, annual | Σ GHI of the file | ±3 % |
 | Sky matrix | reproduces the file's DHI each hour | 1e-9 |
+| Vertical plane, open sky, five azimuths | uniform 1/2; CIE overcast 3(π/2 + 4/3)/7π = 0.396 | ±1 % (measured +0.6 %) |
+| Sky component of three side windows on a desk | uniform: closed-form configuration factor; CIE overcast: quadrature checked against it | ±2 % (measured ≤ 0.8 %) |
+| Ground half of a vertical plane, every azimuth | π/2 | ±8 / 6 / 3 % (draft / medium / high) |
+| Sun, sky and ground on the faces of a free-standing box | sum without rays | ±2 % |
+| Real EPW (Denver TMY3) | published weather summary (BESTEST update, table A1-1) | temperatures ±0.05 K, degree days ±1, radiation ±0.3 % |
+| Hand-made EPW in the TMY3 layout | statistics known by hand | exact |
 | PMV, 8 cases | ISO 7730 algorithm (pythermalcomfort) | ±0.01 |
 | Adaptive EN 16798 / ASHRAE 55 | standard formulas | exact |
 | 5R1C steady state | conductance network by hand | 1e-4 |
+| 5R1C step and daily swing, light and heavy | exp(−t/τ) and the complex response of the network | step: the one-hour time-step error; swing ±1 % |
+| ASHRAE 140 / BESTEST 600, 900, 600FF, 900FF | published ranges | **partly outside: see below** |
 | BVH ray casting | brute force | identical hits |
+
+### Thermal benchmark: ASHRAE 140 / BESTEST (2026-12-17)
+
+An 8 × 6 × 2.7 m room with 12 m² of unshaded south glass in Denver: case 600 is light, 900 heavy, FF has no heating
+or cooling. Specification and weather summary: Neymark, Judkoff et al., ANL-20/26 (2020),
+[doi 10.2172/1643690](https://doi.org/10.2172/1643690). Ranges: ANSI/ASHRAE Addendum b to Standard 140-2020 for
+annual loads; for the rest, the lowest and highest of the six example programs in annex B8 of Standard 140-2020,
+which is informative, not a limit. The inputs were fixed before the results were seen (`tests/bestest.py`), and
+nothing was tuned.
+
+| Quantity | Case | Almond | Range | |
+| --- | --- | --- | --- | --- |
+| Heating, MWh | 600 | 4.39 | 3.75–4.98 | inside |
+| | 900 | 2.23 | 1.04–2.28 | inside, near the top |
+| Cooling, MWh | 600 | **7.41** | 5.00–6.83 | 8 % above the top |
+| | 900 | **4.60** | 2.35–2.60 | 77 % above the top |
+| Peak heating, kW | 600 | 3.17 | 3.02–3.36 | inside |
+| | 900 | **2.85** | 2.44–2.78 | 3 % above |
+| Peak cooling, kW | 600 | 6.34 | 5.42–6.48 | inside |
+| | 900 | **4.39** | 2.56–3.38 | 30 % above |
+| Free-floating maximum, °C | 600FF | **70.6** | 62.4–68.4 | 2.2 K above |
+| | 900FF | **51.3** | 43.3–46.0 | 5.3 K above |
+| Free-floating minimum, °C | 600FF | −11.9 | −13.8 to −9.9 | inside |
+| | 900FF | **−3.5** | 0.6–2.2 | 4.1 K below |
+| Free-floating mean, °C | 600FF | **27.3** | 24.3–26.1 | 1.2 K above |
+| | 900FF | **27.3** | 24.5–25.7 | 1.6 K above |
+| Solar on the walls, kWh/m² | N, E, S, W | 426, 1047, 1380, 963 | 399–477, 1017–1068, 1291–1387, 903–997 | inside |
+| Solar on the roof, kWh/m² | | **1680** | 1663–1670 | 0.6 % above |
+
+**How to read it.** Heating need is usable. **Cooling need and overheating are too high, and much too high in heavy
+buildings with a lot of sun**: from case 600 to 900 Almond's cooling falls by 38 %, the example programs' by about
+58 %. Use cooling figures to rank options, not as loads. The sign of the mass effect is right.
+
+**What drives it** (trial runs, none of them adopted):
+
+- *Window U.* With 2.91 W/m²K (Almond's own EN 673 value for this glass) instead of the specified 2.10: cooling 7.05 and
+  4.20 MWh, heating 4.99 and 2.78 (both then leave their range, 600 by 0.01).
+- *Glass at an angle.* ISO 13790 multiplies g by a constant 0.9; with an angle-dependent factor each hour, cooling is
+  7.10 and 4.26.
+- *Heat capacity.* κ follows EN ISO 13786 with the surface resistance included, while the 5R1C network has its own
+  surface conductances in series with the mass, so the film may be counted twice. Without it, C_m of case 900 goes from
+  7.2 to 12.6 MJ/K (14.8 in the specification, all layers) and its cooling to 3.70 MWh. The standards' text was not at
+  hand to settle which reading is right, so the engine was left as it is. **Open question.**
+- *Sky radiation from windows.* The sky-loss term is applied to opaque surfaces only. On the windows too, it would lower
+  cooling by 0.1 MWh and raise heating by 0.1 MWh. **Open question**, for the same reason.
+
+No combination tried brings case 900 cooling inside the range. For comparison, the 5R1C model of the LBNL Modelica
+Buildings library reports 5.80 MWh (600) and 2.28 MWh (900) with inputs set for BESTEST: all the capacity of the layers, a window
+U of 3.1, an angle-dependent g and a lower surface conductance. So the method can come close; Almond's general inputs do not.
+
+**Bug found on the way and fixed.** The ground half of a wall's view was sampled with 12 uneven directions shared by all
+surfaces. In this model the south wall got 35 % too much ground-reflected light and the north wall 33 % too little
+(total solar +4 % and −13 %), east and west changed rank, and case 600 cooling read 7.78 instead of 7.41 MWh. The same
+sampling, with 12 to 48 directions, served daylight and façade radiation. Indoor daylight factors moved by under 1 %;
+**façade radiation and thermal results from 0.8.x and earlier change.**
+
+The weather file is not shipped: the test downloads it and checks its SHA-256, or is skipped (`tests/weather_files.py`;
+`ALMOND_TEST_REQUIRE_WEATHER=1` makes a missing file a failure). The results outside a range are strict expected
+failures, so the suite reports it if one moves inside.
+
+### Daylight: what a Radiance comparison would need
+
+The sky component now has closed-form references, but there is **no comparison with a reference engine**, and the
+interreflected part rests on our own path tracer and the split-flux formula. Radiance is not installed here. It would take:
+a Radiance install (`oconv`, `gensky`, `rtrace`, `rcontrib`); one standard room exported as `.rad` with the same
+Lambertian reflectances and a `glass` material of the same transmissivity; `gensky -c -B` for the daylight factor and
+`gendaylit` for a Perez hour; ambient settings refined until stable (for example `-ab 7 -ad 4096 -aa 0.1` against
+tighter ones); and the sensor table stored with the Radiance version, so that CI needs no Radiance.
+
+### Does this earn removal of the (BETA) label?
+
+Not for the environment engine as a whole: cooling and overheating fail a published benchmark, and daylight has no
+reference-engine comparison. Climate, sun and weather reading have the evidence now. Solar radiation is close, with
+incident solar inside the BESTEST programs' spread on all four walls.
 
 ## Limits (read before trusting a number)
 
@@ -382,8 +467,9 @@ The steps follow the order a comfort course works in, with Almond's own layout a
   opaque `furniture`. Any other object can be set with an `almond:env_material` user text, a
   `materials` override or a construction.
 * The thermal model is a single-zone RC network: interzone heat flow is adiabatic, there is no
-  moisture balance, and the schedules are presets. It is good for comparing options and for
-  overheating risk. For compliance, use EnergyPlus.
+  moisture balance, and the schedules are presets. It is good for comparing options. It overstates
+  cooling need and peak temperatures, most in heavy, sunny rooms (see the thermal benchmark), so an
+  overheating warning usually errs on the cautious side. For compliance or plant sizing, use EnergyPlus.
 * Speed: install the `fast` extra (`uvx --from "almond-mcp[fast]" almond-mcp`) for compiled ray
   casting, about 100× faster. Without it the numpy path gives the same results, only slower.
   An annual study on a real model can take longer than an MCP client waits. Pass `background=True`
