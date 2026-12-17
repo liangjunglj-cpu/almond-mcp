@@ -673,3 +673,10 @@ def test_furniture_rhino_cannot_read_is_not_taken_for_deleted(store, rhino):
     del rhino.objects[other_guid]                           # a real deletion beside it still counts
     report = ok(server.sync_scene, scene_id)
     assert changes(report) == ["removed"] and set(rows(store, scene_id)) == {instance_id}
+
+
+def test_the_counts_are_complete_when_the_lists_are_shortened(store, rhino):
+    scene_id, *_ = flat(rhino, ((1000, 1000), (1050, 1000), (1100, 1000), (9000, 1000), (9100, 1000)))
+    report = ok(server.validate_scene_layout, scene_id, detail_limit=1)
+    assert (report["collision_count"], report["outside_room_count"]) == (4, 2)
+    assert len(report["collisions"]) == len(report["outside_room"]) == 1

@@ -29,6 +29,7 @@ OLD_ARGUMENTS = {
     "create_generation_plan": "goal* scope scene_id",
     "get_generation_plan": "plan_id*",
     "update_generation_step": "plan_id* step_id* status* input_refs output_refs",
+    "import_drawing_hatch_patterns": "asset_id*",
 }
 
 
@@ -251,3 +252,14 @@ def test_serve_can_list_the_old_names(monkeypatch):
     monkeypatch.setattr(almond.mcp, "run", lambda: None)
     assert cli.main(["serve"]) == 0 and not old_tools.listed()
     assert cli.main(["serve", "--old-tools"]) == 0 and old_tools.listed()
+
+
+def test_the_old_hatch_import_still_loads_a_pat_file(server, monkeypatch, tmp_path):
+    files = {"poche": {"file_available": True, "_resolved_file": str(tmp_path / "poche.pat")},
+             "door": {"file_available": True, "_resolved_file": str(tmp_path / "door.dxf")}}
+    monkeypatch.setattr(server, "drawing_asset_indexer", files)
+    sent = []
+    monkeypatch.setattr(server, "_send_and_receive", lambda payload, timeout: sent.append(json.loads(payload)) or '{"status": "success"}')
+    good, wrong, unknown = call_all(server.mcp, *(("import_drawing_hatch_patterns", {"asset_id": i}) for i in ("poche", "door", "x")))
+    assert good["status"] == "success" and wrong["status"] == unknown["status"] == "error"
+    assert sent == [{"type": "import_hatch_patterns", "file_path": str(tmp_path / "poche.pat")}]

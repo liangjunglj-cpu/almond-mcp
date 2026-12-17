@@ -22,8 +22,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
         "evaluate_generated_asset_fit", "place_generated_asset", "place_clean_block", "draw_clean_block"),
     "Drawings": (
         "get_drawing_recipe", "apply_drawing_style", "get_asset_drawing", "generate_asset_drawing_views",
-        "audit_asset_drawing", "search_drawing_assets", "get_drawing_asset", "place_drawing_asset",
-        "import_drawing_hatch_patterns"),
+        "audit_asset_drawing", "search_drawing_assets", "get_drawing_asset", "place_drawing_asset"),
     "Scene ledger": (
         "create_design_scene", "get_design_scene", "upsert_design_room", "remove_design_room",
         "register_scene_instance", "remove_scene_instance", "sync_scene", "validate_scene_layout",
@@ -71,7 +70,6 @@ KEYWORDS: dict[str, str] = {
     "generate_asset_drawing_views": "plan elevation orthographic furniture views sheet",
     "execute_rhino_script": "run code csharp c# model build create geometry wall roof floor box line layer",
     "apply_drawing_style": "lineweight pen style section plan look layers",
-    "import_drawing_hatch_patterns": "hatch poche pattern fill",
     "capture_conditioning_pass": "render animation camera frames depth video image ai",
     "assign_material": "texture finish concrete wood timber glass paint",
     "validate_structure": "beam column strong strength fail safe stress buckling sag deflection load hold collapse",

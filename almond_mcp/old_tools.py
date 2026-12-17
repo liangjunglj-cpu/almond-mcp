@@ -42,6 +42,8 @@ OLD: dict[str, str] = {
     "create_generation_plan": "no replacement: plan the steps yourself, in an order that suits the project",
     "get_generation_plan": "no replacement: see create_generation_plan",
     "update_generation_step": "no replacement: see create_generation_plan",
+    "import_drawing_hatch_patterns": "apply_drawing_style(recipe_id) brings a recipe's own hatches. This one only "
+                                     "serves a drawing library of your own with .pat files",
 }
 
 
@@ -157,6 +159,23 @@ def register(mcp, server: dict) -> dict:
     @old(READ_ONLY)
     def list_drawing_recipes() -> str:
         return server["get_drawing_recipe"]()
+
+    @old()
+    def import_drawing_hatch_patterns(
+        asset_id: Annotated[str, Field(description="Drawing asset whose file is a .pat (search_drawing_assets).")],
+    ) -> str:
+        asset = server["drawing_asset_indexer"].get(asset_id)
+        problem = ("is unknown" if not asset else "has no file" if not asset.get("file_available")
+                   else "is not a .pat file" if not asset["_resolved_file"].lower().endswith(".pat") else "")
+        if problem:
+            return json.dumps({"status": "error", "message": f"Drawing asset {asset_id} {problem}."})
+        request = {"type": "import_hatch_patterns", "file_path": asset["_resolved_file"]}
+        try:
+            return server["_send_and_receive"](json.dumps(request).encode("utf-8"), timeout=60.0)
+        except ConnectionRefusedError:
+            return json.dumps({"status": "error", "message": "Rhino bridge is unavailable. Start RhinoAlmondBridge first."})
+        except Exception as exc:  # noqa: BLE001 - as before: every failure is an answer
+            return json.dumps({"status": "error", "message": f"Hatch pattern import failed: {exc}"})
 
     # ── Grasshopper, Chestnut ───────────────────────────────────────────────
 

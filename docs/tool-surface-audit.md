@@ -54,8 +54,9 @@ environment, lists the old names again.
 | `create_generation_plan` | none: the model plans its own steps |
 | `get_generation_plan` | none |
 | `update_generation_step` | none |
+| `import_drawing_hatch_patterns` | `apply_drawing_style(recipe_id)` for a recipe's own hatches; Almond's library has no `.pat` asset, so it only serves a library of your own |
 
-Added after the audit: `propose_scene_edit` and `commit_scene_edit`, about 1,000 tokens together. The list now has 84 tools.
+Added after the audit: `propose_scene_edit` and `commit_scene_edit`, about 1,000 tokens together. The list now has 83 tools.
 
 Tools that kept their name changed only by additions: `search_drawing_assets` now also finds the diagram library
 unless `library="drawing"`, `get_drawing_asset` and `place_drawing_asset` accept ids from both, and
@@ -110,7 +111,7 @@ needs more care than a merge.
 | `get_diagram_asset` | fact | `get_drawing_asset` | Merged into `get_drawing_asset`. |
 | `place_drawing_asset` | action | `place_diagram_asset` | Keep: both sent Rhino the same message. |
 | `place_diagram_asset` | action | `place_drawing_asset` | Merged into `place_drawing_asset`. |
-| `import_drawing_hatch_patterns` | action | `apply_drawing_style` imports its recipe's own hatches | Keep: the only way to load a `.pat` asset. |
+| `import_drawing_hatch_patterns` | action | `apply_drawing_style` imports its recipe's own hatches | Retired: the library has no `.pat` asset, so no id could succeed. |
 | `get_asset_drawing` | fact | `generate_asset_drawing_views` | Keep: ready-made and read-only, for ten models. Later: let the generator return the ready-made package. |
 | `generate_asset_drawing_views` | computation | `get_asset_drawing`, `draw_clean_block` | Keep: files for any model or GLB without Rhino. |
 | `audit_asset_drawing` | computation | none | Keep: checks exported files against their source. |

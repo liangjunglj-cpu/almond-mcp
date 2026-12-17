@@ -1198,10 +1198,9 @@ class AlmondStore:
     def validate_scene(self, scene_id: str, limit: int | None = 100,
                        plan: dict[str, Any] | None = None) -> dict[str, Any]:
         """Collisions and room containment. With a ``plan`` (scene_document.plan_sync) the layout is checked as
-        if that plan were applied; nothing is saved. ``limit=None`` returns every finding."""
+        if that plan were applied; nothing is saved. ``limit`` shortens the lists, not the counts; None: all."""
         if not self.get_scene(scene_id):
             raise KeyError(f"Unknown scene_id: {scene_id}")
-        limit = -1 if limit is None else max(1, min(int(limit), 500))       # SQLite: -1 is no limit
         with self._connect() as connection:
             if plan:
                 self._apply_plan(connection, plan)
@@ -1221,9 +1220,8 @@ class AlmondStore:
                 JOIN instances ib ON ib.id = rb.instance_rowid
                 WHERE ia.scene_id = :scene AND ib.scene_id = :scene
                 ORDER BY ia.instance_id, ib.instance_id
-                LIMIT :limit
                 """,
-                {"scene": scene_id, "limit": limit, "tol": SCENE_TOLERANCE_MM},
+                {"scene": scene_id, "tol": SCENE_TOLERANCE_MM},
             ).fetchall()
             outside_rows = connection.execute(
                 """
@@ -1241,9 +1239,8 @@ class AlmondStore:
                     i.min_z < r.min_z - :tol OR i.max_z > r.max_z + :tol
                   )
                 ORDER BY i.instance_id
-                LIMIT :limit
                 """,
-                {"scene": scene_id, "limit": limit, "tol": SCENE_TOLERANCE_MM},
+                {"scene": scene_id, "tol": SCENE_TOLERANCE_MM},
             ).fetchall()
             rooms = {row["room_id"]: {"bounds_mm": [row[k] for k in ("min_x", "min_y", "min_z", "max_x", "max_y", "max_z")]}
                      for row in connection.execute("SELECT * FROM rooms WHERE scene_id = ?", (scene_id,))}
@@ -1273,13 +1270,14 @@ class AlmondStore:
             if stands_in and stands_in != row["room_id"]:
                 item["stands_in_room"] = stands_in
             outside.append(item)
+        shown = None if limit is None else max(1, min(int(limit), 500))
         return {
             "scene_id": scene_id,
             "passed": not collisions and not outside,
             "collision_count": len(collisions),
             "outside_room_count": len(outside),
-            "collisions": collisions,
-            "outside_room": outside,
+            "collisions": collisions[:shown],
+            "outside_room": outside[:shown],
             "method": "rtree_world_aabb_broad_phase",
             "tolerance_mm": SCENE_TOLERANCE_MM,
         }

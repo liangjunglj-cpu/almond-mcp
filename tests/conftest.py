@@ -13,6 +13,10 @@ if str(_REPO_ROOT) not in sys.path:
 # Set here, before any import, and without setdefault: a path in the environment is a real database too.
 os.environ["RHINO_MCP_STATE_DB"] = str(Path(tempfile.mkdtemp(prefix="almond_tests_")) / "state.sqlite3")
 
+# The same for the libraries: a machine set up for another checkout would have its files tested instead of these.
+for _name in [n for n in os.environ if n.startswith("RHINO_MCP_") and n.endswith("_DIR")]:
+    del os.environ[_name]
+
 from almond_mcp import bridge_client  # noqa: E402
 
 # The suite must never reach a Rhino that happens to be open: placements and room edits write to its

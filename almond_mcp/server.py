@@ -2640,10 +2640,11 @@ def assign_material(
         "metadata_attached": attach_metadata,
         "render_material_applied": apply_render_material,
     }
-    if structural_role:
-        result["structural_role"] = structural_role
-    if construction_system:
-        result["construction_system"] = construction_system
+    if attach_metadata:
+        result.update({k: v for k, v in (("structural_role", structural_role),
+                                         ("construction_system", construction_system)) if v})
+    elif extra_strings:
+        warnings.append("structural_role and construction_system were not written, because attach_metadata is false.")
     if warnings:
         result["warnings"] = warnings
     return json.dumps(result)
@@ -2798,53 +2799,6 @@ def apply_drawing_style(
         return json.dumps({
             "status": "error",
             "message": f"Drawing style application failed: {exc}",
-        })
-
-
-@mcp.tool()
-def import_drawing_hatch_patterns(
-    asset_id: Annotated[str, Field(description="Drawing asset whose file is a .pat (search_drawing_assets).")],
-) -> str:
-    """
-    Imports the AutoCAD-style .pat hatch definitions of an indexed drawing
-    asset into the active Rhino document's hatch pattern table. The library
-    has no .pat asset at present; a drawing recipe's own hatches come with
-    apply_drawing_style.
-    """
-    asset = drawing_asset_indexer.get(asset_id)
-    if not asset:
-        return json.dumps({
-            "status": "error",
-            "message": f"Unknown drawing asset_id: {asset_id}",
-        })
-    if not asset.get("file_available"):
-        return json.dumps({
-            "status": "error",
-            "message": f"Drawing asset file is missing for {asset_id}.",
-        })
-    resolved = asset["_resolved_file"]
-    if not resolved.lower().endswith(".pat"):
-        return json.dumps({
-            "status": "error",
-            "message": f"Asset {asset_id} is not a .pat hatch definition file.",
-        })
-    payload = json.dumps({
-        "type": "import_hatch_patterns",
-        "file_path": resolved,
-    }).encode("utf-8")
-    try:
-        return _send_and_receive(payload, timeout=60.0)
-    except socket.timeout:
-        return json.dumps({"status": "error", "message": "Hatch pattern import timed out."})
-    except ConnectionRefusedError:
-        return json.dumps({
-            "status": "error",
-            "message": "Rhino bridge is unavailable. Start RhinoAlmondBridge first.",
-        })
-    except Exception as exc:
-        return json.dumps({
-            "status": "error",
-            "message": f"Hatch pattern import failed: {exc}",
         })
 
 
