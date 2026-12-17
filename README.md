@@ -95,7 +95,8 @@ design with spatial awareness and produce high-detail, high-fidelity output:
 
 - **A persistent scene ledger** (SQLite) — scenes, rooms, placed instances,
   delta-based revisions. The model *queries* the current state instead of
-  guessing it.
+  guessing it. The scene itself is kept in the `.3dm`; `sync_scene` follows what
+  was moved, copied or deleted in Rhino ([docs/scene-sync.md](docs/scene-sync.md)).
 - **Curated asset libraries with spatial contracts** — every furniture and
   drawing asset carries its real catalogue dimensions plus an authored
   contract: anchor point, floor footprint, functional clearances (e.g.
@@ -499,8 +500,8 @@ material, and a `.almond.json` contract beside it.
 ```text
 search_generated_assets(query="bench", max_height_mm=1000)
 get_generated_asset(asset_id="gen-park-bench-1")
-place_generated_asset(asset_id="gen-park-bench-1", x_mm=2400, y_mm=800, rotation_degrees=90)
-register_scene_instance(scene_id=..., asset_id="gen-park-bench-1", ...)  # then validate_scene_layout
+place_generated_asset(asset_id="gen-park-bench-1", x_mm=2400, y_mm=800, rotation_degrees=90,
+                      scene_id=...)  # registers it too; then validate_scene_layout
 ```
 
 To extend the library, add an entry to `GeneratedAssetfiles/catalogue.json`
@@ -682,7 +683,8 @@ register_scene_instance(
   x_mm=3000,
   y_mm=3900
 )
-validate_scene_layout(scene_id="scene_...")
+validate_scene_layout(scene_id="scene_...")   # as drawn, when Rhino has the document open
+sync_scene(scene_id="scene_...")              # after edits in Rhino
 create_generation_plan(
   goal="Generate and furnish a compact house",
   scope="house",
