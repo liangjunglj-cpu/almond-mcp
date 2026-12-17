@@ -79,7 +79,7 @@ def test_gridshell_difference_is_the_reference_mesh():
 
 
 @pytest.mark.xfail(strict=True, reason="known: the torsional (Wagner) geometric stiffness has no warping term, so "
-                   "open I-sections show a spurious low torsional mode; the Rhino bridge exports hollow/solid sections only")
+                   "open I-sections show a spurious low torsional mode; only model JSON can carry them, not the Rhino bridge")
 def test_open_section_frame_buckling_matches_opensees():
     c = T.moment_frame(bx=2, by=1, storeys=2, open_sections=True)
     f, k = c["frame"], c["combos"]["ULS wind"]

@@ -21,8 +21,10 @@ and, independently, by [OpenSees](https://opensees.berkeley.edu/) through OpenSe
 Checks (`test_opensees_crosscheck.py`): linear displacements, rotations, reactions and member
 forces (to ~1e-9 relative; 1e-3 where OpenSees needs penalty links for member end releases);
 elastic critical load factor alpha_cr within 1 %; second-order (P-Delta) displacements and moments
-within 1 %; a gridshell whose braces buckle between stiff joints, against a mesh-free reference. A strict `xfail` records the known open-section limitation (no warping term in the
-torsional geometric stiffness; the Rhino bridge exports hollow and solid sections only).
+within 1 %; a gridshell whose braces buckle between stiff joints, against a mesh-free reference.
+A strict `xfail` records the known open-section limitation (no warping term in the torsional geometric
+stiffness; the Rhino bridge exports hollow and solid sections only, but model
+JSON can carry I-sections: their α_cr is then too low, 11.2 against 16.4 on the test frame).
 
 The closed-form checks of the same typologies (method of joints, virtual work, force method,
 funicular thrust, invariance) need no reference solver and run in CI: `tests/test_structural_typologies.py`.
