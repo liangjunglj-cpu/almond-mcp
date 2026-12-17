@@ -41,9 +41,14 @@
 - Collision checks use bounding boxes.
 - **Mac**: the code is prepared, no Mac package is published until [macos-test-checklist.md](macos-test-checklist.md) is done.
 
+## Tests
+
+Full suite on `6ab61f8` (2026-12-17): 2191 passed, 11 skipped (8 runtime and 1 web view check for macOS only, 2 need numba), 10 expected
+failures (the BESTEST results out of range). The changes after it were tested with their own test files.
+
 ## Before publishing
 
-1. Version 0.9.0 in `pyproject.toml`, `almond_mcp/__init__.py`, `uv.lock`, `RhinoAlmondBridge.csproj`, `yak/manifest.yml` (two places).
+1. Done: version 0.9.0 in `pyproject.toml`, `almond_mcp/__init__.py`, `uv.lock`, `RhinoAlmondBridge.csproj`, `yak/manifest.yml` (two places).
 2. `integrate/0.9` pushed and its CI green, the macOS job included.
 3. `tools/prepare_release.ps1`, then on that exact Yak in Rhino 8: checks 1-5 of [release-0.8.md](release-0.8.md), 6-8 of
    [release-0.8.1.md](release-0.8.1.md), and all 18 steps of [scene-sync.md](scene-sync.md).

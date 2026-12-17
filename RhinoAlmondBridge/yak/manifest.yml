@@ -1,5 +1,5 @@
 name: almondbridge
-version: 0.8.1
+version: 0.9.0
 authors:
   - LiangJung
 description: >
@@ -33,7 +33,7 @@ description: >
   from their original sources under the applicable terms.
 
   The MCP bridge listens on 127.0.0.1:5000. For AI workflows, install uv and
-  register uvx --from almond-mcp==0.8.1 almond-mcp with your MCP client.
+  register uvx --from almond-mcp==0.9.0 almond-mcp with your MCP client.
   Supports Rhino 8.0 and later Rhino 8 service releases on Windows. The
   macOS build is experimental and a separate package, published only once it
   has been tested on a Mac. There the Karamba3D path is not available, and
