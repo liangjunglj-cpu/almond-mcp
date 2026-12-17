@@ -4,6 +4,7 @@ It answers the requests the scene ledger uses and carries out the generated tag 
 arguments, so the tests cover what is written and not only that something was sent. The C# itself is compiled
 against RhinoCommon by tools/check_clean_block_scripts.py.
 """
+import copy
 import json
 import re
 import uuid
@@ -16,6 +17,15 @@ from almond_mcp import scene_document as sd
 STRING = r'"(?:[^"\\]|\\.)*"'
 TAG = re.compile(rf"Tag\(doc, new Guid\(({STRING})\), (new string\[[^\n]*?)"
                  rf"(?:\.Concat\([^\n]*?Reference\(doc, new Guid\({STRING}\), ([^)]*)\)[^\n]*)?\)\) done")
+
+
+NUMBERS = r"new double\[\] \{ ([^}]*) \}"
+EDIT_STEP = re.compile(rf"(?:AlmondEdit\.(Remove|Move)\(doc, ({STRING})(?:, {NUMBERS})?\)|AlmondEdit\.(Tagged)\((.*), {STRING}\)"
+                       rf"|(Placement\d+)\.Place\(doc\)|AlmondScene\.(Record)\(doc, .*\));")
+
+
+def numbers(text):
+    return [float(v.strip(" d")) for v in text.split(",")]
 
 
 def new_id():
@@ -37,6 +47,12 @@ class FakeRhino:
         self.nested, self.requests, self.writes = [], [], 0
         self.answers = True
         self.unreadable = set()          # ids Rhino has, but without a valid bounding box
+        self.undo_steps = []             # what Undo goes back to, newest last
+        self.busy = False                # a command is running
+        self.boxes = {}                  # asset_id -> box of the block a placement script makes
+        self.fail_at = None              # the step of a scene edit that throws, counted from 0
+        self.rolls_back = True           # whether the bridge manages to undo a script that threw
+        self.layer_locked = set()        # ids Rhino refuses to change
 
     @property
     def name(self):
@@ -70,6 +86,12 @@ class FakeRhino:
 
     def tags(self, guid):
         return self.objects[guid]["tags"]
+
+    def state(self):
+        return copy.deepcopy((self.objects, self.strings))
+
+    def undo(self):
+        self.objects, self.strings = self.undo_steps.pop()
 
     # the bridge
 
@@ -121,6 +143,9 @@ class FakeRhino:
 
     def _execute(self, request):
         script = main_class(request["script"])
+        if "AlmondEdit.Refusal(" in script:
+            return self._edit(script)
+        self.undo_steps.append(self.state())
         right = re.search(r"bool right = (.*);", script).group(1)
         holds = re.search(rf"Holds\(doc, ({STRING})\)", right)
         allowed = right == "true" or f"Key(doc) == {json.dumps(self.key)}" in right or bool(holds and self._holds(json.loads(holds[1])))
@@ -141,6 +166,73 @@ class FakeRhino:
         path = json.loads(re.search(rf"WriteAllLines\(({STRING})", script).group(1))
         Path(path).write_text("\n".join(report) + "\n", encoding="utf-8")
         return {"status": "success", "guids": []}
+
+    def _edit(self, script):
+        """scene_document.edit_script: one undo step, or an exception that the bridge rolls back."""
+        run, *classes = script.partition("public static List<Guid> Run(")[2].split("public static class ")
+        blocks = {text.partition("\n")[0].strip(): text for text in classes}
+        key = json.loads(re.search(rf"Refusal\(doc, ({STRING})\)", run)[1])
+        path = json.loads(re.search(rf"WriteAllLines\(({STRING})", script)[1])
+        changed = [json.loads(g) for g, at in re.findall(rf"!AlmondEdit\.Stands\(doc, ({STRING}), {NUMBERS}\)", run)
+                   if not self._stands(json.loads(g), numbers(at))]
+        changed += [json.loads(i) for i in re.findall(rf"AlmondEdit\.Registered\(doc, ({STRING})\)", run)
+                    if any(o["tags"].get("almond:instance_id") == json.loads(i) for o in self.objects.values())]
+        outcome = "other_document" if key != self.key else "busy" if self.busy else "changed" if changed else "done"
+        if outcome == "done":
+            before = self.state()
+            steps = [line.strip() for line in run.partition("try")[2].partition("Report(")[0].splitlines() if line.strip(" {")]
+            try:
+                for n, step in enumerate(steps):
+                    if n == self.fail_at:
+                        raise RuntimeError("expected failure")
+                    self._edit_step(step, blocks)
+            except RuntimeError as exc:
+                if self.rolls_back:
+                    self.objects, self.strings = before
+                return {"status": "runtime_error", "message": str(exc), "guids": []}
+            self.undo_steps.append(before)
+            self.writes += 1
+        Path(path).write_text("\n".join([outcome, self.key, self.name, "0", "changed:" + ",".join(changed)]) + "\n", encoding="utf-8")
+        return {"status": "success", "guids": []}
+
+    def _stands(self, guid, at):
+        if guid not in self.objects:
+            return False
+        o = self.objects[guid]
+        return np.allclose(o["matrix"].ravel() if len(at) == 12 else sd.world_box(o["box"], o["matrix"]), at, rtol=0, atol=0.5)
+
+    def _edit_step(self, step, blocks):
+        match = EDIT_STEP.fullmatch(step)
+        assert match, f"a step this stand-in does not know: {step}"
+        action, guid, matrix, tagged, tag, placement, record = match.groups()
+        if action:
+            guid = json.loads(guid)
+            if guid not in self.objects or guid in self.layer_locked:
+                raise RuntimeError(f"Rhino did not {action.lower()} object {guid}")
+            if action == "Remove":
+                del self.objects[guid]
+            else:
+                matrix = np.reshape(numbers(matrix), (3, 4))
+                self.transform(guid, matrix[:, :3], matrix[:, 3])
+        elif tagged:
+            [(guid, pairs, pose)] = TAG.findall(f"if ({tag}) done")
+            self.tag(json.loads(guid), strings(pairs))
+            if pose:
+                self.tag(json.loads(guid), ["pose_ref", self.reference(json.loads(guid), numbers(pose))])
+        elif placement:
+            self._place(blocks[placement])
+        else:
+            self.record(step)
+
+    def _place(self, source):
+        """A clean_blocks placement class: where it inserts which asset, and the tags it gives it."""
+        asset_id = re.search(r'@"almond:asset_id", @"([^"]+)"', source)[1]
+        x, y, z = (float(v) for v in re.search(r"new Point3d\(([-\d.e]+) \* k, ([-\d.e]+) \* k, ([-\d.e]+) \* k\);", source).groups())
+        turn = float(re.search(r"Transform\.Rotation\(RhinoMath\.ToRadians\(([-\d.e]+)\), Vector3d\.ZAxis, insert\)", source)[1])
+        guid = self.block(self.boxes[asset_id], x, y, z, turn, tags={"almond:asset_id": asset_id})
+        self.tag(guid, strings(re.search(r"AlmondScene\.Tag\(doc, placed, (.*)\);", source)[1]))
+        report = re.search(r'File\.WriteAllText\(@"([^"]+)"', source)[1]
+        Path(report).write_text(json.dumps({"instance": guid}), encoding="utf-8")
 
     def _holds(self, scene_id):
         return (any(k.startswith(f"almond:scene:{scene_id}\\") for k in self.strings)

@@ -95,6 +95,9 @@ def test_only_lookups_are_marked_read_only(tools):
     ("open a Grasshopper lesson", {"open_parametric_definition"}),
     ("fire escape distance", {"check_egress"}),
     ("do any of the furniture pieces overlap", {"validate_scene_layout"}),
+    ("move the sofa to the other wall", {"propose_scene_edit"}),
+    ("rotate the dining table 90 degrees", {"propose_scene_edit"}),
+    ("rearrange the furniture in this room", {"propose_scene_edit"}),
     ("list all the furniture models", {"search_generated_assets"}),
     ("which sofa fits in this corner", {"recommend_generated_assets"}),
     ("how big is the dining table", {"get_generated_asset_passport"}),
@@ -114,6 +117,11 @@ def test_search_by_exact_name_puts_it_first_and_nonsense_finds_nothing(tools):
     for name in tools:
         assert catalogue.search(tools, name, 1)[0].name == name
     assert catalogue.search(tools, "qqqq zzzz") == [] and catalogue.search(tools, "the of and") == []
+
+
+def test_describe_lists_the_fields_of_a_list_of_objects(tools):
+    text = catalogue.describe(tools["propose_scene_edit"])
+    assert "    action (place|move|remove|assign): " in text and "    dx_mm (number): move: shift" in text
 
 
 def test_describe_gives_every_argument(tools):

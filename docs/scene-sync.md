@@ -2,7 +2,7 @@
 
 A scene (rooms, furniture, planned items) is kept in the `.3dm`. The local SQLite
 ledger is an index of it that `sync_scene` can rebuild. Code:
-`almond_mcp/scene_document.py` (reading, comparing, scripts),
+`almond_mcp/scene_document.py` (reading, comparing, scripts), `almond_mcp/scene_edit.py` (proposed edits),
 `RhinoAlmondBridge/SceneState.cs` (the read-only request),
 `AlmondStore.apply_document_plan` (saving).
 
@@ -84,6 +84,58 @@ With an almondbridge older than 0.9, objects are read through `asset_placements`
 ledger's are used, and the reply says so), and neither can loose-mesh transforms (moves
 are followed from the bounds, turns are estimated).
 
+## Editing a scene: propose, then commit
+
+`propose_scene_edit(scene_id, edits)` takes up to 100 typed changes and returns what the scene would be like after
+them, before anything changes. `commit_scene_edit(proposal_id)` does all of them as one undo step, or none.
+
+| `action` | What it takes |
+| --- | --- |
+| `place` | `asset_id`, `x_mm`, `y_mm`; optional `z_mm` (default: the floor of `room_id`, else 0), `rotation_degrees`, `room_id`, `locked` |
+| `move` | `instance_id` and any of `x_mm`, `y_mm`, `z_mm`, `rotation_degrees`, or relative `dx_mm`, `dy_mm`, `dz_mm`, `turn_degrees`; optional `room_id`, `locked` |
+| `remove` | `instance_id`: deletes the Rhino object too (`remove_scene_instance` only takes it out of the scene) |
+| `assign` | `instance_id` and `room_id` (`none` for no room) or `locked` |
+
+`get_design_scene(scene_id, list_items=True)` gives the ids. An item turns about the vertical axis through its
+insertion point and is transformed as it is, so a mirrored, tilted or stretched one keeps its shape. Planned items can
+be edited too. Without a `room_id` a moved or placed item belongs to the room it then stands in.
+
+**The proposal** starts from the open document as it stands, including moves nobody synced yet (`unsynced_changes`).
+The edits are applied to a copy of what was read, and that copy goes through `plan_sync` and `validate_scene` like a
+document, so preview and result follow the same rules. The reply has each item's pose before and after, every
+collision and outside-room item with `new: true` for those the layout does not have now, and `resolved_collisions`.
+Items locked in the scene are refused unless `allow_locked=True`; objects locked in Rhino always are.
+
+**The commit** reads the document again and refuses, with nothing changed, when
+
+- another document is open (also after Save As: propose again);
+- an edited item has another pose, shape, room, lock or object than at the proposal (`changed_items`);
+- the check gives other collisions or outside-room items than in the proposal. Other items may have moved as long as
+  that stays the same; the ledger takes their new places too;
+- there are new collisions and `allow_new_collisions` is not set. New outside-room items are listed but do not stop it;
+- a Rhino command is running, or undo recording is off: a failure could not be taken back then.
+
+The script checks the document, undo and the place of each object it moves or deletes once more before its first change.
+After that any failure throws, and the bridge undoes the script's undo record (`ScriptExecutor.CloseUndoRecord`).
+The bridge does not report whether that undo worked, so the document is read again and compared with the reading before:
+`document_changed` is `false`, `true` (look at it in Rhino) or `null` (Rhino could not be read). The script's
+own report file decides whether all was done, so a lost or late reply is not taken for a failure. Then the
+document is read once more and saved to the ledger as one `edit_scene` revision. If only that last step fails, the
+reply says so (`ledger_changed: false`) and `sync_scene` catches up.
+
+**Proposals are kept in the local database** for 24 hours. They survive a restart of the server, and `almond-mcp read`
+can propose what `almond-mcp edit` commits, which are two processes. That is safe because a commit trusts nothing but
+the document it has just read. A proposal can be committed once; after a refusal or a failure that changed nothing it
+can be tried again.
+
+Not included:
+
+- Assets without a clean block cannot be placed by an edit. `place_generated_asset` imports a file with a Rhino command,
+  and whether that import joins the script's undo record has not been shown. Place it with that tool and a `scene_id`
+  first; from then on edits can move it.
+- There is no preview drawn in Rhino. It would need a display conduit in almondbridge, as nothing may be baked.
+- Edits need almondbridge 0.9, and a scene whose ledger has no edits waiting for the document (`sync_scene` first).
+
 ## Using it from Python
 
 ```python
@@ -97,6 +149,9 @@ if scene_document.holds(state, document) is not False:
     store.validate_scene(scene_id, plan=plan)               # as drawn, nothing saved
     store.apply_document_plan(plan)                         # saved, with a revision
 ```
+
+`scene_edit.preview(state, document, scene_edit.read_edits(edits), store.get_asset, check)` gives the same plan for a
+layout after edits, with `check = lambda plan: store.validate_scene(scene_id, limit=None, plan=plan)`.
 
 `send(payload_bytes, timeout=seconds)` is the bridge transport. In the server,
 `_read_open_document(guids)` does the reading and `_save_to_document(...)` runs the tag
@@ -138,3 +193,19 @@ document in mm with the release build of almondbridge.
     `differs_from_library`.
 12. With the 0.8 almondbridge: moves, copies and deletions are followed, and the reply
     says rooms cannot be read.
+
+Scene edits. The tests cannot show any of this, because their Rhino is a stand-in:
+
+13. One proposal that moves and turns a block and a loose mesh, deletes an item, locks one and places two blocks
+    of which one is new to the document (a sofa: SubD parts). Nothing changes in Rhino at the proposal, and the document is
+    not marked as modified. After the commit the poses in the reply match Rhino's.
+14. One `Undo` takes all of it back: places, deletion, tags and both blocks. Note whether the entries in `DocumentText`
+    went back too, then `sync_scene`. `Redo`, then `sync_scene` again.
+15. Failure: after a proposal that moves two items, put the second on its own layer and lock that layer (or make the failure
+    otherwise certain), then commit. If Rhino refuses, the first item is back, `document_changed` is false, `DocumentText`
+    and the block list are as before, `Undo` undoes your own last action and `Redo` offers nothing. If Rhino moves
+    objects on locked layers after all, note that.
+16. Move an item by hand between proposal and commit: refused. Start `Move` and leave it waiting for a point, then commit:
+    "A Rhino command is running", and the command goes on undisturbed.
+17. Move a hidden item, and a mirrored and an unevenly scaled copy: their shape stays.
+18. Repeat 13 and 14 in a document in metres and one in feet.

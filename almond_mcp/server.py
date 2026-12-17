@@ -9,6 +9,7 @@ import os
 import json
 import math
 import socket
+import sqlite3
 import struct
 import hashlib
 import re
@@ -30,7 +31,7 @@ from almond_mcp.tool_params import (
     FloorLoad, GeneratedAssetId, Guids, LateralRestraint, LoadsScene, OutputDir, ReferenceId, ReferenceParameters,
     ReplaceEarlier, SelfWeight, Stability, StructureEngine, StructureMaterial, StructureType, TotalLoad,
     UlsCombination, UseClearances, listed, one_of)
-from almond_mcp import asset_passport, asset_loads, block_drawing, bridge_client, clean_blocks, conditioning, drawing_style, exchange, paths, drafting, native_structure, structure_study, design_codes, model_store, structural_references, parametric_library, scene_audit, scene_document
+from almond_mcp import asset_passport, asset_loads, block_drawing, bridge_client, clean_blocks, conditioning, drawing_style, exchange, paths, drafting, native_structure, structure_study, design_codes, model_store, structural_references, parametric_library, scene_audit, scene_document, scene_edit
 
 # ── Constants ────────────────────────────────────────────────────────────────
 
@@ -71,6 +72,8 @@ mcp = FastMCP("Almond", instructions=(
     "for a library/custom static GLB; audit_asset_drawing checks them. "
     "search_detail_sources returns candidate directories, not verified construction details. "
     "Register placements in the scene ledger and validate_scene_layout. "
+    "To rearrange, add or remove furniture of a scene, do not script it: propose_scene_edit shows the result and any "
+    "new collisions first, commit_scene_edit then carries it out as one undo step. "
     "Use measured dimensions, not nominal prompt targets. Usage suggestions are "
     "heuristics and clearances are design allowances, not certified code compliance. "
     "For structure, start from a benchmarked reference: list_structural_references, "
@@ -1475,12 +1478,28 @@ def create_design_scene(
 @mcp.tool(annotations=READ_ONLY)
 def get_design_scene(
     scene_id: Annotated[str, Field(description="Scene handle from create_design_scene or sync_scene.")],
+    list_items: Annotated[bool, Field(description="Also list the rooms and every item: id, asset, pose, room and lock.")] = False,
 ) -> str:
-    """Returns a short scene summary: name, number of rooms and instances, and the document it was last read from."""
+    """
+    Returns a short scene summary: name, number of rooms and instances, and the document it was last read from.
+    With list_items, also what is in it, as it stands in the open document when that is the scene's, else as last
+    recorded ("listed_from").
+    """
     scene = retrieval_store.get_scene(scene_id)
     if not scene:
         return json.dumps({"status": "error", "message": f"Unknown scene_id: {scene_id}"})
-    return json.dumps({"status": "success", "scene": scene})
+    result = {"status": "success", "scene": scene}
+    if list_items:
+        state = retrieval_store.scene_state(scene_id)
+        plan, reason = _scene_as_drawn(state)
+        layout = plan["layout"] if plan else state
+        result.update(
+            listed_from="open_document" if plan else "ledger_only", **({} if plan else {"reason": reason}),
+            rooms=[{k: room[k] for k in ("room_id", "name", "bounds_mm")} for room in layout["rooms"].values()],
+            items=[{"instance_id": i, "asset_id": row["asset_id"], **row["pose"], "room_id": row["room_id"],
+                    "locked": row["locked"], **({} if row["guids"] else {"planned": True})}
+                   for i, row in layout["instances"].items()])
+    return json.dumps(result)
 
 
 @mcp.tool()
@@ -1656,15 +1675,20 @@ def _save_instance(scene_id: str, instance_id: str) -> dict:
     return _save_to_document(scene_id, entries, stamps, rooms=[row["room_id"]], instances=[instance_id])
 
 
+def _known_scene(scene_id: str) -> dict:
+    state = retrieval_store.scene_state(scene_id)
+    if not state["exists"]:
+        raise ValueError(f"Unknown scene_id: {scene_id} (create_design_scene, or sync_scene for one kept in the document)")
+    return state
+
+
 def _placement_scene(scene_id: str, room_id: str) -> dict | None:
     """The ledger state a placement registers into (None without a scene_id). ValueError says why it cannot."""
     if not scene_id:
         if room_id:
             raise ValueError("room_id needs the scene_id it belongs to.")
         return None
-    state = retrieval_store.scene_state(scene_id)
-    if not state["exists"]:
-        raise ValueError(f"Unknown scene_id: {scene_id} (create_design_scene, or sync_scene for one kept in the document)")
+    state = _known_scene(scene_id)
     if room_id and room_id not in state["rooms"]:
         raise ValueError("room_id does not belong to the scene.")
     document = _read_open_document(_linked_guids(state))
@@ -1769,6 +1793,23 @@ def sync_scene(
         return {"status": "error", "message": str(exc).strip("'")}
 
 
+def _scene_as_drawn(state: dict) -> tuple[dict | None, str]:
+    """(plan_sync plan for the open document, "") or (None, why the ledger has to do)."""
+    try:
+        document = _read_open_document(_linked_guids(state), timeout=30.0)
+    except scene_document.DocumentUnavailable as exc:
+        return None, f"The open document was not read: {exc}."
+    there = scene_document.holds(state, document)
+    plan = scene_document.plan_sync(state, document, retrieval_store.get_asset) if there is not False else None
+    # Never saved to a document: take this one for its document only if registered items stand in it.
+    if there is None and not any(d["change"] == "linked" and "from" not in d for d in plan["differences"]):
+        plan = None
+    if plan:
+        return plan, ""
+    reason = f"The open document ({document['name']}) does not hold this scene"
+    return None, reason + ("." if state["document_key"] else " yet; sync_scene links the two.")
+
+
 @mcp.tool(annotations=READ_ONLY)
 def validate_scene_layout(
     scene_id: Annotated[str, Field(description="Scene handle from create_design_scene or sync_scene.")],
@@ -1786,19 +1827,7 @@ def validate_scene_layout(
         state = retrieval_store.scene_state(scene_id)
         if not state["exists"]:
             raise KeyError(f"Unknown scene_id: {scene_id}. sync_scene loads a scene kept in the open document.")
-        plan = None
-        try:
-            document = _read_open_document(_linked_guids(state), timeout=30.0)
-            there = scene_document.holds(state, document)
-            plan = scene_document.plan_sync(state, document, retrieval_store.get_asset) if there is not False else None
-            # Never saved to a document: take this one for its document only if registered items stand in it.
-            if there is None and not any(d["change"] == "linked" and "from" not in d for d in plan["differences"]):
-                plan = None
-            if plan is None:
-                reason = f"The open document ({document['name']}) does not hold this scene"
-                reason += "." if state["document_key"] else " yet; sync_scene links the two."
-        except scene_document.DocumentUnavailable as exc:
-            reason = f"The open document was not read: {exc}."
+        plan, reason = _scene_as_drawn(state)
         result = retrieval_store.validate_scene(scene_id, limit=detail_limit, plan=plan)
         if plan:
             report = _sync_report(plan, detail_limit)
@@ -1818,6 +1847,205 @@ def validate_scene_layout(
         return json.dumps({"status": "success", **result})
     except Exception as exc:
         return json.dumps({"status": "error", "message": str(exc).strip("'\"")})
+
+
+def _editable_scene(scene_id: str) -> tuple[dict, dict]:
+    """(ledger state, open document) of a scene that can be edited through a proposal; ValueError says why not."""
+    state = _known_scene(scene_id)
+    document = _read_open_document(_linked_guids(state))
+    if scene_document.holds(state, document) is False:
+        raise ValueError(f"The open document ({document['name']}) does not hold scene {scene_id}, which is kept in "
+                         f"{state['document_name']}. Open that document.")
+    if not document["reads_scene_record"]:
+        raise ValueError("Scene edits need almondbridge 0.9 or newer; update almondbridge and restart Rhino.")
+    if state["legacy"] or state["pending"]["rooms"] or state["pending"]["instances"]:
+        raise ValueError("The ledger holds changes the document does not have yet. Call sync_scene for this scene first.")
+    return state, document
+
+
+def _preview_edits(state: dict, document: dict, edits: list[dict]) -> dict:
+    return scene_edit.preview(state, document, edits, retrieval_store.get_asset,
+                              lambda plan: retrieval_store.validate_scene(state["scene_id"], limit=None, plan=plan))
+
+
+def _placeable(edits: list[dict]) -> dict[str, tuple[dict, dict]]:
+    """{asset_id: (plan, contract)} for the assets a proposal places; ValueError when one cannot be."""
+    blocks = {}
+    for asset_id in {e["asset_id"] for e in edits if e["action"] == "place"}:
+        asset = generated_asset_indexer.get(asset_id)
+        if not asset:
+            raise ValueError(f"Unknown generated asset_id: {asset_id}")
+        try:
+            blocks[asset_id] = _clean_block(asset)
+        except _NoCleanBlock as exc:
+            raise ValueError(f"{exc} A scene edit places native blocks only: importing a mesh file is not known to undo "
+                             f"with the rest. Place it with place_generated_asset(asset_id='{asset_id}', scene_id=...), "
+                             "then propose moves.") from exc
+    return blocks
+
+
+def _run_scene_edit(state: dict, document: dict, view: dict, blocks: dict) -> dict:
+    """Carry out a preview in Rhino. The reply when it was not done holds ``message`` and ``document_changed``;
+    when all of it is done there are only the placements' own warnings."""
+    report_path = paths.exchange_dir() / f"scene_edit_{uuid.uuid4().hex}.txt"
+    block_reports, placements = [], []
+    for n, row in enumerate(view["script"]["placements"]):
+        plan, contract = blocks[row["asset_id"]]
+        block_reports.append(report_path.with_suffix(f".{n}.json"))
+        placements.append({"instance_id": row["instance_id"], "name": f"Placement{n}", "source": clean_blocks.placement_class(
+            f"Placement{n}", plan, x_mm=row["pose"]["x_mm"], y_mm=row["pose"]["y_mm"], z_mm=row["pose"]["z_mm"],
+            rotation_degrees=row["pose"]["rotation_degrees"], layer="ALMOND-BLOCKS", report_path=str(block_reports[-1]),
+            scene_cs=scene_document.placement_cs("new[] { id }", state["scene_id"], row, {}),
+            **_clean_block_arguments(plan, contract))})
+    script = scene_document.edit_script(state["scene_id"], document["document_key"], str(report_path),
+                                        **{**view["script"], "placements": placements})
+    def outcome() -> str:
+        # The script writes its report last, so "done" decides: the reply can be lost although everything was done.
+        try:
+            return scene_document.parse_report(report_path.read_text(encoding="utf-8"))["outcome"]
+        except (OSError, ValueError):
+            return ""
+
+    message, now = "Rhino did not say whether the edit was done.", None
+    try:
+        # The bridge gives a script 60 s unless asked for more; several new SubD blocks can take longer.
+        reply = json.loads(_send_and_receive(
+            json.dumps({"type": "execute", "script": script, "timeout_s": 110}).encode("utf-8"), timeout=125.0))
+        if reply.get("status") != "success":
+            message = f"Rhino could not do the edit: {reply.get('message')}"
+    except (OSError, ValueError, AttributeError) as exc:
+        message = f"Rhino could not be reached ({exc or type(exc).__name__})."
+    try:
+        if not outcome():
+            # A script that is still running or waiting goes before this reading, so ask for its report again after it.
+            now = _read_open_document(_linked_guids(state))
+        if (result := outcome()) == "done":
+            try:
+                placed = [json.loads(path.read_text(encoding="utf-8")) for path in block_reports]
+            except (OSError, ValueError):                   # only warnings are in there: the edit is done all the same
+                placed = []
+            return _fallback_warning(sum(int(r.get("subd_interpolation_fallbacks") or 0) for r in placed))
+    except scene_document.DocumentUnavailable as exc:
+        return {"document_changed": None, "message":
+                f"{message} Whether the document changed is not known ({exc}). Look in Rhino, then call sync_scene."}
+    finally:
+        for path in (report_path, *block_reports):
+            path.unlink(missing_ok=True)
+    refusals = {
+        "other_document": "Another document is open now. Open the scene's document and commit again.",
+        "busy": "A Rhino command is running. Finish or cancel it, then commit again.",
+        "no_undo": "Undo recording is off in this document, so the edit could not be taken back if it failed. Turn it on first.",
+        "changed": "An edited item was changed a moment ago. Propose the edit again.",
+    }
+    if result in refusals:
+        return {"message": refusals[result], "document_changed": False}
+    if scene_document.same_content(document, now):
+        return {"document_changed": False, "message": f"{message} Nothing was changed: the document reads as before."}
+    return {"document_changed": True, "message": f"{message} The document is not as it was before: undoing the failed edit did "
+            "not work completely, or someone changed it meanwhile. Check it in Rhino (Undo takes back the last step), then "
+            "call sync_scene."}
+
+
+@mcp.tool(annotations=READ_ONLY)
+def propose_scene_edit(
+    scene_id: Annotated[str, Field(description="Scene handle. Its document must be open in Rhino.")],
+    edits: Annotated[list[scene_edit.SceneEdit], Field(description=(
+        "Changes, in order, e.g. {action: move, instance_id, dx_mm: 300}, {action: move, instance_id, x_mm, y_mm, "
+        "rotation_degrees}, {action: place, asset_id, x_mm, y_mm, room_id}, {action: remove, instance_id}, "
+        "{action: assign, instance_id, room_id, locked}."), min_length=1, max_length=scene_edit.MAX_EDITS)],
+    allow_locked: Annotated[bool, Field(description="Accept edits of items marked as locked. Ask the user first.")] = False,
+) -> dict:
+    """
+    Plans furniture moves, placements and removals in a scene and shows the result before anything changes in Rhino.
+    Returns a proposal_id for commit_scene_edit, each item's pose after the edit, and the collisions and
+    outside-room items the layout would then have, with "new" marking those it does not have now (bounding
+    boxes, rooms as boxes). Use it instead of a script to rearrange a scene; get_design_scene(list_items=true) gives
+    the instance ids. Items are read from the open document as they stand now.
+    """
+    try:
+        edits = scene_edit.read_edits(edits)
+        state, document = _editable_scene(scene_id.strip())
+        _placeable(edits)
+        view = _preview_edits(state, document, edits)
+        if view["locked"] and not allow_locked:
+            return {"status": "error", "locked_items": view["locked"],
+                    "message": "These items are locked in the scene, so nothing was proposed. Leave them out, or ask the user "
+                               "and pass allow_locked=true."}
+        proposal_id, expires = retrieval_store.save_proposal(state["scene_id"], {
+            "edits": edits, "document_key": document["document_key"], "document_name": document["name"],
+            "edited": view["edited"], "check": view["check"]})
+        check = scene_edit.check_report(view["check"])
+        unsaved = _sync_report(view["before"], 1)["difference_counts"]
+        return {
+            "status": "success", "proposal_id": proposal_id, "expires": expires, "document": document["name"],
+            "items": view["items"], **check,
+            **({"locked_items": view["locked"]} if view["locked"] else {}),
+            **({"unsynced_changes": unsaved} if unsaved else {}), **({"notes": view["after"]["notes"]} if view["after"]["notes"] else {}),
+            "next_step": "Nothing has changed yet. commit_scene_edit(proposal_id) does all of it"
+                         + (", with allow_new_collisions=true if the user accepts the new collisions." if check["new_collision_count"]
+                            else "."),
+        }
+    except (scene_document.DocumentUnavailable, ValueError) as exc:
+        return {"status": "error", "message": str(exc)}
+
+
+@mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False})
+def commit_scene_edit(
+    proposal_id: Annotated[str, Field(description="From propose_scene_edit.")],
+    allow_new_collisions: Annotated[bool, Field(description=(
+        "Go ahead although the edit makes items collide that do not collide now. Ask the user first."))] = False,
+) -> dict:
+    """
+    Carries out a proposed scene edit in Rhino as one undo step, or changes nothing at all.
+    Reads the open document again first and refuses when another document is open, an edited item has changed, or
+    the collision and room check gives another result than in the proposal. A failure in Rhino takes back what was already done.
+    document_changed and ledger_changed say what happened. After an Undo in Rhino, call sync_scene.
+    """
+    unchanged = {"status": "error", "document_changed": False, "ledger_changed": False}
+    try:
+        proposal = retrieval_store.get_proposal(proposal_id.strip())
+        if not proposal:
+            return {**unchanged, "message": f"Unknown or expired proposal_id: {proposal_id}. Propose the edit again."}
+        if proposal["committed_at"]:
+            return {**unchanged, "message": f"This proposal was already carried out ({proposal['committed_at']})."}
+        state, document = _editable_scene(proposal["scene_id"])
+        if document["document_key"] != proposal["document_key"]:
+            return {**unchanged, "message": f"The proposal was made for {proposal['document_name']}, but {document['name']} is open now "
+                                            "(or it was saved under another name). Open that document, or propose again."}
+        view = _preview_edits(state, document, proposal["edits"])
+        if changed := scene_edit.changed_items(proposal["edited"], view["edited"]):
+            return {**unchanged, "changed_items": changed,
+                    "message": "These items changed since the proposal. Propose the edit again."}
+        check = scene_edit.check_report(view["check"])
+        if view["check"] != proposal["check"]:
+            return {**unchanged, **check, "message": "The scene changed since the proposal, so its collisions or outside-room items "
+                                                     "are now other ones. Propose the edit again."}
+        if check["new_collision_count"] and not allow_new_collisions:
+            return {**unchanged, **check, "message": "The edit makes new collisions. Change it, or ask the user and pass "
+                                                     "allow_new_collisions=true."}
+        done = _run_scene_edit(state, document, view, _placeable(proposal["edits"]))
+    except (scene_document.DocumentUnavailable, ValueError) as exc:
+        return {**unchanged, "message": str(exc)}
+    if "message" in done:
+        return {"status": "error", "ledger_changed": False, **done}
+
+    try:
+        retrieval_store.proposal_committed(proposal_id.strip())
+        state = retrieval_store.scene_state(proposal["scene_id"])
+        # The ledger takes what stands in Rhino now, not what was planned.
+        plan = scene_document.plan_sync(state, _read_open_document(_linked_guids(state)), retrieval_store.get_asset, view["decided"])
+        plan["origin"] = {"proposal_id": proposal_id.strip(), "edits": proposal["edits"]}
+        revision = retrieval_store.apply_document_plan(plan)
+        now = retrieval_store.validate_scene(proposal["scene_id"], limit=None)
+    except (scene_document.DocumentUnavailable, ValueError, KeyError, sqlite3.Error) as exc:
+        return {"status": "error", "document_changed": True, "ledger_changed": False, "message":
+                f"The edit is done in Rhino, but the ledger could not be updated ({exc}). Call sync_scene; do not commit again."}
+    return {
+        "status": "success", "document_changed": True, "ledger_changed": True, "revision": revision, "document": document["name"],
+        "items": scene_edit.items(view["actions"], view["before"], plan),
+        **scene_edit.check_report(scene_edit.compare_checks(view["check_before"], now)),
+        **done, "undo": "One Undo in Rhino takes the whole edit back; call sync_scene after it.",
+    }
 
 
 def _scene_inventory(guids: list[str]) -> dict:
@@ -4262,6 +4490,60 @@ def prepare_3d_print(
     return json.dumps(reply)
 
 
+class _NoCleanBlock(ValueError):
+    """Why an asset cannot be placed as a clean block; ``details`` go into the tool's reply."""
+
+    def __init__(self, message: str, **details):
+        super().__init__(message)
+        self.details = details
+
+
+def _clean_block(asset: dict) -> tuple[dict, dict]:
+    """(plan, contract) of an asset that can be placed as a native block; _NoCleanBlock says why it cannot."""
+    asset_id = asset["asset_id"]
+    library_root = Path(GENERATED_LIBRARY_DIR).resolve()
+    plans = clean_blocks.load_library_plans(library_root)
+    plan = plans.get("assets", {}).get(asset_id)
+    if not plan or not plan.get("eligible"):
+        raise _NoCleanBlock(
+            f"{asset_id} has no clean-block plan that passes the gates"
+            + (f": {plan.get('reason')}" if plan else ": none has been made for it yet."),
+            eligible_asset_ids=plans.get("eligible", []),
+            fallback=f"place_generated_asset(asset_id='{asset_id}') places the welded mesh.")
+    try:
+        # First use on a PyPI install downloads the GLB + contract (sha256-verified).
+        contract = exchange.load_contract(model_store.ensure_generated_files(asset, library_root)["contract"])
+        source = Path(contract["_resolved_file"]).read_bytes()
+    except Exception as exc:
+        raise _NoCleanBlock(str(exc)) from exc
+    if hashlib.sha256(source).hexdigest() != plan.get("source_sha256"):
+        raise _NoCleanBlock(f"The clean-block plan for {asset_id} was fitted to a different GLB; "
+                            "rebuild it with python tools/build_clean_blocks.py.")
+    return plan, contract
+
+
+def _clean_block_material(contract: dict) -> tuple[str, dict | None]:
+    material_id = next((row["material_id"] for row in contract.get("materials", []) if row.get("material_id")), "")
+    return material_id, material_library.get(material_id) if material_id else None
+
+
+def _fallback_warning(count: int) -> dict:
+    return {"warning": f"{count} SubD part(s) could not be interpolated through their cage in this Rhino "
+                       "and were built as plain SubD of the cage (slightly smaller than the fitted shape; "
+                       "deviation_from_mesh_mm does not cover them)."} if count else {}
+
+
+def _clean_block_arguments(plan: dict, contract: dict) -> dict:
+    """What clean_blocks.placement_script needs about the asset, besides where it goes."""
+    material_id, material = _clean_block_material(contract)
+    return {
+        "material": material, "material_name": exchange.material_name(material_id) if material else "",
+        "passport": contract.get("passport"),
+        "cage_path": str(paths.rhino_readable(Path(GENERATED_LIBRARY_DIR).resolve() / plan["cage_file"]))
+        if plan.get("cage_file") else "",
+    }
+
+
 @mcp.tool()
 def place_clean_block(
     asset_id: Annotated[str, Field(description="Library asset, e.g. gen-dining-table-rect-1.")],
@@ -4295,27 +4577,10 @@ def place_clean_block(
     values = [x_mm, y_mm, z_mm, rotation_degrees]
     if not all(isinstance(v, (int, float)) and math.isfinite(v) for v in values):
         return json.dumps({"status": "error", "message": "Placement values must be finite numbers."})
-    library_root = Path(GENERATED_LIBRARY_DIR).resolve()
-    plans = clean_blocks.load_library_plans(library_root)
-    plan = plans.get("assets", {}).get(asset_id)
-    if not plan or not plan.get("eligible"):
-        return json.dumps({
-            "status": "error",
-            "message": f"{asset_id} has no clean-block plan that passes the gates"
-                       + (f": {plan.get('reason')}" if plan else ": none has been made for it yet."),
-            "eligible_asset_ids": plans.get("eligible", []),
-            "fallback": f"place_generated_asset(asset_id='{asset_id}') places the welded mesh.",
-        })
     try:
-        # First use on a PyPI install downloads the GLB + contract (sha256-verified).
-        contract = exchange.load_contract(model_store.ensure_generated_files(asset, library_root)["contract"])
-        source = Path(contract["_resolved_file"]).read_bytes()
-    except Exception as exc:
-        return json.dumps({"status": "error", "message": str(exc)})
-    if hashlib.sha256(source).hexdigest() != plan.get("source_sha256"):
-        return json.dumps({"status": "error",
-                           "message": f"The clean-block plan for {asset_id} was fitted to a different GLB; "
-                                      "rebuild it with python tools/build_clean_blocks.py."})
+        plan, contract = _clean_block(asset)
+    except _NoCleanBlock as exc:
+        return json.dumps({"status": "error", "message": str(exc), **exc.details})
     try:
         scene = _placement_scene(scene_id.strip(), room_id.strip())
     except (ValueError, scene_document.DocumentUnavailable) as exc:
@@ -4325,17 +4590,12 @@ def place_clean_block(
         row, entries = _new_row(scene, asset_id, room_id.strip(), locked, {
             "x_mm": x_mm, "y_mm": y_mm, "z_mm": z_mm, "rotation_degrees": rotation_degrees, "scale": 1.0})
         scene_cs = scene_document.placement_cs("new[] { id }", scene["scene_id"], row, entries)
-    material_id = next((row["material_id"] for row in contract.get("materials", []) if row.get("material_id")), "")
-    material = material_library.get(material_id) if material_id else None
     report_path = Path(tempfile.gettempdir()) / "almond_clean_block_report.json"
     report_path.unlink(missing_ok=True)
     try:
         script = clean_blocks.placement_script(
             plan, x_mm=x_mm, y_mm=y_mm, z_mm=z_mm, rotation_degrees=rotation_degrees, layer=layer,
-            report_path=str(report_path), material=material,
-            material_name=exchange.material_name(material_id) if material else "",
-            passport=contract.get("passport"), scene_cs=scene_cs,
-            cage_path=str(paths.rhino_readable(library_root / plan["cage_file"])) if plan.get("cage_file") else "")
+            report_path=str(report_path), scene_cs=scene_cs, **_clean_block_arguments(plan, contract))
         result = json.loads(_send_and_receive(
             json.dumps({"type": "execute", "script": script}).encode("utf-8"), timeout=120.0))
     except ConnectionRefusedError:
@@ -4348,7 +4608,6 @@ def place_clean_block(
         report = json.loads(report_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return json.dumps({"status": "error", "message": "Rhino ran the block script but wrote no report."})
-    fallbacks = int(report.get("subd_interpolation_fallbacks") or 0)
     return json.dumps({
         "status": "success",
         "asset_id": asset_id,
@@ -4356,14 +4615,12 @@ def place_clean_block(
         "block_definition": report.get("definition"),
         "definition_reused": report.get("reused"),
         "nested_definitions": report.get("nested_definitions"),
-        **({"warning": f"{fallbacks} SubD part(s) could not be interpolated through their cage in this Rhino "
-                       "and were built as plain SubD of the cage (slightly smaller than the fitted shape; "
-                       "deviation_from_mesh_mm does not cover them)."} if fallbacks else {}),
+        **_fallback_warning(int(report.get("subd_interpolation_fallbacks") or 0)),
         "parts": sum(len(g["members"]) for g in plan["groups"]) + len(plan.get("subd_parts", [])),
         "strategy": plan.get("strategy"),
         "roles": plan.get("roles"),
         "deviation_from_mesh_mm": plan.get("deviation"),
-        "material_id": material_id or None,
+        "material_id": _clean_block_material(contract)[0] or None,
         "dimension_check": exchange.dimension_report(contract, report),
         "layer": layer,
         "part_layers": f"{clean_blocks.PART_LAYER_ROOT}::<role>",
