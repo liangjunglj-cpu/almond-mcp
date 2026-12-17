@@ -65,7 +65,8 @@ Do not substitute another product, and do not upgrade Rhino.
 1. **Verify Rhino 8 for Mac exists** (do not install/upgrade it yourself):
    `test -d "/Applications/Rhino 8.app" && echo ok`
 2. **Install the bridge:** `_PackageManager` in Rhino → search `almondbridge`
-   (headless: `"/Applications/Rhino 8.app/Contents/Resources/bin/yak" install almondbridge`).
+   (headless, Rhino 8.22 or later; before that the Mac `yak` could install into the
+   wrong folder: `"/Applications/Rhino 8.app/Contents/Resources/bin/yak" install almondbridge`).
 3. **Install uv if missing** (`command -v uv` to check): `brew install uv`
 4. **Register the MCP server** — command `uvx`, args `["almond-mcp"]`:
    - Claude Desktop: add under `mcpServers` in

@@ -1,214 +1,222 @@
-# almondbridge on Rhino 8 for Mac: test checklist
+# almondbridge on Rhino 8 for Mac: test checklist (about 30 minutes)
 
-The macOS package (`almondbridge-<version>-rh8_0-mac.yak`, the `net7.0` build) compiles and packages on
-Windows, but **nobody has run it on a Mac yet**. Work through this list on a real Mac before the package
-is pushed to Yak. Yak versions are immutable, so a broken push cannot be replaced, only superseded.
+Nobody has run Almond in Rhino on a Mac yet. The Mac package builds, and everything around Rhino is tested on a Mac
+by CI, but only a person with a Mac and Rhino 8 can check the rest. The Mac package is not published until this
+list passes, because a published version can never be replaced.
 
-Write down the result of each step (pass, fail, or the exact message) in the table at the end, and
-attach screenshots of anything that looks wrong.
-
-## Readiness status (2026-11-28)
-
-**Not ready to publish.** Everything below builds and passes its tests on Windows; nothing has run on macOS.
-
-Done and covered by tests that run on any OS (`tests/test_macos_support.py`, `tests/test_rhino_host.py`):
-
-- The bridge builds for `net48` (Windows Yak, unchanged) and `net7.0` (macOS Yak, `rh8_0-mac`), both against the
-  8.0 GA RhinoCommon. `tools/build_yak.ps1` and `tools/verify_yak.py` package and check both.
-- One data folder on both sides: `~/Library/Application Support/Almond` (token, state DB, libraries). The token
-  file is created with mode 0600.
-- `uvx`/`uv` are found from a Dock-launched Rhino (`/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`), for
-  the native solver and for `AlmondMCPStart`.
-- Windows-only calls are guarded: Explorer becomes Finder, the `user32` drag hand-over becomes a pick, and
-  Karamba reports itself unavailable instead of calling `kernel32`.
-- Fonts: viewport text uses Menlo instead of Consolas (not on macOS without Office); the panels fall back to
-  the system font (`-apple-system`) after Segoe UI. Legacy fallbacks use `~/Documents`, not .NET 7's `$HOME`.
-- `doctor` has a *Rhino 8* section (Rhino location, installed almondbridge versions, the Yak install command,
-  Claude Desktop's `command`, and the full `uvx` path when a bare `uvx` would fail from the Dock). When
-  something other than the bridge holds port 5000 it says so, naming the process (`lsof`) and AirPlay
-  Receiver, instead of timing out or reading an HTTP reply as a 1.2 GB message.
-- macOS install steps and troubleshooting rows in `README.md` and `AGENTS.md`.
-
-Checked on a real Mac by CI (the `macos-bridge` job in `.github/workflows/release-candidate.yml`, on every PR):
-
-- the `net7.0` bridge compiles on macOS;
-- the bridge's own `AlmondPlatform.cs` and `BridgeAuth.cs`, compiled into the .NET test host and run on .NET 7:
-  the data folder matches the server's, the token is mode 0600 and survives being replaced, the server reads it,
-  and revoking removes it;
-- `uv`/`uvx` found in `~/.local/bin` with launchd's minimal PATH, and the `brew install uv` hint when missing;
-- *Open folder* via `open`; the Library browser's archive server and the solver's process boundary on macOS;
-- the full Python suite and `doctor` on macOS. The job's log also records whether anything (AirPlay Receiver)
-  listens on port 5000 on the runner.
-
-So steps 2.1–2.2 below are covered in part, and the token, `uvx` and folder rows of the table are lower risk. CI
-cannot load the plug-in in Rhino, so a person still runs every step.
-
-Still needs a real Mac with Rhino 8 (each is a step below):
-
-| Risk | Why it cannot be checked on Windows | Step |
-| --- | --- | --- |
-| The `net7.0` plug-in loads in Rhino 8 for Mac (no missing assembly, no `System.Drawing` failure for `Icon`/`Bitmap`) | Only Rhino for Mac's runtime can load it | 1, 4.5 |
-| The macOS paths are right: Yak CLI at `Rhino 8.app/Contents/Resources/bin/yak`, packages in `~/Library/Application Support/McNeel/Rhinoceros/packages/8.0` | Taken from McNeel's docs, not observed | 1, 3 |
-| Token in the right folder with mode 0600; removed on quit | `UnixCreateMode` and `File.Replace` only run on Unix | 2, 8 |
-| Bridge on port 5000 next to AirPlay Receiver: does the bind fail, or does `127.0.0.1` win? What does `doctor` print? | Needs macOS's AirPlay listener | 2.3, 3 |
-| Panels in WKWebView: rendering, the `almond-action` navigation messages, the 127.0.0.1 archive | Windows uses WebView2 | 4 |
-| Drag becomes a pick; click placement; undo | Mouse capture differs | 5 |
-| `uvx` found from a Dock-launched Rhino; first-run solver download | Needs launchd's PATH | 6 |
-| Roslyn (`execute_rhino_script`) next to Rhino for Mac's own Microsoft.CodeAnalysis | Assembly loading on Rhino for Mac | 7 |
-| Claude Desktop for macOS with a bare `uvx` | Needs the Dock-launched app | 7 |
+You type or paste commands in **Terminal** and in **Rhino's command line**. If a step fails, copy the message,
+take a screenshot, and go on with the next one. Nothing here touches your own models: use a new, empty file.
 
 ## What you need
 
-- A Mac with **Rhino 8 for Mac** (any service release; note the exact one from *Rhino → About Rhinoceros*)
-  and whether it is Apple silicon or Intel.
-- [Homebrew](https://brew.sh), then `brew install uv`.
-- The macOS Yak from the pull request's CI run: open the PR's *Checks* tab, select *Build and verify release
-  candidate*, download the `almond-release-candidate` artifact and unzip it. Inside
-  `release-<version>/` is `almondbridge-<version>-rh8_0-mac.yak`, next to `yak-verification-mac.json`.
-- Optional: Claude Desktop for macOS, to test the MCP path end to end.
+- A Mac with Rhino 8. Any version works; 8.22 or later is best (see step 2 if yours is older).
+- Two files from the owner, both from the same CI run, saved in a new folder `almond-test` in your home folder:
+  - `almondbridge-<version>-rh8_0-mac.yak`, the Rhino plug-in
+  - `almond_mcp-<version>-py3-none-any.whl`, the engine behind it
 
-Before you start, turn off **AirPlay Receiver** (*System Settings → General → AirDrop & Handoff*). Since
-macOS 12 it listens on port 5000, the bridge's fixed port. Step 2 also checks what happens when it is
-left on.
+*For the owner:* on the pull request open **Checks → Build and verify release candidate**, download
+`almond-release-candidate` and take the two files out of it. The version need not be on PyPI: step 1 makes the Mac
+use the `.whl`.
 
-## 1. Install and load
+## A. Install (6 minutes)
 
-1. Quit Rhino. Install the package with Rhino's Yak CLI:
-
-   ```sh
-   "/Applications/Rhino 8.app/Contents/Resources/bin/yak" install ~/Downloads/almondbridge-<version>-rh8_0-mac.yak
-   ```
-
-   If that path does not exist, start Rhino and drag the `.yak` file onto the Rhino window instead.
-2. Start Rhino. The command history should show:
-
-   ```
-   RhinoAlmondBridge: Loading MCP Bridge plugin...
-   RhinoAlmondBridge: TCP listener started on port 5000.
-   ```
-
-3. Check *Rhino → Settings → Plug-ins*: **RhinoAlmondBridge** is listed and loaded, with no load error.
-
-If the plug-in fails to load, copy the full error text. Also note whether
-`~/Library/Application Support/McNeel/Rhinoceros/packages/8.0/almondbridge/` contains `RhinoAlmondBridge.rhp`,
-`Microsoft.CodeAnalysis.dll`, `Microsoft.CodeAnalysis.CSharp.dll` and `Newtonsoft.Json.dll`.
-
-## 2. Bridge status and session token
-
-1. Run `AlmondMCPStatus`. Expected: the bridge reports it is listening on 127.0.0.1:5000.
-2. In Terminal:
-
-   ```sh
-   ls -l ~/Library/Application\ Support/Almond/bridge.token
-   ls ~/.local/share/Almond 2>/dev/null && echo "WRONG FOLDER USED"
-   ```
-
-   Expected: the token file exists with mode `-rw-------` (owner only), and the second command prints nothing.
-3. Optional: turn AirPlay Receiver back on and restart Rhino. Record whether the bridge still binds
-   (`TCP listener started` vs `Failed to bind port 5000`) and what step 3's `doctor` says. If the bridge
-   lost the port, `doctor` should report that the port *answered with HTTP* and name `ControlCenter`
-   (AirPlay Receiver). Then turn it off again.
-
-## 3. doctor
-
-With Rhino open:
+**1.** Quit Rhino. Turn off **System Settings → General → AirDrop & Handoff → AirPlay Receiver** (it uses port 5000,
+which Almond needs). Then paste this in Terminal and keep the window open:
 
 ```sh
-uvx almond-mcp doctor
+command -v uvx || brew install uv
+cd ~/almond-test && ls *.yak *.whl
+export V=$(ls *.yak | sed -E 's/almondbridge-(.*)-rh8.*/\1/') UV_FIND_LINKS="$PWD"
+launchctl setenv UV_FIND_LINKS "$PWD"
+uvx almond-mcp@$V --version
 ```
 
-Expected: every check passes, including **bridge listening on 127.0.0.1:5000** and **bridge accepts this
-client's session token**. "model files present 0/N" is normal on a fresh install. Paste the full output.
+You should see both files, then the version number. The first run downloads for a minute.
+Without Homebrew, install uv from [docs.astral.sh/uv](https://docs.astral.sh/uv/). The `launchctl` line gives the
+same setting to apps started from the Dock; step 20 undoes it.
 
-Also check the **Rhino 8** section, which only prints `ok` or `note` lines:
+**2.** Install the plug-in:
 
-- `Rhino 8 found - /Applications/Rhino 8.app` (or `~/Applications`). If it says *not at*, note where Rhino is.
-- `almondbridge installed - <version> in ~/Library/Application Support/McNeel/Rhinoceros/packages/8.0`. If it
-  says *no almondbridge in*, find the folder the package really went to and write it down: `rhino_host.py`
-  needs the right path.
-- If Claude Desktop is configured: its `command`, and a note with the full `uvx` path when `uvx` is in
-  `/opt/homebrew/bin` or `~/.local/bin`.
+```sh
+"/Applications/Rhino 8.app/Contents/Resources/bin/yak" install "$PWD/almondbridge-$V-rh8_0-mac.yak"
+```
 
-## 4. Panels (web views)
+You should see that almondbridge was installed. If the command fails or Rhino is older than 8.22, drag the `.yak` file onto
+Rhino's window instead and say so.
 
-The panels are Eto WebViews, which on macOS are WKWebView rather than Edge WebView2.
+**3.** Start Rhino **from the Dock**, not from Terminal, and open a new file in **millimetres**. Run `AlmondMCPStatus`.
 
-1. Run `Almond`. The **Almond** panel opens with the Models thumbnails rendered: not blank, no "script error".
-   Search for `chair`, open a model's details, and check that the 3D preview turns.
-2. Run `AlmondLibraryBrowser`. The full browser view opens in your default web browser.
-3. Run `AlmondResults`. The **Almond Results** panel opens (it can be empty before an analysis).
-4. Run `AlmondEnvironment` (Simulation, BETA). The panel renders. After any study run (step 7), its
-   *Open folder* button should open the run folder in **Finder**.
-5. Check the panel tab icons. The Almond and Almond Results tabs show the almond icon, not a blank square.
+You should see `Bridge:  listening on 127.0.0.1:5000`. *Unknown command* means the plug-in did not load: run the
+report in step 4, send it, and stop there.
 
-## 5. Placement
+**4.** Back in Terminal, write the report to send back:
 
-Set the document units to millimetres, then:
+```sh
+{ sw_vers; uname -m
+  defaults read "/Applications/Rhino 8.app/Contents/Info" CFBundleVersion
+  "/Applications/Rhino 8.app/Contents/Resources/bin/yak" list
+  ls -lR ~/Library/Application\ Support/McNeel/Rhinoceros/packages/8.0/almondbridge | head -30
+  ls -l ~/Library/Application\ Support/Almond/bridge.token
+  ls -d ~/.local/share/Almond && echo "WRONG FOLDER"
+  lsof -nP -iTCP:5000 -sTCP:LISTEN
+  find "$TMPDIR/RhinoCompat" -type f -exec tail -n 60 {} +
+  uvx almond-mcp@$V doctor; } > ~/Desktop/almond-report.txt 2>&1; cat ~/Desktop/almond-report.txt
+```
 
-1. Click a model thumbnail's place action. Rhino prompts *Pick model insertion point*, a red preview box
-   follows the cursor, and a click places the model as a block.
-2. **Drag** a thumbnail from the panel into a viewport and release it. On macOS a drag is expected to
-   become a pick: after you release, Rhino prompts for the insertion point and a click places the model.
-   (Windows hands the held pointer to the viewport directly; macOS has no equivalent hand-over.) Record
-   what happens, especially if the release itself places the model, or if nothing happens.
-3. Place the same model again with the light (reduced) detail option, then run `_Undo` once. Only the last
-   placement should be removed.
+You should see the token file as `-rw-------`, no *WRONG FOLDER*, `Rhino 8 found`, `almondbridge installed`, and
+*ok* for the bridge and for its token. "Model files present 0/N" and a missing `RhinoCompat` folder are normal.
 
-## 6. Structure solve (native engine)
+## B. Command line and scripts in Rhino (4 minutes)
 
-1. Draw a simple portal frame as centre lines (two 3 m columns and a 6 m beam), select it and run
-   `AlmondStructure`. Keep **Engine: native**, then run the analysis.
-2. The first run downloads the solver through `uvx` (this needs network access) and can take a minute.
-   Expected: utilisation results, and the deflected shape drawn in the viewport. `AlmondResults` lists the
-   members. The viewport legend's small text is in Menlo (monospace), its headline in Arial Black, with
-   nothing overlapping or cut off.
-3. Start Rhino from the **Dock** (not from Terminal) for this step, so it gets macOS's minimal `PATH`. The
-   solver should still find `uvx` in `/opt/homebrew/bin` (Apple silicon) or `/usr/local/bin` (Intel).
-4. Switch **Engine: Karamba** and run again. Expected: no crash. The analysis falls back to an audited
-   template or a rule-based estimate, and the warnings include
-   `the Karamba3D api path is Windows only in this Almond release`.
+**5.** Find and read (nothing changes in Rhino):
 
-## 7. MCP end to end (optional, Claude Desktop)
+```sh
+uvx almond-mcp@$V tools laser
+uvx almond-mcp@$V read search_generated_assets query=chair --pick 'assets.*.asset_id'
+uvx almond-mcp@$V background status
+```
 
-1. Add the server to `~/Library/Application Support/Claude/claude_desktop_config.json`:
+You should see `prepare_laser_cut` in the list, some names like `gen-office-chair-1`, and a running background Almond.
+Keep the quotes: without them Terminal answers *no matches found*.
 
-   ```json
-   { "mcpServers": { "Almond": { "command": "uvx", "args": ["almond-mcp"] } } }
-   ```
+**6.** Make the test objects. This compiles a script inside Rhino:
 
-   If Claude reports `spawn uvx ENOENT`, replace `"uvx"` with the full path from `which uvx`.
-2. Quit Claude Desktop completely (⌘Q) and reopen it. The Almond tools are listed.
-3. Ask Claude to run `execute_rhino_script` with a script that adds a sphere. This compiles C# with Roslyn
-   on Rhino's .NET runtime. Expected: a sphere appears, and one `_Undo` removes it.
-4. Ask for `place_structural_reference`, then `validate_structure` on the placed members. This is the same
-   native solve as step 6, driven over the bridge.
-5. Optional: run one `analyze_daylight` study on a shoebox room, then `show_environment_result`.
+```sh
+cat > objects.cs <<'CS'
+public class Script
+{
+    public static List<Guid> Run(RhinoDoc doc)
+    {
+        var ids = new List<Guid>();
+        Action<double, double, double, double, double> box = (x, y, w, d, h) => ids.Add(doc.Objects.AddBrep(
+            new Box(Plane.WorldXY, new Interval(x, x + w), new Interval(y, y + d), new Interval(0, h)).ToBrep()));
+        box(0, 0, 120, 80, 3);
+        box(200, 0, 40, 40, 30);
+        var p = new[] { new Point3d(0, 3000, 0), new Point3d(0, 3000, 3000), new Point3d(6000, 3000, 3000), new Point3d(6000, 3000, 0) };
+        for (int i = 0; i < 3; i++) ids.Add(doc.Objects.AddLine(p[i], p[i + 1]));
+        doc.Views.Redraw();
+        return ids;
+    }
+}
+CS
+uvx almond-mcp@$V edit execute_rhino_script script=@objects.cs
+```
 
-## 8. Shutdown
+You should see `"status": "success"` and five objects in Rhino: a thin board, a block, and three lines that make a
+frame. Run `_Undo` once in Rhino: all five go. Run `_Redo`: they come back.
 
-Quit Rhino. `~/Library/Application Support/Almond/bridge.token` should be gone.
+## C. The Almond panel (6 minutes)
 
-## Results
+**7.** Run `Almond` in Rhino. A panel opens with four cards and an almond icon on its tab. Not blank, and the text is
+readable in light and dark mode.
 
-| Step | Result | Notes |
-| --- | --- | --- |
-| Rhino version, chip | | |
-| 1 Install and load | | |
-| 2 Status and token (mode 0600, right folder) | | |
-| 2.3 AirPlay Receiver on | | |
-| 3 doctor | | |
-| 4.1 Almond panel | | |
-| 4.2 Library browser | | |
-| 4.3 Results panel | | |
-| 4.4 Environment panel and Finder | | |
-| 4.5 Tab icons | | |
-| 5.1 Click placement | | |
-| 5.2 Drag placement | | |
-| 5.3 Light detail and undo | | |
-| 6.1 to 6.3 Native solve, started from the Dock | | |
-| 6.4 Karamba fallback | | |
-| 7 MCP end to end | | |
-| 8 Token removed on quit | | |
+**8.** Open the models page. Thumbnails appear. Search for `chair`, open one, and turn the 3D preview with the mouse.
 
-If everything passes, the macOS Yak from the same CI run can be pushed alongside the Windows one. Push it
-only after this table is filled in.
+**9.** Use a chair's place button. Rhino asks for an insertion point, a red box follows the cursor, and **one** click
+places the chair. Write down if it takes two clicks.
+
+**10.** Drag a thumbnail into a viewport and let go. On a Mac, Rhino should then ask for the insertion point. Click,
+then run `_Undo` once: only that chair goes.
+
+**11.** Run `AlmondLibraryBrowser`. The same library opens in your web browser.
+
+## D. Make: laser cut and 3D print (7 minutes)
+
+**12.** Select the thin board and run `AlmondManufacture`. On **Laser cut**, press **Make sheets from Rhino
+selection**. The first run can take a minute.
+
+You should see progress on the page, then one sheet with a map of it, and new `ALMOND-LASER` layers in Rhino.
+
+**13.** Press **Open files and cut list**. **Finder** opens a folder with DXF, SVG and `cut_list.html`. Then press
+**Remove sheets from Rhino**: the sheets go and the board stays.
+
+**14.** Select the block, open the **3D print** tab and press **Slice and preview Rhino selection**.
+
+You should see time and filament, the printed block in Rhino, and the tool paths drawn in colour on the page. Press
+play, drag the sliders, and turn the view with the mouse. Say if the drawing is empty or slow.
+
+**15.** With nothing selected, press the button again, pick the block in Rhino and press **Enter**. While it works,
+press **Esc**. Did Rhino take Enter and Esc without an extra click? You should see *Cancelled*, and Rhino still works.
+
+## E. Structure and simulation (4 minutes)
+
+**16.** Select the three lines, run `AlmondStructure` and press **Run native analysis**. You should see the deflected
+frame in the viewport with a readable legend, and results on the page. `AlmondResults` lists the three members.
+
+**17.** Run `AlmondEnvironment`, press **Place tutorial model**, and look through the tabs. A small model appears in
+Rhino and no page is blank. No study is needed.
+
+## F. Closing (3 minutes)
+
+**18.** Turn AirPlay Receiver back **on** and restart Rhino. Run `AlmondMCPStatus` and
+`uvx almond-mcp@$V doctor | grep -i -A2 bridge`, and send both answers. Either the bridge listens anyway, or both
+name AirPlay Receiver. Set AirPlay as you had it.
+
+**19.** Quit Rhino, then:
+
+```sh
+uvx almond-mcp@$V background stop
+ls ~/Library/Application\ Support/Almond/bridge.token
+```
+
+You should see *Closed the background Almond* and, for the token, *No such file*.
+
+**20.** Clean up, if you do not want to keep Almond:
+
+```sh
+launchctl unsetenv UV_FIND_LINKS
+"/Applications/Rhino 8.app/Contents/Resources/bin/yak" uninstall almondbridge
+```
+
+## Optional: Claude Desktop (5 minutes, before step 18)
+
+Add this to `~/Library/Application Support/Claude/claude_desktop_config.json`, with the version and the full path
+that `which uvx` prints, then quit Claude with ⌘Q and reopen it:
+
+```json
+{ "mcpServers": { "Almond": { "command": "/opt/homebrew/bin/uvx", "args": ["almond-mcp@<version>", "serve", "--compact"] } } }
+```
+
+Claude lists fifteen Almond tools (compact mode). Ask it to *place a structural reference portal frame and check
+it*. The frame appears in Rhino and Claude reports the result. Then remove `"serve", "--compact"`, restart Claude, and
+check that the full list appears. Remove the entry when you are done.
+
+## What to send back
+
+1. `almond-report.txt` from your desktop.
+2. This list, with *ok* or what happened instead:
+
+| Step | Result | Step | Result |
+| --- | --- | --- | --- |
+| 1 uv and engine | | 11 Browser | |
+| 2 Install | | 12 Laser cut | |
+| 3 Plug-in loads | | 13 Finder, remove | |
+| 4 Report | | 14 3D print and viewer | |
+| 5 Command line | | 15 Enter and Esc | |
+| 6 Script, undo, redo | | 16 Structure | |
+| 7 Panel | | 17 Simulation | |
+| 8 Models, 3D preview | | 18 AirPlay on | |
+| 9 Place, number of clicks | | 19 Closing | |
+| 10 Drag, undo | | Claude Desktop (optional) | |
+
+3. Screenshots of the panel (steps 8, 12 and 14) and of anything wrong. For an error in Rhino, also the command
+   history (`_CommandHistory`).
+
+## For the owner: reading the result
+
+**Must pass before a Mac package is published:** 1 to 4, 6, 7, 9, 12 to 14, 16, 19. The others can be released as
+known limits if they are written in the package description. Test Apple silicon; Intel is a bonus. Push the Mac
+package of the CI run that was tested, not a rebuild.
+
+Already checked without Rhino: the `macos-bridge` job of `.github/workflows/release-candidate.yml` builds the plug-in
+on a Mac, runs its folder, token, `uvx` and manufacture code on .NET 7 and .NET 10, loads the panel's page in
+WKWebView, uses the command line without a `TMPDIR`, and runs the whole Python suite.
+
+Known limits on a Mac, not faults:
+
+- Karamba3D is Windows only. The built-in solver does the work.
+- Dragging a thumbnail becomes a pick of the insertion point (step 10).
+- Rhino 8 for Mac has run on .NET 7, 8 (from 8.20) and 10 (from 8.36). The plug-in is built for .NET 7, which the
+  later ones load. If it does not load, the `RhinoCompat` lines of the report say why.
+- Before 8.22, Rhino's `yak` command could install into the wrong folder. Dragging the file onto Rhino avoids that.
+- The optional faster daylight (`almond-mcp[fast]`) has no build for Intel Macs; the normal one works.
