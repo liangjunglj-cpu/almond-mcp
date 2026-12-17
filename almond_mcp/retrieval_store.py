@@ -453,7 +453,7 @@ class AlmondStore:
     def search_assets(
         self,
         query: str = "",
-        library_id: str = "",
+        library_id: str | tuple[str, ...] = "",
         category: str = "",
         max_width_mm: float = 0,
         max_depth_mm: float = 0,
@@ -469,9 +469,11 @@ class AlmondStore:
         joins = ""
         ordering = "a.series, a.product, a.asset_id"
 
-        if library_id.strip():
-            clauses.append("a.library_id = ?")
-            parameters.append(library_id.strip().lower())
+        libraries = (library_id,) if isinstance(library_id, str) else library_id
+        libraries = [name.strip().lower() for name in libraries if name.strip()]
+        if libraries:
+            clauses.append(f"a.library_id IN ({','.join('?' * len(libraries))})")
+            parameters.extend(libraries)
         else:
             clauses.append("a.library_id != ?")
             parameters.append(RETIRED_LIBRARY_ID)

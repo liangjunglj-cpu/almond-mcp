@@ -129,6 +129,15 @@ Two pieces work together:
 
 ## What's new
 
+### Next release (0.9)
+
+- **Fewer overlapping tools.** Sixteen tools that repeated others or gave fixed advice are no longer listed: listing
+  and searching are one tool in each library, and drawing and diagram assets share theirs. The old names can still
+  be called with their old arguments; `almond-mcp serve --old-tools` lists them again. The mapping and the reasons
+  are in [docs/tool-surface-audit.md](docs/tool-surface-audit.md).
+- **Suggestions show their evidence.** `recommend_generated_assets` returns measured dimensions, clearances and
+  which words matched where; `publish_to_chestnut` says how it guessed fixed or movable.
+
 ### 0.8.1
 
 A small release: what was merged since 0.8.0, a new icon and a README you can see.
@@ -248,15 +257,16 @@ on Rhino Package Manager (`almondbridge`) and PyPI (`almond-mcp`).
 Run
 `almond-mcp library --open` for the local Neo Swiss interface: 47 Meshy models,
 7 drawing elements, linked SVG/DXF views, downloads, and source evidence in
-one searchable catalogue. The same index is exposed through the MCP tool
-`search_asset_repository` and `almond://repository/{asset_id}` resources.
+one searchable catalogue. An AI reads the same records as
+`almond://repository/{asset_id}` resources and searches them with
+`search_generated_assets` (models) and `search_drawing_assets` (drawing elements).
 See the [Object Archive guide](docs/object-archive-0.6-rc3.md).
 
 All 144 generated
 models now carry embedded asset passports. The Python package ships their
 catalogue and previews; each model file (GLB + sidecar contract) downloads from
-the matching GitHub release the first time it is used. New MCP tools recommend assets
-with reasons and check rotated clearance envelopes before placement. See
+the matching GitHub release the first time it is used. MCP tools recommend assets
+with their evidence and check rotated clearance envelopes before placement. See
 [the release guide](docs/semantic-assets-0.6.md) for the workflow, packaging,
 verification and remaining Rhino integration checks. The
 [drafting update](docs/drafting-0.6-rc2.md) adds a ten-model SVG/DXF pilot,
@@ -337,7 +347,7 @@ and a Claude that supports MCP (Claude Desktop or Claude Code).
    `uvx almond-mcp fetch-assets --generated`.
 7. **Optional extras:** Karamba3D 3.1 enables `validate_structure` (found at
    runtime — never bundled); point `RHINO_MCP_LIBRARY_DIR` at your own
-   Grasshopper definition library to expose it via `list_library`.
+   Grasshopper definition library to let the AI read it with `get_grasshopper_example`.
 
 You never need the large `almond_mcp-<version>.tar.gz` on the GitHub release page:
 the steps above install from the Rhino Package Manager and PyPI. It is the source
@@ -348,6 +358,7 @@ archive, and its size (well over 100 MB) is expected; the release notes say why.
 ```text
 almond-mcp               start the MCP server (also: almond-mcp serve)
 almond-mcp serve --compact   the same with a short tool list, for AI apps that load every tool
+almond-mcp serve --old-tools   also list the tool names 0.9 merged away (docs/tool-surface-audit.md)
 almond-mcp tools         find one of Almond's tools and run it from a terminal, with almond-mcp describe,
                          read and edit (docs/compact-mode-and-command-line.md)
 almond-mcp fetch-assets  download generated models; report missing/invalid model files and their sources
@@ -384,19 +395,18 @@ publish_to_chestnut(
 )
 ```
 
-This preferred tool applies semantic defaults automatically. Its optional
-`behavior` presets are `architecture`, `object`, and `animated`. Use the
-lower-level tool only when explicit physics control is needed:
+By default it guesses from the name whether the object is fixed or movable, and
+the reply says what it chose and why. To decide yourself, give the `behavior`
+(`architecture`, `object` or `animated`) and, when needed, the physics:
 
 ```text
-publish_objects_to_chestnut(
+publish_to_chestnut(
   guids=[...],
-  asset_name="Timber Pavilion",
-  asset_id="timber-pavilion-01",
-  body_type="static",
-  collider="box",
-  preserve_scale=true,
-  mass=0
+  asset_name="Timber Chair",
+  asset_id="timber-chair-01",
+  behavior="object",
+  collider="convex",
+  mass=6
 )
 ```
 
@@ -424,7 +434,8 @@ almond-mcp
 ## Architectural drawing asset library
 
 Representation-only entourage and graphic proxies live in the independent
-drawing asset library. They have a dedicated search:
+drawing asset library, with 2D diagram symbols beside it. One search covers both
+(`library="drawing"` or `"diagram"` for one of them):
 
 ```text
 search_drawing_assets(query="landscape tree")
@@ -449,13 +460,9 @@ The Claude skill in [skills/light-section-drawing](skills/light-section-drawing/
 explains how to make a whole section drawing in the light style.
 
 ```text
-list_drawing_recipes()
+get_drawing_recipe()                                 # lists the recipes
 get_drawing_recipe(recipe_id="light_section_v1")
 apply_drawing_style(recipe_id="light_section_v1")
-create_generation_plan(
-  goal="Produce a technical axonometric",
-  scope="drawing"
-)
 ```
 
 ## Parametric teaching library (Grasshopper)
@@ -498,7 +505,7 @@ material, and a `.almond.json` contract beside it.
 
 ```text
 search_generated_assets(query="bench", max_height_mm=1000)
-get_generated_asset(asset_id="gen-park-bench-1")
+get_generated_asset_passport(asset_id="gen-park-bench-1")
 place_generated_asset(asset_id="gen-park-bench-1", x_mm=2400, y_mm=800, rotation_degrees=90)
 register_scene_instance(scene_id=..., asset_id="gen-park-bench-1", ...)  # then validate_scene_layout
 ```
@@ -657,13 +664,12 @@ The database provides:
 - library-isolated dimensional and category filters;
 - FTS5 natural-language retrieval;
 - R-tree asset and scene-instance spatial indexes;
-- stable scene, room, asset, and instance handles;
-- delta-based scene revisions; and
-- dependency-ordered generation plans.
+- stable scene, room, asset, and instance handles; and
+- delta-based scene revisions.
 
-Search and list tools return compact asset cards. Full provenance,
-footprints, clearances, and source metadata are returned only by
-`get_generated_asset`. Geometry and Grasshopper files remain local.
+Searches return compact asset cards. Footprints, clearances, loads, licence and
+provenance come from `get_generated_asset_passport` (`include_sources=true` adds how
+the model was made). Geometry and Grasshopper files remain local.
 
 Useful tools:
 
@@ -683,11 +689,6 @@ register_scene_instance(
   y_mm=3900
 )
 validate_scene_layout(scene_id="scene_...")
-create_generation_plan(
-  goal="Generate and furnish a compact house",
-  scope="house",
-  scene_id="scene_..."
-)
 ```
 
 The current spatial validator is an R-tree world-AABB broad phase plus room

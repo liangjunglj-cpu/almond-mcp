@@ -1,11 +1,9 @@
 """
 MCP Server for Rhino AI Plugin (v1.4)
 
-Exposes tools for Claude to:
-  1. list_library          — discover available physics archetypes
-  2. get_logic_by_id       — retrieve parsed physics context for a specific archetype
-  3. execute_rhino_script  — send C# RhinoCommon code to the Rhino bridge
-  4. validate_structure    — run Karamba3D structural analysis on generated geometry
+The tools of the MCP server (the environmental ones are in environment_tools.py). Tools return facts,
+computations or Rhino actions; docs/tool-surface-audit.md says why each one exists. Names that were merged
+away are in old_tools.py: still callable, no longer listed.
 """
 import os
 import json
@@ -20,8 +18,10 @@ import uuid
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import Annotated
 from fastmcp import FastMCP
 from fastmcp.resources import ResourceContent, ResourceResult
+from pydantic import Field
 from almond_mcp.ghx_parser import GHParser, validate_capsule_manifest
 from almond_mcp.retrieval_store import AlmondStore
 from almond_mcp.manufacture import laser_cut, print_3d
@@ -58,11 +58,12 @@ READ_ONLY = {"readOnlyHint": True, "openWorldHint": False}
 
 mcp = FastMCP("Almond", instructions=(
     "Almond combines Rhino modelling with a semantic asset library. "
-    "For furnishing: recommend_generated_assets, inspect get_generated_asset_passport "
-    "and preview resources, evaluate_generated_asset_fit, then place_generated_asset "
+    "For furnishing: search_generated_assets, or recommend_generated_assets for what fits a given space; "
+    "inspect get_generated_asset_passport (dimensions, loads, licence, sources) and preview resources; "
+    "evaluate_generated_asset_fit, then place_generated_asset "
     "(or place_clean_block for a native, Make2D-clean block when the asset is eligible). "
     "For drawings: get_asset_drawing for pilot views or generate_asset_drawing_views "
-    "for a library/custom static GLB. Inspect get_generation_sources and audit_asset_drawing. "
+    "for a library/custom static GLB; audit_asset_drawing checks them. "
     "search_detail_sources returns candidate directories, not verified construction details. "
     "Register placements in the scene ledger and validate_scene_layout. "
     "Use measured dimensions, not nominal prompt targets. Usage suggestions are "
@@ -175,7 +176,8 @@ class AssetLibraryIndexer:
 
         print(f"Indexed {len(self.assets)} {self.label} assets.", file=sys.stderr)
 
-    def public_record(self, asset: dict) -> dict:
+    @staticmethod
+    def public_record(asset: dict) -> dict:
         return {key: value for key, value in asset.items() if not key.startswith("_")}
 
     def get(self, asset_id: str) -> dict | None:
@@ -716,41 +718,26 @@ def _post_multipart(url: str, fields: dict[str, str], file_path: str) -> dict:
 # ── MCP Tools ────────────────────────────────────────────────────────────────
 
 @mcp.tool(annotations=READ_ONLY)
-def list_library() -> str:
+def get_grasshopper_example(
+    logic_id: Annotated[str, Field(description="File name without extension, e.g. catenary; empty lists them all")] = "",
+) -> str:
     """
-    Lists all available physics logic archetypes in the Grasshopper library.
-    Use this tool first to discover what logic IDs are available before
-    calling get_logic_by_id.
-
-    Returns:
-        JSON list of logic IDs available (e.g., ["catenary", "bending", "01_simplebeam"]).
+    Reads the user's own folder of Kangaroo2 and Karamba3D example definitions (RHINO_MCP_LIBRARY_DIR; none ship
+    with Almond). Without logic_id it lists the files; with one it returns the components, descriptions and
+    metadata found in that file. Reference only: nothing is opened or solved. For annotated lessons use
+    list_parametric_definitions; for definitions that can run, list_capsules.
     """
-    return json.dumps({
-        "library_dir": LIBRARY_DIR,
-        "total_entries": len(indexer.index),
-        "logic_ids": indexer.list_ids(),
-    })
-
-
-@mcp.tool(annotations=READ_ONLY)
-def get_logic_by_id(logic_id: str) -> str:
-    """
-    Retrieves parsed physics context for a specific Kangaroo2 or Karamba3D archetype.
-    Returns detected components, descriptions, and metadata extracted from the
-    Grasshopper binary file.
-
-    Args:
-        logic_id: The filename (without extension) of the Grasshopper file.
-                  Use list_library() first to see available IDs.
-                  Examples: catenary, bending, 01_simplebeam
-    Returns:
-        JSON string with detected physics components and context, or error.
-    """
-    query_id = logic_id.lower()
-    file_map = indexer.index.get(query_id)
+    if not logic_id.strip():
+        return json.dumps({
+            "library_dir": LIBRARY_DIR,
+            "total_entries": len(indexer.index),
+            "logic_ids": indexer.list_ids(),
+        })
+    file_map = indexer.index.get(logic_id.lower())
 
     if not file_map:
-        return json.dumps({"error": f"Logic '{logic_id}' not found. Use list_library() to see available IDs."})
+        return json.dumps({"error": f"Logic '{logic_id}' not found. "
+                                    "Call get_grasshopper_example without an id to see the available ones."})
 
     # Prioritize GHX > GH > JSON-only
     target_file = file_map.get('ghx') or file_map.get('gh')
@@ -774,51 +761,34 @@ def get_logic_by_id(logic_id: str) -> str:
         return json.dumps({"error": f"Failed to parse '{target_file}': {str(e)}"})
 
 
-
-
-
-
-
-
-@mcp.tool(annotations=READ_ONLY)
-def list_drawing_assets(
-    category: str = "",
-    limit: int = 20,
-    offset: int = 0,
-) -> str:
-    """
-    Lists representation-only entourage and graphic proxy assets.
-
-    Drawing assets are representation elements and do
-    not participate in room collision checks unless explicitly registered.
-    """
-    page = retrieval_store.search_assets(
-        library_id="drawing_assets",
-        category=category,
-        limit=limit,
-        offset=offset,
-    )
-    return json.dumps({
-        "library_id": "drawing_assets",
-        "purpose": "architectural representation and entourage",
-        **page,
-    })
+# Two libraries with the same record format and the same placement: 3D entourage with line art, and 2D diagrams.
+DRAWING_LIBRARIES = {"drawing": "drawing_assets", "diagram": "diagram_assets"}
 
 
 @mcp.tool(annotations=READ_ONLY)
 def search_drawing_assets(
-    query: str = "",
-    category: str = "",
-    max_width_mm: float = 0,
-    max_depth_mm: float = 0,
-    max_height_mm: float = 0,
-    limit: int = 10,
-    offset: int = 0,
+    query: Annotated[str, Field(description="Words to look for; empty lists everything")] = "",
+    category: Annotated[str, Field(description="e.g. human_figure, tree, vegetation, vehicle, planter, texture")] = "",
+    max_width_mm: Annotated[float, Field(description="0 = any")] = 0,
+    max_depth_mm: Annotated[float, Field(description="0 = any")] = 0,
+    max_height_mm: Annotated[float, Field(description="0 = any")] = 0,
+    limit: Annotated[int, Field(description="At most 50")] = 10,
+    offset: Annotated[int, Field(description="Skip this many, for the next page")] = 0,
+    library: Annotated[str, Field(description="drawing (3D entourage and line art), diagram (2D SVG, DWG, DXF) "
+                                              "or empty for both")] = "",
 ) -> str:
-    """Searches only the controlled architectural drawing-asset library."""
+    """
+    Finds entourage and line art for drawings: scale figures, trees, cars, planters, textures and 2D diagram
+    symbols. These are community files each user downloads, so check "available" before placing one with
+    place_drawing_asset. For furniture, and for people, trees and vehicles that need no separate download, use
+    search_generated_assets.
+    """
+    key = library.strip().lower().removesuffix("_assets")
+    if key and key not in DRAWING_LIBRARIES:
+        return json.dumps({"status": "error", "message": "library must be drawing, diagram or empty."})
     return json.dumps(retrieval_store.search_assets(
         query=query,
-        library_id="drawing_assets",
+        library_id=DRAWING_LIBRARIES[key] if key else tuple(DRAWING_LIBRARIES.values()),
         category=category,
         max_width_mm=max_width_mm,
         max_depth_mm=max_depth_mm,
@@ -828,60 +798,52 @@ def search_drawing_assets(
     ))
 
 
+def _drawing_asset(asset_id: str, library: str = "") -> dict | None:
+    """One drawing or diagram asset. Some ids are in both libraries: the one whose file is here wins."""
+    indexers = {"drawing": drawing_asset_indexer, "diagram": diagram_asset_indexer}
+    found = [asset for name, index in indexers.items()
+             if library in ("", name) and (asset := index.get(asset_id))]
+    return next((a for a in found if a.get("file_available")), found[0] if found else None)
+
+
 @mcp.tool(annotations=READ_ONLY)
-def get_drawing_asset(asset_id: str) -> str:
-    """Returns one drawing asset's provenance, scale guidance, and availability."""
-    asset = retrieval_store.get_asset(asset_id, library_id="drawing_assets")
+def get_drawing_asset(
+    asset_id: Annotated[str, Field(description="From search_drawing_assets")],
+) -> str:
+    """One drawing or diagram asset in full: provenance, dimensions, scale guidance, and whether its file is here."""
+    asset = _drawing_asset(asset_id)
     if not asset:
         return json.dumps({
             "status": "error",
             "message": f"Unknown drawing asset_id: {asset_id}",
         })
-    return json.dumps({"status": "success", "asset": asset})
+    return json.dumps({"status": "success", "asset": AssetLibraryIndexer.public_record(asset)})
 
 
-@mcp.tool(annotations=READ_ONLY)
-def list_generated_assets(
-    category: str = "",
-    limit: int = 20,
-    offset: int = 0,
-) -> str:
-    """
-    Lists the redistributable generated asset library: 3D entourage (people,
-    trees, vehicles), site furniture, columns, balustrades,
-    sanitary/kitchen fixtures, and unbranded
-    furniture placeholders. Every asset is a GLB normalised to real-world
-    millimetres with a measured spatial contract and an Almond material_id,
-    so placement, collision checks and material restore work without any
-    third-party download. Place with place_generated_asset.
-    """
-    page = retrieval_store.search_assets(
-        library_id="generated_assets",
-        category=category,
-        limit=limit,
-        offset=offset,
-    )
-    return json.dumps({
-        "library_id": "generated_assets",
-        "purpose": "redistributable generated entourage, components and fixtures",
-        "license": "CC-BY-4.0",
-        **page,
-    })
+def _drawn_asset_ids() -> set[str]:
+    """Models with a bundled drawing package (get_asset_drawing)."""
+    path = Path(DRAFTING_LIBRARY_DIR) / "manifest.json"
+    if not path.is_file():
+        return set()
+    return {a["asset_id"] for a in json.loads(path.read_text(encoding="utf-8")).get("assets", [])}
 
 
 @mcp.tool(annotations=READ_ONLY)
 def search_generated_assets(
-    query: str = "",
-    category: str = "",
-    max_width_mm: float = 0,
-    max_depth_mm: float = 0,
-    max_height_mm: float = 0,
-    limit: int = 10,
-    offset: int = 0,
+    query: Annotated[str, Field(description="Words to look for; empty lists everything")] = "",
+    category: Annotated[str, Field(description="e.g. seating, table, bed, storage, vegetation, human_figure")] = "",
+    max_width_mm: Annotated[float, Field(description="0 = any")] = 0,
+    max_depth_mm: Annotated[float, Field(description="0 = any")] = 0,
+    max_height_mm: Annotated[float, Field(description="0 = any")] = 0,
+    limit: Annotated[int, Field(description="At most 50")] = 10,
+    offset: Annotated[int, Field(description="Skip this many, for the next page")] = 0,
 ) -> str:
-    """Searches only the generated asset library (FTS over product, variant,
-    category and tags; dimension filters use the measured GLB bounds)."""
-    return json.dumps(retrieval_store.search_assets(
+    """
+    Looks up library models by words, category or size, or lists them all: furniture, kitchen and sanitary
+    fixtures, lighting, site furniture, columns, people, trees, vehicles. Sizes are measured, in mm. Place one
+    with place_generated_asset or place_clean_block. For what fits a given space, use recommend_generated_assets.
+    """
+    page = retrieval_store.search_assets(
         query=query,
         library_id="generated_assets",
         category=category,
@@ -890,7 +852,11 @@ def search_generated_assets(
         max_height_mm=max_height_mm,
         limit=limit,
         offset=offset,
-    ))
+    )
+    drawn = _drawn_asset_ids()
+    for card in page["assets"]:
+        card["drawing_ready"] = card["asset_id"] in drawn
+    return json.dumps({"library_id": "generated_assets", "license": "CC-BY-4.0", **page})
 
 
 @mcp.tool(annotations={"readOnlyHint": True, "openWorldHint": False})
@@ -899,11 +865,12 @@ def recommend_generated_assets(
     width_mm: float = 0, depth_mm: float = 0, height_mm: float = 0,
     max_triangles: int = 0, include_clearances: bool = True, limit: int = 5,
 ) -> dict:
-    """Shortlist available models with explicit reasons, quality notes and fit
-    options. Query matches product/variant/tags; room_type is an inferred usage
-    filter (e.g. living_room, dining_room, office, bathroom, landscape).
-    Supply width AND depth for rectangular fit at 0/90 degrees; height 0 is
-    unbounded. Authored clearances count by default. No Rhino connection needed.
+    """Shortlist library models that fit a given space, with the evidence: measured dimensions,
+    the space needed with clearances at 0 and 90 degrees, what matched, quality warnings. A
+    heuristic starting point, not a design decision. Supply width AND depth of the free rectangle;
+    height 0 is unbounded. room_type (e.g. living_room, dining_room, office, bathroom, landscape)
+    filters on rooms inferred from labels. To look a model up or browse, use
+    search_generated_assets. No Rhino connection needed.
     """
     try:
         return asset_passport.recommend(
@@ -914,9 +881,14 @@ def recommend_generated_assets(
 
 
 @mcp.tool(annotations={"readOnlyHint": True, "openWorldHint": False})
-def get_generated_asset_passport(asset_id: str) -> dict:
-    """Read portable asset metadata: measured vs nominal dimensions, provenance,
-    materials, spatial contract, usage suggestions, quality limits and rights."""
+def get_generated_asset_passport(
+    asset_id: Annotated[str, Field(description="From search_generated_assets, e.g. gen-park-bench-1")],
+    include_sources: Annotated[bool, Field(description="Add how the model was made: recorded provider and task IDs, "
+                                                       "prompt, transformations, evidence gaps")] = False,
+) -> dict:
+    """One library model in full: measured vs nominal dimensions, spatial contract and clearances,
+    materials, structural loads, provenance, licence, quality limits, and suggested rooms
+    (heuristic). The sources are Almond's local record, not a check with the provider."""
     asset = generated_asset_indexer.get(asset_id)
     if not asset:
         return {"status": "error", "message": f"Unknown generated asset_id: {asset_id}"}
@@ -933,6 +905,12 @@ def get_generated_asset_passport(asset_id: str) -> dict:
             out["structural_loads"] = {**entry, "basis": table.basis}
     except Exception:
         pass
+    if include_sources:
+        found = _generation_sources(asset_id)
+        if found["status"] == "success":
+            out["sources"] = found["record"]
+        else:
+            out["sources_error"] = found["message"]
     return out
 
 
@@ -978,11 +956,9 @@ def _generated_model_path(asset: dict) -> Path:
     return model_store.ensure_generated_files(asset, GENERATED_LIBRARY_DIR)["model"]
 
 
-@mcp.tool(annotations={"readOnlyHint": True, "openWorldHint": False})
-def get_generation_sources(asset_id: str) -> dict:
-    """Get original recorded provider/task IDs, prompt, transformations and evidence gaps.
-    Includes Higgsfield image job IDs where recorded before the Meshy stage.
-    This is local evidence, not an independent provider/account verification."""
+def _generation_sources(asset_id: str) -> dict:
+    """Recorded provider/task IDs, prompt, transformations and evidence gaps (Higgsfield image job IDs
+    where recorded before the Meshy stage). Local evidence, not a provider/account verification."""
     path = Path(GENERATED_LIBRARY_DIR)/"source-register.json"
     if not path.exists():
         return {"status": "error", "message": "Source register missing; update the asset pack"}
@@ -1037,7 +1013,7 @@ def generate_asset_drawing_views(asset_id: str = "", source_glb: str = "",
             model = _generated_model_path(asset)
             if drafting.sha(model.read_bytes()) != asset["sha256"]:
                 raise ValueError("Source model checksum differs from catalogue")
-            record_result = get_generation_sources(asset_id)
+            record_result = _generation_sources(asset_id)
             if record_result["status"] != "success":
                 raise ValueError(record_result["message"])
             source_record = record_result["record"]
@@ -1082,7 +1058,7 @@ def audit_asset_drawing(package_dir: str, source_glb: str = "") -> dict:
 
 @mcp.resource("almond://generated/{asset_id}/sources", mime_type="application/json")
 def generation_sources_resource(asset_id: str) -> ResourceResult:
-    return ResourceResult([ResourceContent(get_generation_sources(asset_id), mime_type="application/json")])
+    return ResourceResult([ResourceContent(_generation_sources(asset_id), mime_type="application/json")])
 
 
 @mcp.resource("almond://generated/{asset_id}/drawing/{view}/{scale}", mime_type="image/svg+xml")
@@ -1126,19 +1102,6 @@ def generated_preview_resource(asset_id: str) -> ResourceResult:
     preview = (root / "previews" / f"{asset_id}.png").resolve()
     preview.relative_to(root)
     return ResourceResult([ResourceContent(preview.read_bytes(), mime_type="image/png")])
-
-
-@mcp.tool(annotations=READ_ONLY)
-def get_generated_asset(asset_id: str) -> str:
-    """Returns one generated asset's measured dimensions, spatial contract,
-    material, generation provenance (Meshy task ids, prompt) and availability."""
-    asset = retrieval_store.get_asset(asset_id, library_id="generated_assets")
-    if not asset:
-        return json.dumps({
-            "status": "error",
-            "message": f"Unknown generated asset_id: {asset_id}",
-        })
-    return json.dumps({"status": "success", "asset": asset})
 
 
 # ── Structural reference library ──────────────────────────────────────────────
@@ -1419,23 +1382,22 @@ def parametric_lesson_resource(definition_id: str) -> ResourceResult:
 
 
 @mcp.tool(annotations=READ_ONLY)
-def list_drawing_recipes() -> str:
-    """Lists compact audited layer, lineweight, projection, and export recipes."""
-    recipes = []
-    for recipe_id, recipe in sorted(drawing_recipe_indexer.recipes.items()):
-        recipes.append({
-            "recipe_id": recipe_id,
-            "name": recipe.get("name"),
-            "description": recipe.get("description"),
-            "projection": recipe.get("projection", {}).get("type"),
-            "recommended_scales": recipe.get("recommended_scales", []),
-        })
-    return json.dumps({"total": len(recipes), "recipes": recipes})
-
-
-@mcp.tool(annotations=READ_ONLY)
-def get_drawing_recipe(recipe_id: str) -> str:
-    """Returns one complete audited drawing recipe."""
+def get_drawing_recipe(
+    recipe_id: Annotated[str, Field(description="e.g. light_section_v1; empty lists the recipes")] = "",
+) -> str:
+    """The drawing recipes apply_drawing_style can set up: without recipe_id a short list, with one its layers,
+    lineweights, projection, style rules and export settings."""
+    if not recipe_id.strip():
+        recipes = []
+        for known_id, recipe in sorted(drawing_recipe_indexer.recipes.items()):
+            recipes.append({
+                "recipe_id": known_id,
+                "name": recipe.get("name"),
+                "description": recipe.get("description"),
+                "projection": recipe.get("projection", {}).get("type"),
+                "recommended_scales": recipe.get("recommended_scales", []),
+            })
+        return json.dumps({"total": len(recipes), "recipes": recipes})
     recipe = drawing_recipe_indexer.get(recipe_id)
     if not recipe:
         return json.dumps({
@@ -1668,69 +1630,6 @@ def show_scene_metadata_issues(snapshot_id: str = "", clear: bool = False) -> di
         return reply
     except (ValueError, OSError, KeyError) as exc:
         return {'status':'error','message':str(exc)}
-
-
-@mcp.tool()
-def create_generation_plan(
-    goal: str,
-    scope: str = "house",
-    scene_id: str = "",
-) -> str:
-    """
-    Creates a dependency-ordered local plan. scope may be house, interior,
-    structure, or drawing. The plan stores handles and step state rather than verbose
-    repeated context.
-    """
-    try:
-        return json.dumps({
-            "status": "success",
-            "plan": retrieval_store.create_generation_plan(
-                goal=goal,
-                scope=scope,
-                scene_id=scene_id,
-            ),
-        })
-    except Exception as exc:
-        return json.dumps({"status": "error", "message": str(exc)})
-
-
-@mcp.tool(annotations=READ_ONLY)
-def get_generation_plan(plan_id: str) -> str:
-    """Returns a compact dependency graph and current step states."""
-    plan = retrieval_store.get_generation_plan(plan_id)
-    if not plan:
-        return json.dumps({"status": "error", "message": f"Unknown plan_id: {plan_id}"})
-    return json.dumps({"status": "success", "plan": plan})
-
-
-@mcp.tool()
-def update_generation_step(
-    plan_id: str,
-    step_id: str,
-    status: str,
-    input_refs: list[str] | None = None,
-    output_refs: list[str] | None = None,
-) -> str:
-    """
-    Advances a generation step after its dependencies complete. Input and
-    output references should be stable scene, room, asset, instance, or Rhino
-    GUID handles.
-    """
-    try:
-        return json.dumps({
-            "status": "success",
-            "plan": retrieval_store.update_plan_step(
-                plan_id=plan_id,
-                step_id=step_id,
-                status=status,
-                input_refs=input_refs,
-                output_refs=output_refs,
-            ),
-        })
-    except Exception as exc:
-        return json.dumps({"status": "error", "message": str(exc)})
-
-
 
 
 def _dimension_check(asset: dict, bounds: dict | None, scale: float) -> dict | None:
@@ -1967,6 +1866,9 @@ def get_construction_guidance(
                 if depths:
                     card["depth_guidance"] = depths
         payload["systems"].append(card)
+    if any("depth_guidance" in card for card in payload["systems"]):
+        payload["depth_guidance_basis"] = ("Heuristic: span/depth rules of thumb from the source above, for a first "
+                                           "size. Check the members with validate_structure.")
     if include_reference_data:
         payload["reference"] = construction_library.reference
     if not systems:
@@ -2276,25 +2178,28 @@ def assign_material(
 
 @mcp.tool()
 def place_drawing_asset(
-    asset_id: str,
-    x: float = 0,
-    y: float = 0,
-    z: float = 0,
-    rotation_degrees: float = 0,
-    scale: float = 1,
+    asset_id: Annotated[str, Field(description="From search_drawing_assets")],
+    x: Annotated[float, Field(description="Insertion point, in the document's units")] = 0,
+    y: Annotated[float, Field(description="As x")] = 0,
+    z: Annotated[float, Field(description="As x")] = 0,
+    rotation_degrees: Annotated[float, Field(description="About world Z")] = 0,
+    scale: Annotated[float, Field(description="Above 0, at most 100")] = 1,
 ) -> str:
     """
-    Places an indexed representation asset as a reusable Rhino block.
-
-    Drawing assets are placed on ALMOND-DRAW::ASSETS and remain distinct from
-    generated model blocks. The tool accepts only files resolved from the
-    controlled DrawingAssetfiles manifest.
+    Places a drawing or diagram asset (SKP, SVG, DWG, DXF, 3DM) as a reusable Rhino block on
+    ALMOND-DRAW::ASSETS, apart from the library's model blocks. Only files listed in Almond's own
+    manifests are accepted. For furniture use place_generated_asset or place_clean_block.
     """
-    asset = drawing_asset_indexer.get(asset_id)
+    return _place_drawing_asset(asset_id, x, y, z, rotation_degrees, scale)
+
+
+def _place_drawing_asset(asset_id: str, x: float, y: float, z: float, rotation_degrees: float, scale: float,
+                         library: str = "") -> str:
+    asset = _drawing_asset(asset_id, library)
     if not asset:
         return json.dumps({
             "status": "error",
-            "message": f"Unknown drawing asset_id: {asset_id}",
+            "message": f"Unknown {library or 'drawing'} asset_id: {asset_id}",
         })
     if not asset.get("file_available"):
         return json.dumps({
@@ -2327,7 +2232,7 @@ def place_drawing_asset(
         "rotation_degrees": rotation_degrees,
         "scale": scale,
         "metadata": {
-            "library_id": "drawing_assets",
+            "library_id": asset["library_id"],
             "product": asset.get("product"),
             "variant": asset.get("variant"),
             "category": asset.get("category"),
@@ -2465,97 +2370,6 @@ def import_drawing_hatch_patterns(asset_id: str) -> str:
             "status": "error",
             "message": f"Hatch pattern import failed: {exc}",
         })
-
-
-@mcp.tool(annotations=READ_ONLY)
-def list_diagram_assets(category: str = "", limit: int = 20, offset: int = 0) -> str:
-    """Lists available vector and CAD diagram assets (people, trees, symbols)."""
-    page = retrieval_store.search_assets(
-        library_id="diagram_assets",
-        category=category,
-        limit=limit,
-        offset=offset,
-    )
-    return json.dumps({
-        "library_id": "diagram_assets",
-        "purpose": "2D vector diagramming and line-art",
-        **page,
-    })
-
-
-@mcp.tool(annotations=READ_ONLY)
-def search_diagram_assets(
-    query: str = "",
-    category: str = "",
-    max_width_mm: float = 0,
-    max_depth_mm: float = 0,
-    max_height_mm: float = 0,
-    limit: int = 10,
-    offset: int = 0,
-) -> str:
-    """Searches the diagram asset library."""
-    return json.dumps(retrieval_store.search_assets(
-        query=query,
-        library_id="diagram_assets",
-        category=category,
-        max_width_mm=max_width_mm,
-        max_depth_mm=max_depth_mm,
-        max_height_mm=max_height_mm,
-        limit=limit,
-        offset=offset,
-    ))
-
-
-@mcp.tool(annotations=READ_ONLY)
-def get_diagram_asset(asset_id: str) -> str:
-    """Returns one diagram asset's metadata."""
-    asset = retrieval_store.get_asset(asset_id, library_id="diagram_assets")
-    if not asset:
-        return json.dumps({"status": "error", "message": f"Unknown diagram asset_id: {asset_id}"})
-    return json.dumps({"status": "success", "asset": asset})
-
-
-@mcp.tool()
-def place_diagram_asset(
-    asset_id: str,
-    x: float = 0,
-    y: float = 0,
-    z: float = 0,
-    rotation_degrees: float = 0,
-    scale: float = 1,
-) -> str:
-    """Places an indexed diagram asset (SVG, DWG, DXF)."""
-    asset = diagram_asset_indexer.get(asset_id)
-    if not asset:
-        return json.dumps({"status": "error", "message": f"Unknown diagram asset_id: {asset_id}"})
-    if not asset.get("file_available"):
-        return json.dumps({"status": "error", "message": f"Diagram asset file is missing for {asset_id}."})
-        
-    payload = json.dumps({
-        "type": "place_drawing_asset",
-        "asset_id": asset_id,
-        "file_path": asset["_resolved_file"],
-        "name": f"{asset.get('product', '')} {asset.get('variant', '')}".strip(),
-        "position": [x, y, z],
-        "rotation_degrees": rotation_degrees,
-        "scale": scale,
-        "metadata": {
-            "library_id": "diagram_assets",
-            "product": asset.get("product"),
-            "variant": asset.get("variant"),
-            "category": asset.get("category"),
-            "dimensions_mm": asset.get("dimensions_mm"),
-            "drawing_roles": asset.get("drawing_roles", []),
-            "lod": asset.get("lod"),
-        },
-    }).encode("utf-8")
-
-    try:
-        return _send_and_receive(payload, timeout=90.0)
-    except socket.timeout:
-        return json.dumps({"status": "error", "message": "Rhino diagram import timed out."})
-    except Exception as exc:
-        return json.dumps({"status": "error", "message": f"Diagram asset placement failed: {exc}"})
 
 
 @mcp.tool()
@@ -4691,7 +4505,7 @@ def list_capsules(capability: str = "", audited_only: bool = False) -> str:
     Each entry is a compact card with capsule_id, capability, structure_type,
     audited flag, and the reserved ALMOND_IN_* / ALMOND_OUT_* port names. Only
     capsules with audited=true can actually run; audited=false capsules are
-    retrieval context only (read them via get_logic_by_id instead).
+    retrieval context only (read them with get_grasshopper_example instead).
 
     Args:
         capability: Optional filter: "analyze", "generate", "form_find", or "aggregate".
@@ -4776,7 +4590,7 @@ def run_gh_definition(
             "message": (
                 f"Capsule '{capsule_id}' is not audited: its definition has no verified "
                 "ALMOND_IN_*/ALMOND_OUT_* harness params, so run_gh_definition refuses to "
-                "execute it. It remains available as retrieval context (get_logic_by_id). "
+                "execute it. It remains available as retrieval context (get_grasshopper_example). "
                 "See capsules/AUTHORING.md for how to harness and audit the definition."
                 + (f" Audit note: {audit_note}" if audit_note else "")
             ),
@@ -4864,38 +4678,21 @@ def run_gh_definition(
         return json.dumps({"status": "error", "message": f"Bridge error: {e}"})
 
 
-@mcp.tool()
-def publish_objects_to_chestnut(
+def _publish_objects(
     guids: list[str],
     asset_name: str,
-    asset_id: str = "",
-    body_type: str = "static",
-    collider: str = "box",
-    preserve_scale: bool = True,
-    mass: float = 0.0,
+    asset_id: str,
+    body_type: str,
+    collider: str,
+    preserve_scale: bool,
+    mass: float,
 ) -> str:
     """
     Exports specific Rhino objects as one GLB and publishes them to Chestnut.
 
-    Use this after execute_rhino_script (and optionally validate_structure), passing
-    the returned object GUIDs. Reusing asset_id updates the existing Chestnut asset
-    without changing placements that already reference it.
-
-    Args:
-        guids: Rhino object GUIDs to export. Unrelated document objects are excluded.
-        asset_name: Human-readable name shown in Chestnut.
-        asset_id: Stable optional ID for linked updates. Generated deterministically
-                  from the Rhino document and GUIDs when omitted.
-        body_type: "static" for architecture, "dynamic" for loose props, or
-                   "kinematic" for script-driven objects.
-        collider: Collider intent: "box", "convex", "compound", or "trimesh".
-                  Chestnut currently falls back to a box where needed.
-        preserve_scale: Keep Rhino's real-world dimensions instead of normalizing
-                        the model to a one-metre display prop.
-        mass: Physics mass in kilograms. Static bodies always use zero.
-    Returns:
-        JSON containing the stable Chestnut asset ID, URL, metadata, and whether
-        the operation created or updated the asset.
+    asset_id is the stable link: reusing it updates the asset without changing placements that already
+    reference it; empty derives one from the Rhino document and GUIDs. body_type is static, dynamic or
+    kinematic, collider box, convex, compound or trimesh (Chestnut falls back to a box where needed).
     """
     if not guids:
         return json.dumps({"status": "error", "message": "At least one Rhino object GUID is required."})
@@ -4983,75 +4780,60 @@ def publish_objects_to_chestnut(
             pass
 
 
+CHESTNUT_BEHAVIORS = {
+    "architecture": {"body_type": "static", "mass": 0.0},
+    "object": {"body_type": "dynamic", "mass": 1.0},
+    "animated": {"body_type": "kinematic", "mass": 0.0},
+}
+
+
 @mcp.tool()
 def publish_to_chestnut(
-    guids: list[str],
-    asset_name: str,
-    behavior: str = "auto",
-    asset_id: str = "",
+    guids: Annotated[list[str], Field(description="Rhino object GUIDs; nothing else in the document is exported")],
+    asset_name: Annotated[str, Field(description="Name shown in Chestnut")],
+    behavior: Annotated[str, Field(description="architecture (fixed), object (movable, falls), animated (moved by a "
+                                               "script), or auto")] = "auto",
+    asset_id: Annotated[str, Field(description="Stable link ID; reuse it to update an asset already published")] = "",
+    collider: Annotated[str, Field(description="box, convex, compound or trimesh")] = "box",
+    preserve_scale: Annotated[bool, Field(description="Keep real-world size; false makes a one-metre prop")] = True,
+    mass: Annotated[float, Field(description="kg; 0 = the behavior's own (a fixed object has none)")] = 0.0,
 ) -> str:
     """
-    Publishes Rhino objects to Chestnut using safe semantic defaults.
+    Publishes Rhino objects to Chestnut as one GLB, when the user asks to publish or share there.
 
-    This is the preferred publishing tool for normal use. It hides collider,
-    scale, mass, and rigid-body details. Call it when the user says things such
-    as "publish that to Chestnut".
-
-    Args:
-        guids: Rhino object GUIDs returned by execute_rhino_script.
-        asset_name: Human-readable asset name.
-        behavior: Optional semantic preset:
-            "auto"         — infer architecture versus movable object from name
-            "architecture" — fixed building, terrain, structure, or enclosure
-            "object"       — movable physical prop affected by gravity
-            "animated"     — script-driven door, lift, platform, or mechanism
-        asset_id: Optional stable link ID. Omit for a deterministic Rhino link.
+    behavior="auto" guesses fixed or movable from the words in asset_name (a heuristic); the reply says what it
+    chose and why, so set behavior when that is wrong. Returns the Chestnut asset ID and URL.
     """
     behavior = behavior.lower().strip()
-    if behavior not in {"auto", "architecture", "object", "animated"}:
-        return json.dumps({
-            "status": "error",
-            "message": "behavior must be auto, architecture, object, or animated.",
-        })
-
+    basis = "given"
     if behavior == "auto":
         architecture_words = {
             "architecture", "building", "pavilion", "house", "wall", "floor",
             "roof", "terrain", "landscape", "bridge", "structure", "room",
             "facade", "tower", "canopy", "shell", "frame",
         }
-        words = set(re.findall(r"[a-z]+", asset_name.lower()))
-        behavior = "architecture" if words & architecture_words else "object"
-
-    presets = {
-        "architecture": {"body_type": "static", "collider": "box", "mass": 0.0},
-        "object": {"body_type": "dynamic", "collider": "box", "mass": 1.0},
-        "animated": {"body_type": "kinematic", "collider": "box", "mass": 0.0},
-    }
-    preset = presets[behavior]
-    return publish_objects_to_chestnut(
+        found = sorted(set(re.findall(r"[a-z]+", asset_name.lower())) & architecture_words)
+        behavior = "architecture" if found else "object"
+        basis = "heuristic: " + (f"asset_name contains {', '.join(found)}" if found
+                                 else "no architecture word in asset_name")
+    if behavior not in CHESTNUT_BEHAVIORS:
+        return json.dumps({
+            "status": "error",
+            "message": "behavior must be auto, architecture, object, or animated.",
+        })
+    preset = CHESTNUT_BEHAVIORS[behavior]
+    reply = json.loads(_publish_objects(
         guids=guids,
         asset_name=asset_name,
         asset_id=asset_id,
         body_type=preset["body_type"],
-        collider=preset["collider"],
-        preserve_scale=True,
-        mass=preset["mass"],
-    )
-
-
-@mcp.tool(annotations=READ_ONLY)
-def search_asset_repository(query: str = "", kind: str = "all", drawing_ready: bool = False, limit: int = 20) -> dict:
-    """Search the unified model/drawing archive. kind: all, model or element.
-
-    Returns stable IDs, file availability, dimensions and MCP resource URIs.
-    Drawing-ready means a derived projection package is linked to the object.
-    """
-    from almond_mcp.asset_repository import AssetRepository
-    try:
-        return AssetRepository().search(query, kind, drawing_ready, limit)
-    except ValueError as exc:
-        return {"status": "error", "message": str(exc)}
+        collider=collider,
+        preserve_scale=preserve_scale,
+        mass=mass or preset["mass"],
+    ))
+    if reply.get("status") == "success":
+        reply.update(behavior=behavior, behavior_basis=basis)
+    return json.dumps(reply)
 
 
 @mcp.resource("almond://repository/{asset_id}")
@@ -5086,6 +4868,10 @@ from almond_mcp import environment_tools  # noqa: E402  (registers after _send_a
 
 # The sender resolves _send_and_receive at call time, so tests can monkeypatch it on this module.
 globals().update(environment_tools.register(mcp, lambda payload, timeout=60.0: _send_and_receive(payload, timeout)))
+
+from almond_mcp import old_tools  # noqa: E402  (its tools call the current ones above)
+
+globals().update(old_tools.register(mcp, globals()))
 
 
 if __name__ == "__main__":

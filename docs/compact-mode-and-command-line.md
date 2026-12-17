@@ -1,12 +1,12 @@
 # Using fewer tokens: compact mode and the command line
 
-Almond has 94 tools. Describing them all takes about 27,000 tokens (estimated at four characters a token). Some AI
+Almond has 81 tools. Describing them all takes about 30,000 tokens (estimated at four characters a token). Some AI
 apps, Claude Code among them, load tool descriptions only when needed. Many load them all, in every conversation.
 For those there are two lighter ways to use Almond. Both run the same tools; neither is on unless you choose it.
 
 | | Tokens at the start | Works with |
 | --- | --- | --- |
-| Normal | about 27,000 | any MCP app |
+| Normal | about 30,000 | any MCP app |
 | Compact mode | about 4,000 to 5,000 | any MCP app |
 | Command line | about 1,000 | AIs that can run commands on the computer where Rhino is open |
 
@@ -28,6 +28,9 @@ The app then sees the twelve most used tools and three that reach all the others
 
 Allow the first two without asking if your app offers that, and keep the question for the third. Inside
 `run_editing_tool` the app cannot tell one tool from another, so allowing it allows every Almond change.
+
+Tool names that 0.9 merged away ([tool-surface-audit.md](tool-surface-audit.md)) are in no list or search, but
+both run tools, `find_tools` by name and the command line below still accept them.
 
 Both run tools also take a list of arguments, to run a tool up to 50 times in one step (placing 30 chairs, say).
 A list stops at the first failure and reports what was already done.
