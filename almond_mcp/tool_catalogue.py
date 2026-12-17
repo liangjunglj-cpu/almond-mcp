@@ -27,7 +27,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
     "Scene ledger": (
         "create_design_scene", "get_design_scene", "upsert_design_room", "remove_design_room",
         "register_scene_instance", "remove_scene_instance", "sync_scene", "validate_scene_layout",
-        "capture_scene_metadata_snapshot", "audit_scene_metadata", "show_scene_metadata_issues"),
+        "propose_scene_edit", "commit_scene_edit", "capture_scene_metadata_snapshot", "audit_scene_metadata", "show_scene_metadata_issues"),
     "Structure": (
         "validate_structure", "visualize_structure", "set_support_type", "list_design_codes",
         "list_structural_references", "get_structural_reference", "analyze_structural_reference",
@@ -83,6 +83,9 @@ KEYWORDS: dict[str, str] = {
     "get_typology_narrative": "precedent history story concept",
     "search_detail_sources": "construction detail website reference download",
     "validate_scene_layout": "overlap collide collision clash clearance fit",
+    "propose_scene_edit": "move shift rotate turn rearrange swap delete furniture chair table sofa bed try layout",
+    "commit_scene_edit": "confirm accept apply proposal",
+    "get_design_scene": "list items furniture ids rooms",
     "audit_scene_metadata": "what changed moved deleted compare",
     "climate_summary": "weather epw temperature wind rainfall humidity site",
     "sun_path": "sun angle position solar diagram altitude",
@@ -211,8 +214,12 @@ def describe(tool: ToolRecord) -> str:
     """Everything an AI needs to call one tool, in plain text (far shorter than its JSON schema)."""
     kind = "looks things up" if tool.read_only else "can change Rhino, saved data or files"
     # From Annotated types (docs/tool-parameters.md); newer FastMCP also moves a docstring's "Args:" here.
-    notes = [f"  {name}: {' '.join(prop['description'].split())}{_range(prop)}"
-             for name, prop in tool.schema.get("properties", {}).items() if prop.get("description")]
+    defs, notes = tool.schema.get("$defs", {}), []
+    for name, prop in tool.schema.get("properties", {}).items():
+        if prop.get("description"):
+            notes.append(f"  {name}: {' '.join(prop['description'].split())}{_range(prop)}")
+        item = defs.get(prop.get("items", {}).get("$ref", "").rsplit("/", 1)[-1], {})
+        notes += [f"    {field} ({_type(p, defs)}): {p.get('description', '')}" for field, p in item.get("properties", {}).items()]
     return "\n".join([signature(tool), f"[{kind}]", tool.description, *(["Arguments:", *notes] if notes else [])])
 
 
