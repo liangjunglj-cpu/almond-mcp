@@ -1,13 +1,13 @@
 # Using fewer tokens: compact mode and the command line
 
-Almond has 82 tools. Describing them all takes about 30,000 tokens (estimated at four characters a token). Some AI
+Almond has 82 tools. Describing them all takes about 33,000 tokens (estimated at four characters a token). Some AI
 apps, Claude Code among them, load tool descriptions only when needed. Many load them all, in every conversation.
 For those there are two lighter ways to use Almond. Both run the same tools; neither is on unless you choose it.
 
 | | Tokens at the start | Works with |
 | --- | --- | --- |
-| Normal | about 30,000 | any MCP app |
-| Compact mode | about 4,000 to 5,000 | any MCP app |
+| Normal | about 33,000 | any MCP app |
+| Compact mode | about 5,500 | any MCP app |
 | Command line | about 1,000 | AIs that can run commands on the computer where Rhino is open |
 
 ## Compact mode

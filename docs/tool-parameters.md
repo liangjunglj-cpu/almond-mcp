@@ -1,6 +1,7 @@
 # Writing a tool's parameters
 
-For people adding or changing an MCP tool in `almond_mcp/server.py` or `almond_mcp/environment_tools.py`.
+For people adding or changing an MCP tool in `almond_mcp/server.py`, `almond_mcp/environment_tools.py` or
+`almond_mcp/old_tools.py`.
 
 AI apps read two things about a tool: its description (the docstring) and the JSON schema of its parameters. What a
 parameter means belongs on the parameter. An AI then finds it next to the name it is filling in, and the compact mode and
@@ -41,6 +42,9 @@ Read the code that checks the value first. A call that worked must keep working.
 | also takes `""`, another case or an alias, or checks the value only in some calls | `Annotated[str, one_of("...", "a", "b")]` |
 | takes an open or very long list | `str`, with an example and the tool that lists them |
 
+For a parameter whose default is `None`, write `Annotated[listed("a", "b") | None, Field(description="...")]`, so the
+schema allows both. List text values only: for whole numbers such as a drawing scale, name them in the description.
+
 `one_of` puts the values in the schema, but the call still takes any text and the tool gives its own message. Never list
 `""` as a value (some AI services refuse the whole tool); say in the description what leaving it out means.
 
@@ -55,6 +59,22 @@ only that one. A colon followed by a capital letter ends it too. Long reference 
 
 ## Checks
 
-`tests/test_tool_parameters.py` fails for a parameter without a description. Tools from before this rule are on its
-`NOT_YET_DONE` list: after converting one, delete its name there. For values listed from a constant, add a row to `ENUMS`, so
-the two cannot drift apart. To see what an AI sees: `almond-mcp describe <tool>`.
+`tests/test_tool_parameters.py` fails for a parameter without a description, and its `NOT_YET_DONE` list of exceptions is
+empty: keep it so. For values listed from a constant, add a row to `ENUMS`, so the two cannot drift apart. To see what an
+AI sees: `almond-mcp describe <tool>`.
+
+## What it costs
+
+Every listed tool is in the context of an app that loads them all, so weigh each word. Characters / 4 of names,
+descriptions and argument schemas (FastMCP 3.0.2):
+
+| | Tools | 50 of 82 tools described their parameters | All do |
+| --- | --- | --- | --- |
+| Normal list | 82 | 32,400 | 33,200 |
+| of which tool descriptions | | 14,300 | 9,900 |
+| of which argument schemas | | 17,700 | 22,900 |
+| Compact mode | 15 | 4,400 | 5,500 |
+
+The words moved from the tool descriptions to the parameters, so the normal list hardly grew. Compact mode did grow: it
+cuts a tool description at 700 characters, so it used to leave most parameter notes out, and now each parameter brings up
+to 70 characters of note and its listed values. `validate_structure` alone is nearly a fifth of it.
