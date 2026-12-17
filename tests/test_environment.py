@@ -551,7 +551,8 @@ def test_glare_views_and_point_in_time(temperate):
     box = S.Shoebox(width=5, depth=5, height=3, wwr=0.5, orientation=180)
     sc = box.build()
     grid = box.floor_grid(sc, 1.0)
-    views = [{"position": [0.0, -1.0, 1.2], "direction": [0.0, -1.0, 0.0]}, {"position": [0.0, -1.0, 1.2], "direction": [0.0, 1.0, 0.0]}]
+    # the room spans y = 0 (window) to 5: both views stand 1 m inside the glass
+    views = [{"position": [0.0, 1.0, 1.2], "direction": [0.0, -1.0, 0.0]}, {"position": [0.0, 1.0, 1.2], "direction": [0.0, 1.0, 0.0]}]
     r = studies.run_daylight(sc, grid, temperate, "annual", "draft", views=views, en17037=False)
     g = r["metrics"]["glare_dgps"]
     assert g[0]["max_dgps"] > g[1]["max_dgps"]                  # facing the window is glarier
@@ -833,15 +834,17 @@ def test_slab_solid_underside_is_a_ceiling():
 def test_radiation_counts_light_reflected_by_modelled_ground(temperate):
     out = {}
     for ground in (True, False):
-        box = S.Shoebox(orientation=0, ground=ground)
+        box = S.Shoebox(orientation=180, ground=ground)      # a sunny front: a north facade shades its own foreground
         sc = box.build()
         sel = box.part_mask(sc, "facade") | box.part_mask(sc, "window")
         g0 = S.grid_from_triangles(sc.vertices, sc.triangles[sel], 1.0, 0.0, 0.0, face_up=False)
         grid, _ = studies.orient_outward(g0, sc, 0.05)
         for rho in (0.0, 0.4):
             out[(ground, rho)] = studies.run_radiation(sc, grid, temperate, "draft", ground_reflectance=rho)["metrics"]["mean_kwh_m2"]
-    assert out[(True, 0.4)] > 1.15 * out[(True, 0.0)]                       # the parameter acts on modelled ground
-    assert out[(True, 0.4)] == pytest.approx(out[(False, 0.4)], rel=0.12)   # modelled ground ~ ground patch
+    reflected = {ground: out[(ground, 0.4)] - out[(ground, 0.0)] for ground in (True, False)}
+    exact = 0.4 / 2 * temperate.data["ghi"].sum() / 1000                    # half of an infinite lit ground
+    assert reflected[False] == pytest.approx(exact, rel=0.06)
+    assert reflected[True] == pytest.approx(exact, rel=0.12)                # modelled ground, partly shaded
 
 
 def test_glare_probability_is_bounded_and_sun_hours_flagged(temperate):

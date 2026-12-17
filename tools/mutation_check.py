@@ -1,7 +1,7 @@
-"""Mutation check of the structural test suite: does it catch real engineering mistakes?
+"""Mutation check of the structural and environment test suites: does it catch real engineering mistakes?
 
 Plants one known error at a time (a wrong factor, a dropped term, a wrong table column), runs the
-structural tests, and reports CAUGHT (a test failed) or MISSED (every test passed). Every file is
+tests in TESTS, and reports CAUGHT (a test failed) or MISSED (every test passed). Every file is
 restored from its original bytes after each run, also on failure. Run from the repo root:
 
     uv run python tools/mutation_check.py
@@ -16,7 +16,8 @@ TESTS = ["tests/test_rigorous_validation.py", "tests/test_frame_solver.py", "tes
          "tests/test_end_releases.py", "tests/test_stability.py", "tests/test_floor_loads.py",
          "tests/test_asset_loads.py", "tests/test_design_codes.py", "tests/test_structure_study.py",
          "tests/test_validate_engines.py", "tests/test_visualize_native.py", "tests/test_hand_calculations.py", "tests/test_ec3.py",
-         "tests/test_deflection_verdicts.py", "tests/test_curved_members.py", "tests/test_deflection_combined.py"]
+         "tests/test_deflection_verdicts.py", "tests/test_curved_members.py", "tests/test_deflection_combined.py",
+         "tests/test_gridshell_buckling.py", "tests/test_daylight_reference.py", "tests/test_bestest.py", "tests/test_real_epw.py"]
 
 MUTANTS = [
     ("load factor gamma_G 1.35 -> 1.30", "almond_mcp/code_profiles/eurocode.json", '"gamma_G": {"value": 1.35', '"gamma_G": {"value": 1.30'),
@@ -155,6 +156,34 @@ MUTANTS = [
      'native_structure.view_result(model, s["load_kn"], s["material"], span_m=s["span_m"],',
      'native_structure.view_result(model, s["load_kn"], s["material"], '
      'span_m=(validation.get("results") or {}).get("span_m") or s["span_m"],'),
+    # stability: in-member P-delta, mesh, torsion, iteration
+    ("string-only geometric stiffness (no in-member P-delta)", "almond_mcp/frame_solver.py",
+     "v = c * np.array([[36, 3 * L, -36, 3 * L], [3 * L, 4 * L ** 2, -3 * L, -L ** 2],\n"
+     "                      [-36, -3 * L, 36, -3 * L], [3 * L, -L ** 2, -3 * L, 4 * L ** 2]])",
+     "v = c * np.array([[30, 0, -30, 0], [0, 0, 0, 0], [-30, 0, 30, 0], [0, 0, 0, 0]])"),
+    ("Wagner term dropped (no torsional buckling)", "almond_mcp/frame_solver.py",
+     "t = N * (s.Iy + s.Iz) / (s.A * L)", "t = 0.0"),
+    ("compressed members not refined for alpha_cr", "almond_mcp/native_structure.py",
+     "STABILITY_SUBDIVISION = 4 ", "STABILITY_SUBDIVISION = 1 "),
+    ("P-Delta stops after one iteration", "almond_mcp/frame_solver.py",
+     "for it in range(1, max_iter + 1):\n        Kt = m.K + _kg_global(m, N)", "for it in range(1, 2):\n        Kt = m.K + _kg_global(m, N)"),
+    ("alpha_h without its 2/3 floor", "almond_mcp/native_structure.py",
+     "a_h = min(1.0, max(2 / 3, 2 / math.sqrt(h)))", "a_h = min(1.0, 2 / math.sqrt(h))"),
+    ("only the last combination's alpha_cr is reported as the minimum", "almond_mcp/native_structure.py",
+     'report["min_alpha_cr"] = min(finite) if finite else None', 'report["min_alpha_cr"] = finite[-1] if finite else None'),
+    # environment engine
+    ("ground seen through 9 jittered + 3 random directions", "almond_mcp/environment/daylight.py",
+     "u1 = (np.arange(k_ground) + rng.random()) / k_ground\n        u2 = np.mod(np.arange(k_ground) * GOLDEN + rng.random(), 1.0)",
+     "u1, u2 = stratified_uniforms(1, k_ground, rng)"),
+    ("sun at the hour label, not the middle of the hour", "almond_mcp/environment/solar.py",
+     "hour = weather.hour - (0.5 if mid_hour else 0.0)", "hour = weather.hour - 0.0"),
+    ("CIE overcast 1 + 2 sin -> 1 + sin", "almond_mcp/environment/sky.py",
+     "rel = ((1 + 2 * np.sin(np.radians(p.altitude[:p.n_sky]))) / 3.0)[None, :]",
+     "rel = ((1 + np.sin(np.radians(p.altitude[:p.n_sky]))) / 3.0)[None, :]"),
+    ("thermal step explicit instead of Crank-Nicolson", "almond_mcp/environment/thermal.py",
+     "tm = (t_m_p * (cm3600 - 0.5 * (h3 + H_tr_em)) + phi_mtot) / (cm3600 + 0.5 * (h3 + H_tr_em))",
+     "tm = (t_m_p * (cm3600 - (h3 + H_tr_em)) + phi_mtot) / cm3600"),
+    ("air heat capacity 1200 -> 1000 J/m3K", "almond_mcp/environment/thermal.py", "RHO_CA = 1200.0", "RHO_CA = 1000.0"),
 ]
 
 
