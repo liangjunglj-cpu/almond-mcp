@@ -79,3 +79,13 @@ def ping(timeout: float = 5.0) -> dict:
     except ValueError as exc:
         return {"status": "error", "message": str(exc)}
     return reply if isinstance(reply, dict) else {"status": "error", "message": "Unexpected reply."}
+
+
+def listening(host: str | None = None, port: int | None = None, timeout: float = 0.3) -> bool:
+    """Whether anything accepts connections on the bridge port. Optional Rhino steps ask this first, because
+    Windows takes about two seconds to refuse a connection when Rhino is closed."""
+    try:
+        with socket.create_connection((host or HOST, port or PORT), timeout=timeout):
+            return True
+    except OSError:
+        return False
