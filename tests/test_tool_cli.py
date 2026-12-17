@@ -179,6 +179,8 @@ def test_read_edit_find_and_describe(almond):
                   stdin=b'\xef\xbb\xbf[{"query": "chair"}, {"query": "sofa"}]')
     assert json.loads(many.stdout) == ["Office chair", "Sofa"]
     assert almond("read", "no_such_tool").returncode == 1
+    old = almond("read", "list_generated_assets", "category=bed", "limit=1", "--pick", "library_id")  # merged in 0.9
+    assert old.stdout.decode().strip() == "generated_assets" and old.returncode == 0
     assert almond("read", "list_materials", "loose").returncode == 2
     assert b"validate_structure" in almond("tools", "is", "the", "beam", "strong").stdout
     assert b"epw_path" in almond("describe", "climate_summary").stdout

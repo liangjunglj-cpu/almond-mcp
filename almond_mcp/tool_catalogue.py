@@ -3,6 +3,7 @@
 Both let an AI see a short menu and look up only what it needs, instead of every tool's full description.
 The tools themselves stay defined in server.py / environment_tools.py; this module only groups, searches and
 describes them. A new tool must be added to GROUPS (tests/test_tool_catalogue.py checks that none is missing).
+Names merged away (old_tools.py) can still be run and described, but no menu or search offers them.
 """
 from __future__ import annotations
 
@@ -11,23 +12,22 @@ import math
 import re
 from dataclasses import dataclass
 
+from .old_tools import OLD
+
 # Group -> tools, in the order a project usually needs them.
 GROUPS: dict[str, tuple[str, ...]] = {
     "Rhino": ("execute_rhino_script", "assign_material", "list_materials", "capture_conditioning_pass"),
     "Furniture and 3D models": (
-        "recommend_generated_assets", "search_generated_assets", "list_generated_assets", "get_generated_asset",
-        "get_generated_asset_passport", "evaluate_generated_asset_fit", "place_generated_asset",
-        "place_clean_block", "draw_clean_block", "search_asset_repository", "get_generation_sources"),
+        "search_generated_assets", "recommend_generated_assets", "get_generated_asset_passport",
+        "evaluate_generated_asset_fit", "place_generated_asset", "place_clean_block", "draw_clean_block"),
     "Drawings": (
-        "list_drawing_recipes", "get_drawing_recipe", "apply_drawing_style", "get_asset_drawing",
-        "generate_asset_drawing_views", "audit_asset_drawing", "list_drawing_assets", "search_drawing_assets",
-        "get_drawing_asset", "place_drawing_asset", "import_drawing_hatch_patterns", "list_diagram_assets",
-        "search_diagram_assets", "get_diagram_asset", "place_diagram_asset"),
-    "Scene and planning": (
+        "get_drawing_recipe", "apply_drawing_style", "get_asset_drawing", "generate_asset_drawing_views",
+        "audit_asset_drawing", "search_drawing_assets", "get_drawing_asset", "place_drawing_asset",
+        "import_drawing_hatch_patterns"),
+    "Scene ledger": (
         "create_design_scene", "get_design_scene", "upsert_design_room", "remove_design_room",
-        "register_scene_instance", "remove_scene_instance", "validate_scene_layout", "create_generation_plan",
-        "get_generation_plan", "update_generation_step", "capture_scene_metadata_snapshot",
-        "audit_scene_metadata", "show_scene_metadata_issues"),
+        "register_scene_instance", "remove_scene_instance", "validate_scene_layout",
+        "capture_scene_metadata_snapshot", "audit_scene_metadata", "show_scene_metadata_issues"),
     "Structure": (
         "validate_structure", "visualize_structure", "set_support_type", "list_design_codes",
         "list_structural_references", "get_structural_reference", "analyze_structural_reference",
@@ -44,10 +44,9 @@ GROUPS: dict[str, tuple[str, ...]] = {
     "Manufacture": ("prepare_laser_cut", "prepare_3d_print"),
     "Grasshopper": (
         "list_parametric_definitions", "get_parametric_definition", "open_parametric_definition",
-        "list_capsules", "run_gh_definition", "list_library", "get_logic_by_id"),
+        "list_capsules", "run_gh_definition", "get_grasshopper_example"),
     "Exchange and publishing": (
-        "export_asset_contract", "import_asset_contract", "get_blender_helper_script",
-        "publish_to_chestnut", "publish_objects_to_chestnut"),
+        "export_asset_contract", "import_asset_contract", "get_blender_helper_script", "publish_to_chestnut"),
     "Diagnostics": ("get_retrieval_status",),
 }
 GROUP_OF = {name: group for group, names in GROUPS.items() for name in names}
@@ -62,7 +61,11 @@ KEYWORDS: dict[str, str] = {
     "recommend_generated_assets": "furnish furniture chair table sofa bed lamp plant person tree suggest choose pick best",
     "search_generated_assets": "find furniture chair table sofa couch bed lamp plant person people tree car model object",
     "place_generated_asset": "put add insert drop furnish furniture chair table sofa couch bed lamp plant person people tree car",
-    "get_generated_asset_passport": "big size dimension measure height width weight",
+    "get_generated_asset_passport": "big size dimension measure height width weight licence license source prompt made",
+    "search_drawing_assets": "person people figure tree car entourage silhouette symbol svg dwg 2d 3dwarehouse",
+    "place_drawing_asset": "entourage silhouette symbol svg dwg 2d line art",
+    "get_drawing_recipe": "lineweight pen style layers list",
+    "get_grasshopper_example": "karamba kangaroo gh ghx file library logic physics",
     "place_clean_block": "put add insert furnish furniture chair table sofa couch bed lamp block make2d",
     "draw_clean_block": "plan elevation furniture linework 2d",
     "generate_asset_drawing_views": "plan elevation orthographic furniture views sheet",
@@ -96,7 +99,7 @@ KEYWORDS: dict[str, str] = {
     "place_simulation_tutorial": "example sample learn",
     "export_asset_contract": "glb save export blender unreal",
     "import_asset_contract": "glb load import blender unreal",
-    "publish_to_chestnut": "game upload share",
+    "publish_to_chestnut": "game upload share physics collider mass",
     "get_retrieval_status": "diagnose status database index working broken",
 }
 
@@ -126,15 +129,21 @@ def is_read_only(tool) -> bool:
 
 
 async def records(mcp) -> dict[str, ToolRecord]:
-    """Every Almond tool by name (past any compact-mode filter)."""
+    """Every tool that can be run, by name: past any listing filter, and with the old names (see current)."""
     from .compact import MENU_TOOLS
     tools = await mcp.list_tools(run_middleware=False)
     return {t.name: ToolRecord(t.name, (t.description or "").strip(), t.parameters or {}, is_read_only(t))
             for t in tools if t.name not in MENU_TOOLS}
 
 
+def current(tools: dict[str, ToolRecord]) -> dict[str, ToolRecord]:
+    """The tools to offer: without the old names."""
+    return {name: tool for name, tool in tools.items() if name not in OLD}
+
+
 def menu(tools: dict[str, ToolRecord], only: str = "") -> str:
     """Every tool name by group, a few hundred tokens. ``*`` marks tools that only look things up."""
+    tools = current(tools)
     order = [*GROUPS, "Other"]
     lines = []
     for group in order:
@@ -193,6 +202,7 @@ def describe(tool: ToolRecord) -> str:
 
 
 def no_such_tool(tools: dict[str, ToolRecord], name: str) -> str:
+    tools = current(tools)
     near = difflib.get_close_matches(name, tools, 3, 0.6) or [t.name for t in search(tools, name, 3)]
     return f"There is no tool called {name!r}." + (f" Did you mean: {', '.join(near)}?" if near else "")
 
@@ -219,6 +229,7 @@ def search(tools: dict[str, ToolRecord], query: str, limit: int = 5) -> list[Too
     wanted = list(dict.fromkeys(_words(query)))
     if not wanted:
         return []
+    tools = current(tools)
     weights: dict[str, dict[str, float]] = {}
     for name, tool in tools.items():
         field: dict[str, float] = {}

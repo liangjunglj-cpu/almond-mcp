@@ -52,7 +52,7 @@ def test_every_environment_tool_is_labelled_beta_and_the_native_structure_tools_
     for name in ("validate_structure", "visualize_structure"):
         assert "(BETA)" in tools[name] and "karamba" in tools[name].lower(), name
     # the library and drawing tools are not labelled
-    for name in ("list_library", "place_generated_asset", "get_asset_drawing"):
+    for name in ("get_grasshopper_example", "place_generated_asset", "get_asset_drawing"):
         assert "(BETA)" not in tools[name]
     assert "(BETA)" in server.mcp.instructions and "native structural engine" in server.mcp.instructions
 

@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import socket
 import sys
 import webbrowser
@@ -247,8 +248,10 @@ def cmd_serve(args: argparse.Namespace) -> int:
     # the module-level indexers in server.py find their directories.
     for env_var in paths.LIBRARY_DIRS:
         paths.resolve_dir(env_var)
-    from almond_mcp import compact, server
+    from almond_mcp import compact, old_tools, server
 
+    if getattr(args, "old_tools", False):
+        os.environ[old_tools.LIST_ENV] = "1"
     if compact.wanted(getattr(args, "compact", False)):
         import asyncio
         from almond_mcp import tool_catalogue
@@ -323,6 +326,8 @@ def main(argv: list[str] | None = None) -> int:
     serve = sub.add_parser("serve", help="start the MCP server (default)")
     serve.add_argument("--compact", action="store_true",
                        help="list only the most used tools; the AI looks up the rest (saves tokens)")
+    serve.add_argument("--old-tools", action="store_true",
+                       help="also list the tool names that 0.9 merged away (they can be called either way)")
     tool_handlers = tool_cli.add_parsers(sub)
     fetch = sub.add_parser(
         "fetch-assets", help="report missing/invalid model files and their sources"

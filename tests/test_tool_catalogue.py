@@ -11,7 +11,8 @@ from almond_mcp import compact, server, tool_catalogue as catalogue
 
 @pytest.fixture(scope="module")
 def tools():
-    return asyncio.run(catalogue.records(server.mcp))
+    """The tools on offer; the old names are tested in test_old_tools.py."""
+    return catalogue.current(asyncio.run(catalogue.records(server.mcp)))
 
 
 def copy_of_almond() -> FastMCP:
@@ -94,6 +95,15 @@ def test_only_lookups_are_marked_read_only(tools):
     ("open a Grasshopper lesson", {"open_parametric_definition"}),
     ("fire escape distance", {"check_egress"}),
     ("do any of the furniture pieces overlap", {"validate_scene_layout"}),
+    ("list all the furniture models", {"search_generated_assets"}),
+    ("which sofa fits in this corner", {"recommend_generated_assets"}),
+    ("how big is the dining table", {"get_generated_asset_passport"}),
+    ("what licence does this model have", {"get_generated_asset_passport"}),
+    ("scale figures for my section drawing", {"search_drawing_assets"}),
+    ("put a 2d person silhouette in the elevation", {"place_drawing_asset"}),
+    ("what drawing styles are there", {"get_drawing_recipe", "apply_drawing_style"}),
+    ("read a Kangaroo example file", {"get_grasshopper_example"}),
+    ("publish the pavilion to Chestnut", {"publish_to_chestnut"}),
 ])
 def test_everyday_requests_find_the_right_tool(tools, request_text, expected):
     found = [t.name for t in catalogue.search(tools, request_text, 5)]
@@ -120,7 +130,7 @@ def test_compact_list_is_a_fraction_of_the_full_one():
     def size(listed):
         return sum(len(json.dumps({"name": t.name, "description": t.description, "parameters": t.parameters}))
                    for t in listed)
-    full = asyncio.run(server.mcp.list_tools(run_middleware=False))
+    full = asyncio.run(server.mcp.list_tools())
     short = asyncio.run(copy_of_almond().list_tools())
     assert [t.name for t in short] == [*compact.MENU_TOOLS, *catalogue.CORE]
     assert size(short) < size(full) / 4
