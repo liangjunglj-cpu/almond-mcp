@@ -1505,7 +1505,7 @@ def record_subd_setting(plan: dict, key: str, value) -> dict:
 # Functions that place, store or report plans rather than fit them: editing them does
 # not make the stored plans stale.
 _NOT_FITTING = {"fitter_fingerprint", "build_library_plans", "_plan_is_stale", "stale_plans",
-                "load_library_plans", "definition_name", "_cs", "placement_script", "write_subd_input",
+                "load_library_plans", "definition_name", "_cs", "placement_script", "placement_class", "write_subd_input",
                 "subd_fit_script", "parse_subd_result", "cage_text", "record_subd_setting"}
 _FINGERPRINT: list[str] = []
 
@@ -1902,11 +1902,12 @@ def build_key(plan: dict) -> str:
 def placement_script(plan: dict, *, x_mm: float, y_mm: float, z_mm: float,
                      rotation_degrees: float, layer: str, report_path: str,
                      material: dict | None = None, material_name: str = "",
-                     passport: dict | None = None, cage_path: str = "", scene_cs: str = "") -> str:
+                     passport: dict | None = None, cage_path: str = "", scene_cs: str = "", helper: bool = True) -> str:
     """C# that builds (or reuses) the asset's native block and inserts one instance.
 
     ``scene_cs`` (scene_document.placement_cs) registers the instance ``id`` in a scene. It is added here and
-    not in _SCRIPT, whose hash tells whether a block already in a document is up to date.
+    not in _SCRIPT, whose hash tells whether a block already in a document is up to date. Without ``helper`` the
+    script leaves out the class scene_cs calls, for a caller that adds it once for several placements.
 
     The definition holds one closed box or cylinder polysurface per part on
     ALMOND-PARTS::<role> layers (shared by every block, so Make2D lineweights
@@ -2006,8 +2007,18 @@ def placement_script(plan: dict, *, x_mm: float, y_mm: float, z_mm: float,
         placed = "        var inv = System.Globalization.CultureInfo.InvariantCulture;\n        System.IO.File.WriteAllText("
         if script.count(placed) != 1:
             raise ValueError("The block script has no single place to register the instance")
-        script = script.replace(placed, f"        {scene_cs}\n{placed}") + HELPER_CS
+        script = script.replace(placed, f"        {scene_cs}\n{placed}") + (HELPER_CS if helper else "")
     return script
+
+
+def placement_class(name: str, plan: dict, **placement) -> str:
+    """The same placement as a static class ``name`` with Place(doc), to be one step of a larger script: without
+    the using lines, and with no method called Run, which is what the bridge looks for."""
+    _, head, body = placement_script(plan, **placement, helper=False).partition("public class Script")
+    run = "public static List<Guid> Run(RhinoDoc doc)"
+    if not head or body.count(run) != 1:
+        raise ValueError("The block script has no single entry point")
+    return f"public static class {name}{body.replace(run, 'public static List<Guid> Place(RhinoDoc doc)')}"
 
 
 # --- SubD strategy (Rhino-assisted build) -------------------------------------

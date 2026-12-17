@@ -8,7 +8,7 @@ import re
 import sqlite3
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +19,7 @@ RETIRED_LIBRARY_ID = "retired"
 # room or inside a neighbour through rotation round-off (sin 180 deg != 0), and
 # the R*Tree stores float32 bounds rounded outward.
 SCENE_TOLERANCE_MM = 0.5
+PROPOSAL_LIFE = timedelta(hours=24)
 
 
 def _utc_now() -> str:
@@ -174,6 +175,15 @@ class AlmondStore:
                     synced_at TEXT,
                     synced_revision INTEGER,
                     pending_json TEXT NOT NULL DEFAULT '{}'
+                );
+
+                -- Scene edits shown to the user and not necessarily carried out (scene_edit.py).
+                CREATE TABLE IF NOT EXISTS scene_proposals (
+                    proposal_id TEXT PRIMARY KEY,
+                    scene_id TEXT NOT NULL REFERENCES scenes(scene_id) ON DELETE CASCADE,
+                    proposal_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    committed_at TEXT
                 );
 
                 CREATE TABLE IF NOT EXISTS generation_plans (
@@ -1185,12 +1195,13 @@ class AlmondStore:
             ).fetchall()
         return [dict(r) for r in rows]
 
-    def validate_scene(self, scene_id: str, limit: int = 100, plan: dict[str, Any] | None = None) -> dict[str, Any]:
+    def validate_scene(self, scene_id: str, limit: int | None = 100,
+                       plan: dict[str, Any] | None = None) -> dict[str, Any]:
         """Collisions and room containment. With a ``plan`` (scene_document.plan_sync) the layout is checked as
-        if that plan were applied; nothing is saved."""
+        if that plan were applied; nothing is saved. ``limit=None`` returns every finding."""
         if not self.get_scene(scene_id):
             raise KeyError(f"Unknown scene_id: {scene_id}")
-        limit = max(1, min(int(limit), 500))
+        limit = -1 if limit is None else max(1, min(int(limit), 500))       # SQLite: -1 is no limit
         with self._connect() as connection:
             if plan:
                 self._apply_plan(connection, plan)
@@ -1401,8 +1412,9 @@ class AlmondStore:
             connection.execute("DELETE FROM rooms WHERE scene_id = ? AND room_id = ?", (scene_id, room_id))
         if not plan["differences"]:
             return None
-        return self._record_revision(connection, scene_id, "sync_document", {
-            "document": plan["document"], "differences": plan["differences"], "before": plan["before"]})
+        origin = plan.get("origin", {})                     # the scene edit this plan comes from, if any
+        return self._record_revision(connection, scene_id, "edit_scene" if origin else "sync_document", {
+            **origin, "document": plan["document"], "differences": plan["differences"], "before": plan["before"]})
 
     def apply_document_plan(self, plan: dict[str, Any]) -> int:
         """Save a plan: ledger rows, one revision holding every changed row as it was, and the document it came from.
@@ -1426,6 +1438,30 @@ class AlmondStore:
                  _json(plan["pending"])),
             )
         return revision
+
+    # Proposed scene edits (scene_edit.py): in the database, so that another process can commit them, such as
+    # the server after a restart or the next almond-mcp command line call.
+
+    def save_proposal(self, scene_id: str, proposal: dict[str, Any]) -> tuple[str, str]:
+        """Keep a proposal; its id and when it expires. Expired ones are deleted here."""
+        proposal_id, now = f"edit_{uuid.uuid4().hex[:12]}", datetime.now(timezone.utc)
+        with self._connect() as connection:
+            connection.execute("DELETE FROM scene_proposals WHERE created_at < ?", ((now - PROPOSAL_LIFE).isoformat(),))
+            connection.execute("INSERT INTO scene_proposals(proposal_id, scene_id, proposal_json, created_at) VALUES (?, ?, ?, ?)",
+                               (proposal_id, scene_id, _json(proposal), now.isoformat()))
+        return proposal_id, (now + PROPOSAL_LIFE).isoformat(timespec="minutes")
+
+    def get_proposal(self, proposal_id: str) -> dict[str, Any] | None:
+        """The proposal with its scene_id and committed_at; None when there is none or it has expired."""
+        oldest = (datetime.now(timezone.utc) - PROPOSAL_LIFE).isoformat()
+        with self._connect() as connection:
+            row = connection.execute("SELECT * FROM scene_proposals WHERE proposal_id = ? AND created_at >= ?",
+                                     (proposal_id, oldest)).fetchone()
+        return {**_decode(row["proposal_json"], {}), "scene_id": row["scene_id"], "committed_at": row["committed_at"]} if row else None
+
+    def proposal_committed(self, proposal_id: str) -> None:
+        with self._connect() as connection:
+            connection.execute("UPDATE scene_proposals SET committed_at = ? WHERE proposal_id = ?", (_utc_now(), proposal_id))
 
     def find_scenes(self, document_key: str, guids: list[str]) -> set[str]:
         """Scenes last read from this document, or linked to one of these Rhino objects."""

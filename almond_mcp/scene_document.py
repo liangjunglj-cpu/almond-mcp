@@ -9,7 +9,8 @@ Each step can be used alone (format and rules: docs/scene-sync.md):
     store.apply_document_plan(plan)                                             # or save it, with a revision record
 
 ``send(payload_bytes, timeout=seconds) -> str`` is the bridge transport (server._send_and_receive).
-stamp_script() writes tags and the scene record back, through the bridge's execute request.
+stamp_script() writes tags and the scene record back, through the bridge's execute request; edit_script() also
+moves, removes and places items (scene_edit.py decides what).
 """
 from __future__ import annotations
 
@@ -92,6 +93,7 @@ def _object(raw: dict) -> dict:
         "id": as_guid(raw["id"]), "kind": raw.get("kind", ""), "bounds_mm": [float(v) for v in raw["bounds_mm"]],
         "transform": raw.get("transform"), "tags": _tags(raw.get("metadata")),
         "ref_points_mm": raw.get("ref_points_mm"), "visible": raw.get("visible", True),
+        "locked": raw.get("locked", False),
     }
 
 
@@ -103,6 +105,19 @@ def _records(entries: dict[str, str]) -> dict[str, dict[str, str]]:
         if key.startswith(RECORD) and scene_id and entry:
             scenes.setdefault(scene_id, {})[entry] = value
     return scenes
+
+
+def same_content(a: dict, b: dict) -> bool:
+    """Whether two readings of a document show the same Almond objects, tags and scene records."""
+    def content(document: dict) -> tuple:
+        return document["document_key"], document["scenes"], {o["id"]: o["tags"] for o in document["objects"]}
+
+    def near(x, y) -> bool:
+        return x is y if x is None or y is None else np.allclose(x, y, rtol=0, atol=1e-3)
+
+    there = {o["id"]: o for o in b["objects"]}
+    return content(a) == content(b) and all(near(o[k], there[o["id"]][k]) for o in a["objects"]
+                                            for k in ("bounds_mm", "transform", "ref_points_mm"))
 
 
 def read_document(send: Send, guids=(), timeout: float = 60.0) -> dict:
@@ -371,6 +386,13 @@ def room_at(rooms: dict[str, dict], bounds_mm) -> str | None:
     return min(inside)[1] if inside else None
 
 
+def room_after_move(rooms: dict[str, dict], room_id: str | None, bounds_mm) -> str | None:
+    """The room of an item that now has these bounds: its own while it stands in it, else the one it stands in."""
+    if room_id and room_at({room_id: rooms[room_id]}, bounds_mm):
+        return room_id
+    return room_at(rooms, bounds_mm) or room_id
+
+
 # -- comparing -------------------------------------------------------------------------------------
 
 def _derived(prefix: str, *parts: str) -> str:
@@ -441,8 +463,8 @@ def _shape(row: dict) -> dict:
 class _Plan:
     """What plan_sync collects on the way."""
 
-    def __init__(self, state: dict, document: dict, get_asset: GetAsset):
-        self.state, self.document, self.get_asset = state, document, get_asset
+    def __init__(self, state: dict, document: dict, get_asset: GetAsset, decided: dict[str, dict]):
+        self.state, self.document, self.get_asset, self.decided = state, document, get_asset, decided
         self.scene_id, self.pending = state["scene_id"], state["pending"]
         self.record = document["scenes"].get(self.scene_id, {})
         self.alone = scenes_in(document) <= {self.scene_id}
@@ -452,6 +474,7 @@ class _Plan:
         self.rooms = dict(state["rooms"])
         self.remove_rooms: list[str] = []
         self.instances: dict[str, dict] = {}
+        self.placed: dict[str, dict] = {}
         self.stamps: list[dict] = []
         self.unknown_assets: dict[str, list[str]] = {}
 
@@ -627,10 +650,11 @@ class _Plan:
         else:
             room_id, locked = tags.get("room_id"), tags.get("locked") == "true"
         room_id = room_id if room_id in rooms else None
-        here = room_at(rooms, place["bounds_mm"])
-        still_inside = room_id is not None and room_at({room_id: rooms[room_id]}, place["bounds_mm"]) is not None
-        if here and not still_inside and (copy_of or moved or row is None and "room_id" not in tags):
-            room_id = here                                  # moved or copied into another room, or never assigned
+        if copy_of or moved or row is None and "room_id" not in tags:
+            room_id = room_after_move(rooms, room_id, place["bounds_mm"])
+        decided = self.decided.get(instance_id, {})
+        room_id, locked = decided.get("room_id", room_id), decided.get("locked", locked)
+        self.placed[instance_id] = {"pose": place["pose"], "shape": shape, "has_transform": item["matrix"] is not None}
 
         new = {
             "instance_id": instance_id, "asset_id": item["asset_id"], "room_id": room_id, "locked": locked,
@@ -684,11 +708,12 @@ class _Plan:
         for instance_id, row in rows.items():
             if instance_id in found:
                 continue
-            if not row["guids"]:
+            removed = self.decided.get(instance_id, {}).get("removed")
+            if not row["guids"] and not removed:
                 self.planned.append(instance_id)
-            elif instance_id in self.document["nested_instance_ids"]:
+            elif not removed and instance_id in self.document["nested_instance_ids"]:
                 in_blocks.append(instance_id)
-            elif set(row["guids"]) & set(self.document["unreadable"]):
+            elif not removed and set(row["guids"]) & set(self.document["unreadable"]):
                 unreadable.append(instance_id)              # still in the document, so not deleted
             else:
                 self.remove_instances.append(instance_id)
@@ -802,20 +827,27 @@ class _Plan:
             "instances": [row for i, row in self.instances.items() if row != rows.get(i)],
             "remove_instances": self.remove_instances,
             "entries": entries, "stamps": self.stamps, "pending": unsaved,
+            # the whole scene once the plan is applied, and where each item with a Rhino object was read
+            "layout": {"rooms": self.rooms, "instances": {
+                **{i: row for i, row in rows.items() if i not in self.remove_instances}, **self.instances}},
+            "placed": self.placed,
             "planned": sorted(self.planned), "hidden": sorted(i for i, item in found.items() if item["hidden"]),
             "not_tracked": sorted(g for guids in self.unknown_assets.values() for g in guids),
         }
 
 
-def plan_sync(state: dict, document: dict, get_asset: GetAsset) -> dict:
+def plan_sync(state: dict, document: dict, get_asset: GetAsset, decided: dict[str, dict] | None = None) -> dict:
     """Compare a ledger scene (AlmondStore.scene_state) with a document (read_document).
 
     Changes nothing. ``differences`` is what to show a person; ``rooms``, ``instances`` and ``remove_*`` are the
     rows AlmondStore writes; ``entries`` and ``stamps`` are what the document still lacks (stamp_script). A ledger
     edit made while the document was out of reach (``pending``) wins over the document; everywhere else the
     document wins.
+
+    ``decided`` ({instance_id: {"room_id", "locked", "removed"}}, any of them) is what a scene edit says outright
+    (scene_edit.py): that room rather than the one the item was moved into, and a planned item that goes.
     """
-    return _Plan(state, document, get_asset).result()
+    return _Plan(state, document, get_asset, decided or {}).result()
 
 
 # -- writing the document --------------------------------------------------------------------------
@@ -945,6 +977,15 @@ def record_cs(scene_id: str, entries: dict[str, str]) -> str:
     return f"AlmondScene.Record(doc, {_literal(scene_id)}, {_pairs(entries)});" if entries else ""
 
 
+def _tag_cs(stamp: dict) -> str:
+    """C# expression that tags one object; false when the object is not there."""
+    guid, values = _literal(stamp["guid"]), _pairs(stamp["tags"])
+    if "reference_pose" in stamp:
+        reference = f"AlmondScene.Reference(doc, new Guid({guid}), {_pose_arguments(stamp['reference_pose'])})"
+        values += f'.Concat(new[] {{ "{POSE_REF}", {reference} }}).ToArray()'
+    return f"AlmondScene.Tag(doc, new Guid({guid}), {values})"
+
+
 def stamp_script(scene_id: str, entries: dict[str, str], stamps: list[dict], report_path: str, *,
                  document_key: str = "", known_key: str | None = "", bind: bool = False) -> str:
     """C# that writes the scene record and object tags as one undo step, or nothing when the wrong document is open.
@@ -952,13 +993,7 @@ def stamp_script(scene_id: str, entries: dict[str, str], stamps: list[dict], rep
     With ``document_key`` only that document is written. Otherwise one that holds the scene or is ``known_key``,
     or any document when ``bind`` is set (a scene no document holds yet). parse_report reads the report file.
     """
-    lines = []
-    for stamp in stamps:
-        guid, values = _literal(stamp["guid"]), _pairs(stamp["tags"])
-        if "reference_pose" in stamp:
-            reference = f"AlmondScene.Reference(doc, new Guid({guid}), {_pose_arguments(stamp['reference_pose'])})"
-            values += f'.Concat(new[] {{ "{POSE_REF}", {reference} }}).ToArray()'
-        lines.append(f"if (AlmondScene.Tag(doc, new Guid({guid}), {values})) done++; else failed.Add({guid});")
+    lines = [f"if ({_tag_cs(stamp)}) done++; else failed.Add({_literal(stamp['guid'])});" for stamp in stamps]
     if document_key:
         right = f"AlmondScene.Key(doc) == {_literal(document_key)}"
     elif bind:
@@ -992,8 +1027,212 @@ public class Script
 {HELPER_CS}"""
 
 
+# What edit_script does besides HELPER_CS. Lengths arrive in mm.
+EDIT_CS = r'''
+public static class AlmondEdit
+{
+    static double Mm(Rhino.RhinoDoc doc)
+    {
+        return Rhino.RhinoMath.UnitScale(doc.ModelUnitSystem, Rhino.UnitSystem.Millimeters);
+    }
+
+    static Rhino.DocObjects.RhinoObject Find(Rhino.RhinoDoc doc, string id)
+    {
+        var o = doc.Objects.FindId(new System.Guid(id));
+        return o == null || o.IsDeleted ? null : o;
+    }
+
+    // Why nothing may be changed now, or "". The bridge can undo a failed script only when it opened the undo
+    // record itself, which Rhino refuses while a command runs (it has its own record) or undo is off.
+    public static string Refusal(Rhino.RhinoDoc doc, string documentKey)
+    {
+        if (AlmondScene.Key(doc) != documentKey) return "other_document";
+        if (doc.InCommand(false) > 0) return "busy";
+        if (!doc.UndoRecordingIsActive) return "no_undo";
+        return "";
+    }
+
+    public static bool Registered(Rhino.RhinoDoc doc, string instanceId)
+    {
+        foreach (var o in doc.Objects)
+            if (o.Attributes.GetUserString("almond:instance_id") == instanceId) return true;
+        return false;
+    }
+
+    static double[] Box(Rhino.Geometry.GeometryBase geometry, double mm)
+    {
+        var b = geometry.GetBoundingBox(true);
+        return new[] { b.Min.X * mm, b.Min.Y * mm, b.Min.Z * mm, b.Max.X * mm, b.Max.Y * mm, b.Max.Z * mm };
+    }
+
+    static double[] Values(Rhino.Geometry.Transform t, double mm)
+    {
+        return new[] { t.M00, t.M01, t.M02, t.M03 * mm, t.M10, t.M11, t.M12, t.M13 * mm, t.M20, t.M21, t.M22, t.M23 * mm };
+    }
+
+    static bool Same(double[] a, double[] b)
+    {
+        for (int i = 0; i < a.Length; i++)
+            if (!(System.Math.Abs(a[i] - b[i]) <= (a.Length == 12 && i % 4 != 3 ? 1e-4 : 0.5))) return false;
+        return true;
+    }
+
+    // Whether the object still stands where it was read: a block by its 12 transform values, anything else by its box.
+    public static bool Stands(Rhino.RhinoDoc doc, string id, double[] at)
+    {
+        var o = Find(doc, id);
+        if (o == null) return false;
+        var block = o as Rhino.DocObjects.InstanceObject;
+        if (at.Length == 12) return block != null && Same(at, Values(block.InstanceXform, Mm(doc)));
+        return Same(at, Box(o.Geometry, Mm(doc)));
+    }
+
+    // World to world, the top three rows of a 4x4 matrix. Throws unless the object ends up there under its own id.
+    public static void Move(Rhino.RhinoDoc doc, string id, double[] m)
+    {
+        double mm = Mm(doc);
+        var t = Rhino.Geometry.Transform.Identity;
+        t.M00 = m[0]; t.M01 = m[1]; t.M02 = m[2]; t.M03 = m[3] / mm;
+        t.M10 = m[4]; t.M11 = m[5]; t.M12 = m[6]; t.M13 = m[7] / mm;
+        t.M20 = m[8]; t.M21 = m[9]; t.M22 = m[10]; t.M23 = m[11] / mm;
+        var o = Find(doc, id);
+        if (o == null) throw new System.InvalidOperationException("Object " + id + " is gone");
+        double[] expected;
+        var block = o as Rhino.DocObjects.InstanceObject;
+        if (block != null) expected = Values(t * block.InstanceXform, mm);
+        else
+        {
+            var moved = o.Geometry.Duplicate();
+            moved.Transform(t);
+            expected = Box(moved, mm);
+        }
+        var result = doc.Objects.Transform(o.Id, t, true);
+        if (result != new System.Guid(id) || !Stands(doc, id, expected))
+            throw new System.InvalidOperationException("Rhino did not move object " + id + " (is its layer locked?)");
+    }
+
+    public static void Remove(Rhino.RhinoDoc doc, string id)
+    {
+        var o = Find(doc, id);
+        if (o == null || !doc.Objects.Delete(o, true, true))
+            throw new System.InvalidOperationException("Rhino did not delete object " + id + " (is its layer locked?)");
+    }
+
+    public static void Tagged(bool done, string id)
+    {
+        if (!done) throw new System.InvalidOperationException("Rhino did not tag object " + id);
+    }
+
+    // Almond's document user text by key. It is put back by hand after a failure, because it is not certain that
+    // undoing a record takes document user text back.
+    public static System.Collections.Generic.Dictionary<string, string> Texts(Rhino.RhinoDoc doc)
+    {
+        var texts = new System.Collections.Generic.Dictionary<string, string>();
+        for (int i = 0; i < doc.Strings.Count; i++)
+        {
+            string key = doc.Strings.GetKey(i);
+            if (key != null && key.StartsWith("almond:", System.StringComparison.Ordinal) && key.IndexOf('\\') > 0)
+                texts[key] = doc.Strings.GetValue(i) ?? "";
+        }
+        return texts;
+    }
+
+    public static void Restore(Rhino.RhinoDoc doc, System.Collections.Generic.Dictionary<string, string> before)
+    {
+        var now = Texts(doc);
+        foreach (var key in now.Keys)
+            if (!before.ContainsKey(key)) doc.Strings.Delete(key.Substring(0, key.IndexOf('\\')), key.Substring(key.IndexOf('\\') + 1));
+        foreach (var pair in before)
+        {
+            string text;
+            if (!now.TryGetValue(pair.Key, out text) || text != pair.Value)
+                doc.Strings.SetString(pair.Key.Substring(0, pair.Key.IndexOf('\\')), pair.Key.Substring(pair.Key.IndexOf('\\') + 1), pair.Value);
+        }
+    }
+}
+'''
+
+
+def _numbers(values) -> str:
+    values = [float(v) for v in values]
+    if not all(map(math.isfinite, values)):
+        raise ValueError("Placement values must be finite numbers")
+    return "new double[] { " + ", ".join(f"{v!r}d" for v in values) + " }"
+
+
+def edit_script(scene_id: str, document_key: str, report_path: str, *, moves: list[dict], removes: list[dict],
+                placements: list[dict], stamps: list[dict], entries: dict[str, str]) -> str:
+    """C# that carries out one scene edit as one undo step, or changes nothing.
+
+    ``moves`` and ``removes`` hold a ``guid`` and where it was read (``at``: a block's 12 transform values, else its
+    box); moves also the world ``matrix``. ``placements`` hold an ``instance_id``, a ``name`` and the ``source`` of a
+    static class with that name whose Place(doc) inserts the item (clean_blocks.placement_class).
+    Everything is checked before the first change. After it any failure throws: the bridge then undoes the record.
+    The report (parse_report) comes last, so one that says "done" means all of it was done; its object list names
+    what had changed when the outcome is "changed".
+    """
+    guards = [f"if (!AlmondEdit.Stands(doc, {_literal(o['guid'])}, {_numbers(o['at'])})) changed.Add({_literal(o['guid'])});"
+              for o in [*moves, *removes]]
+    guards += [f"if (AlmondEdit.Registered(doc, {_literal(p['instance_id'])})) changed.Add({_literal(p['instance_id'])});"
+               for p in placements]
+    steps = [f"AlmondEdit.Remove(doc, {_literal(o['guid'])});" for o in removes]
+    steps += [f"AlmondEdit.Move(doc, {_literal(o['guid'])}, {_numbers(o['matrix'])});" for o in moves]
+    steps += [f"{p['name']}.Place(doc);" for p in placements]
+    steps += [f"AlmondEdit.Tagged({_tag_cs(stamp)}, {_literal(stamp['guid'])});" for stamp in stamps]
+    steps += [record_cs(scene_id, entries)] if entries else []
+    checked, done = ("\n            ".join(lines) for lines in (guards, steps))
+    return f"""
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Rhino;
+using Rhino.Geometry;
+using Rhino.DocObjects;
+using Rhino.Display;
+
+public class Script
+{{
+    static void Report(RhinoDoc doc, string outcome, List<string> changed)
+    {{
+        System.IO.File.WriteAllLines({_literal(report_path)}, new[] {{ outcome, AlmondScene.Key(doc),
+            string.IsNullOrWhiteSpace(doc.Path) ? "unsaved document" : System.IO.Path.GetFileName(doc.Path),
+            "0", "changed:" + string.Join(",", changed) }});
+    }}
+
+    public static List<Guid> Run(RhinoDoc doc)
+    {{
+        var changed = new List<string>();
+        string refusal = AlmondEdit.Refusal(doc, {_literal(document_key)});
+        if (refusal.Length == 0)
+        {{
+            {checked}
+            if (changed.Count > 0) refusal = "changed";
+        }}
+        if (refusal.Length > 0)
+        {{
+            Report(doc, refusal, changed);
+            return new List<Guid>();
+        }}
+        var texts = AlmondEdit.Texts(doc);
+        try
+        {{
+            {done}
+            Report(doc, "done", changed);
+        }}
+        catch
+        {{
+            AlmondEdit.Restore(doc, texts);
+            throw;
+        }}
+        return new List<Guid>();
+    }}
+}}
+{"".join(p["source"] for p in placements)}
+{HELPER_CS}{EDIT_CS}"""
+
+
 def parse_report(text: str) -> dict:
-    """The file stamp_script writes."""
+    """The file stamp_script and edit_script write."""
     lines = text.splitlines()
     if len(lines) < 5:
         raise ValueError("Rhino wrote an incomplete report")

@@ -6,7 +6,7 @@ almondbridge supports every Rhino 8 service release, so the scripts the MCP serv
 must only use RhinoCommon API that exists in 8.0. This generates the placement script of
 every eligible plan in GeneratedAssetfiles/clean_blocks.json, a synthetic plan that uses
 every primitive shape, the SubD fit scripts, the block-drawing (Make2D and bake) scripts and
-the scripts that tag placements for the scene ledger, and builds them all against the SDK version pinned in RhinoAlmondBridge/RhinoAlmondBridge.csproj.
+the scripts that tag placements and carry out edits for the scene ledger, and builds them all against the SDK version pinned in RhinoAlmondBridge/RhinoAlmondBridge.csproj.
 Run by tools/prepare_release.ps1.
 """
 import argparse
@@ -77,6 +77,19 @@ def scripts(library: Path) -> dict[str, str]:
     out["scene_block"] = clean_blocks.placement_script(
         SYNTHETIC, x_mm=0, y_mm=0, z_mm=0, rotation_degrees=0, layer="L", report_path="r.json",
         scene_cs=scene_document.placement_cs("new[] { id }", "scene_1", row, entries))
+    box = [0.0, -300.0, 0.0, 500.0, 300.0, 900.0]
+    matrix = [0.0, -1.0, 0.0, 1500.5, 1.0, 0.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0]
+    blocks = [("Placement0", SYNTHETIC)] + [(f"Placement{n}", plans["assets"][a]) for n, a in enumerate(plans["eligible"][:2], 1)]
+    out["scene_edit"] = scene_document.edit_script(
+        "scene_1", "file:x", r"C:\tmp\r.txt", removes=[{"guid": "0" * 36, "at": box}],
+        moves=[{"guid": "1" * 36, "at": matrix, "matrix": matrix}],
+        placements=[{"instance_id": f"instance_{name}", "name": name, "source": clean_blocks.placement_class(
+            name, plan, x_mm=1.5, y_mm=0, z_mm=0, rotation_degrees=30.0, layer="L", report_path="r.json", material=material,
+            material_name="ALMOND::check", passport={"note": "x"},
+            cage_path=str(library / plan["cage_file"]) if plan.get("cage_file") else "",
+            scene_cs=scene_document.placement_cs("new[] { id }", "scene_1", row, {}))} for name, plan in blocks],
+        stamps=[{"guid": "1" * 36, "tags": scene_document.instance_tags("scene_1", row), "reference_pose": pose}],
+        entries=entries)
     # the server opens its state database on import: never the user's own from a check
     os.environ["RHINO_MCP_STATE_DB"] = str(Path(tempfile.mkdtemp(prefix="almond_check_")) / "state.sqlite3")
     from almond_mcp import server
