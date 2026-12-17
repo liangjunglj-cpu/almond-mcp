@@ -576,3 +576,18 @@ def test_tag_script_checks_everything_first():
     s = rhino.tag_script({"0b6e3f1e-1111-2222-3333-444455556666": {"room": "Living"}}, unique_room="Living")
     assert "nothing was tagged" in s and 'uniqueRoom = "Living"' in s
     assert s.index("already exists") < s.index("BeginUndoRecord")
+
+
+def test_rooms_daylight_is_drawn_at_the_size_of_a_millimetre_document(monkeypatch, tmp_path):
+    from almond_mcp import environment_tools
+    data = _model()
+    for o in data["objects"]:
+        for key in ("vertices", "boundary"):
+            if o.get(key):
+                o[key] = [1000 * x for x in o[key]]
+    data.update(units_to_m=0.001, units="Millimeters")
+    res = studies.run_rooms_daylight(data, None, "daylight_factor", "draft", spacing=1.0)
+    scales = []
+    monkeypatch.setattr(environment_tools.rhino, "draw_file", lambda cells, colors, scale, *a: scales.append(scale) or "")
+    environment_tools._draw(lambda *a, **k: '{"status": "success", "guids": []}', res["run_id"])
+    assert scales == [0.001]

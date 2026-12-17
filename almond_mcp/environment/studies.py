@@ -1050,7 +1050,9 @@ def run_rooms_daylight(data: dict, weather, study: str = "annual", quality: str 
     owner = np.concatenate(owner)
     grid = SensorGrid(np.vstack([g.points for g in grids]), np.vstack([g.normals for g in grids]),
                       np.concatenate([g.cell_area for g in grids]), spacing, np.vstack([g.cells for g in grids]), owner)
-    res = run_daylight(scene, grid, weather, study, quality, label or f"rooms {study}", **kw)
+    # show_environment_result draws in document units, so it needs their size
+    inputs = {"units_to_m": data.get("units_to_m"), "document_units": data.get("units"), **(kw.pop("inputs", None) or {})}
+    res = run_daylight(scene, grid, weather, study, quality, label or f"rooms {study}", inputs=inputs, **kw)
     _, arrays = load_run(res["run_id"])
     per = []
     for k, r in enumerate(rooms):
