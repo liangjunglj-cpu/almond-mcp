@@ -96,7 +96,8 @@ design with spatial awareness and produce high-detail, high-fidelity output:
 - **A persistent scene ledger** (SQLite) — scenes, rooms, placed instances,
   delta-based revisions. The model *queries* the current state instead of
   guessing it. The scene itself is kept in the `.3dm`; `sync_scene` follows what
-  was moved, copied or deleted in Rhino ([docs/scene-sync.md](docs/scene-sync.md)).
+  was moved, copied or deleted in Rhino, and `propose_scene_edit` checks a set of
+  changes before `commit_scene_edit` makes them as one undo step ([docs/scene-sync.md](docs/scene-sync.md)).
 - **Curated asset libraries with spatial contracts** — every furniture and
   drawing asset carries its real catalogue dimensions plus an authored
   contract: anchor point, floor footprint, functional clearances (e.g.
@@ -720,6 +721,9 @@ register_scene_instance(
 )
 validate_scene_layout(scene_id="scene_...")   # as drawn, when Rhino has the document open
 sync_scene(scene_id="scene_...")              # after edits in Rhino
+propose_scene_edit(scene_id="scene_...", edits=[   # nothing changes yet
+  {"action": "move", "instance_id": "instance_...", "dx_mm": 300}])
+commit_scene_edit(proposal_id="edit_...")      # all of it, one undo step
 ```
 
 The current spatial validator is an R-tree world-AABB broad phase plus room

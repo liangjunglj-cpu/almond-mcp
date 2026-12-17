@@ -55,6 +55,8 @@ environment, lists the old names again.
 | `get_generation_plan` | none |
 | `update_generation_step` | none |
 
+Added after the audit: `propose_scene_edit` and `commit_scene_edit`, about 1,000 tokens together. The list now has 84 tools.
+
 Tools that kept their name changed only by additions: `search_drawing_assets` now also finds the diagram library
 unless `library="drawing"`, `get_drawing_asset` and `place_drawing_asset` accept ids from both, and
 `place_drawing_asset`'s scale limit (100) now applies to diagram assets.
@@ -118,12 +120,14 @@ needs more care than a merge.
 | Tool | Class | Overlap | Decision and reason |
 | --- | --- | --- | --- |
 | `create_design_scene` | action | none | Leave for later: saved state other tools need. |
-| `get_design_scene` | fact | none | Leave for later. |
+| `get_design_scene` | fact | none | Keep: the summary, and with `list_items` the ids that edits need. |
 | `upsert_design_room` | action | `define_room` (rooms for climate studies, tagged in Rhino) | Leave for later: two kinds of room confuse a model. Let one read the other. |
 | `register_scene_instance` | action | every placement tool asks for it next | Leave for later: the placement tools now register when given a `scene_id`; this remains for planned items. |
 | `remove_design_room` | action | `remove_scene_instance` | Leave for later: one `remove_from_scene(scene_id, room_id or instance_id)` would do. |
 | `remove_scene_instance` | action | `remove_design_room` | Leave for later: as above. |
 | `sync_scene` | action | none | New in 0.9: makes the ledger match the open document, which is the source of truth. |
+| `propose_scene_edit` | computation | `validate_scene_layout` (the layout as it is) | New in 0.9: poses and collisions of a set of changes before they are made. |
+| `commit_scene_edit` | action | `place_clean_block` (one item, checked afterwards), a script that moves objects | New in 0.9: does a proposal as one undo step or not at all. Apart from proposing, which is read-only. |
 | `validate_scene_layout` | computation | none | Leave for later: bounding boxes only, and it says so. Checks the open document when there is one. |
 | `capture_scene_metadata_snapshot` | action | none | Leave for later. |
 | `audit_scene_metadata` | computation | `show_scene_metadata_issues` runs the same audit | Leave for later. |
