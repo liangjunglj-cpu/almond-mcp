@@ -133,12 +133,20 @@ Two pieces work together:
 
 ### Next release (0.9)
 
-- **Fewer overlapping tools.** Sixteen tools that repeated others or gave fixed advice are no longer listed: listing
+- **Fewer overlapping tools.** Seventeen tools that repeated others or gave fixed advice are no longer listed: listing
   and searching are one tool in each library, and drawing and diagram assets share theirs. The old names can still
   be called with their old arguments; `almond-mcp serve --old-tools` lists them again. The mapping and the reasons
   are in [docs/tool-surface-audit.md](docs/tool-surface-audit.md).
 - **Suggestions show their evidence.** `recommend_generated_assets` returns measured dimensions, clearances and
   which words matched where; `publish_to_chestnut` says how it guessed fixed or movable.
+- **The Rhino file is the source of truth for furnished scenes.** `sync_scene` follows what you moved, copied or deleted
+  in Rhino. See [docs/scene-sync.md](docs/scene-sync.md).
+- **Edits you can check first.** `propose_scene_edit` shows new collisions before anything changes;
+  `commit_scene_edit` does the whole edit as one undo step, or none of it.
+- **Thermal and façade radiation results change.** Ground-reflected light was uneven between wall directions. Thermal
+  results now also say how the engine did against the BESTEST benchmark: cooling reads high, most in heavy buildings.
+- **Fixed:** the arch reference failed in every AI app; room daylight maps were far too small in millimetre documents.
+  Everything: [docs/release-0.9.md](docs/release-0.9.md).
 
 ### 0.8.1
 
