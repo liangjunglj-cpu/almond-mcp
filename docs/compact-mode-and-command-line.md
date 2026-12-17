@@ -49,7 +49,7 @@ almond-mcp background status|stop        the Almond process behind these command
 Without an installed copy, put `uvx` in front: `uvx almond-mcp tools`.
 
 ```powershell
-almond-mcp read search_generated_assets query=chair --pick assets.*.asset_id
+almond-mcp read search_generated_assets query=chair --pick "assets.*.asset_id"
 ```
 
 ```powershell

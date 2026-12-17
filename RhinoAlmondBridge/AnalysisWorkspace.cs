@@ -46,6 +46,7 @@ namespace RhinoAlmondBridge
             Eto.Forms.Application.Instance.AsyncInvoke(() => {
                 try {
                     _pending = target => Execute(target,action,settings,support);
+                    PanelWebView.FocusRhino();
                     RhinoApp.RunScript("_AlmondAnalysisAction",false);
                     // the command never ran (Rhino was running a script or command): answer, so the panel never waits forever
                     if(_pending!=null) SendError("Rhino was busy. Try again.");
@@ -95,7 +96,7 @@ namespace RhinoAlmondBridge
                         LoadKN=settings.LoadKN,RequireKaramba=true,IncludeSelfWeight=settings.SelfWeight,FixedRotations=settings.FixedRotations,
                         ExplicitSupports=settings.ExplicitSupports,BeamDiameterMM=settings.DiameterMM,BeamWallMM=settings.WallMM};
                     var snapshot=Snapshot(doc);
-                    var validator=new StructuralValidator(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Almond","Grasshopperfiles"));
+                    var validator=new StructuralValidator(Path.Combine(AlmondPlatform.UserDataDir,"Grasshopperfiles"));
                     var result=validator.Validate(request);
                     _report=new JObject {["schema_version"]=1,["kind"]="result",["created_at"]=DateTime.UtcNow.ToString("o"),
                         ["document_serial"]=_document,["geometry_fingerprint"]=_fingerprint,["object_ids"]=new JArray(_ids),

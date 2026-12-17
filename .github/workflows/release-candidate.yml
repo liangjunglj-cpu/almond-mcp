@@ -34,5 +34,89 @@ jobs:
           path: dist/release-*/
           if-no-files-found: error
           retention-days: 30
+  # Rhino 8 for Mac cannot run on a CI runner, so this checks everything around it on a real Mac: the net7.0
+  # bridge compiles, the bridge's own platform, token and manufacture code (compiled into the .NET test host) runs on
+  # the oldest and the newest .NET that Rhino 8 for Mac has had, the panel's page works in WKWebView, the command
+  # line works, and the whole Python suite and doctor run on macOS. docs/macos-test-checklist.md lists what still needs Rhino.
+  macos-bridge:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          # 7.0: the runtime of the first Rhino 8 for Mac; 9.0: the SDK that builds the plug-in.
+          dotnet-version: |
+            7.0.x
+            9.0.x
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.8.22'
+          enable-cache: true
+      - name: Build the macOS bridge (net7.0)
+        run: dotnet build RhinoAlmondBridge/RhinoAlmondBridge.csproj -c Release -f net7.0
+      - name: Build the .NET test host for net7.0
+        run: dotnet build tests/archive_host/ArchiveHost.csproj -c Release -p:HostFramework=net7.0 -o "$RUNNER_TEMP/host"
+      - name: Record port 5000 (AirPlay Receiver) and system
+        run: |
+          sw_vers; uname -m
+          lsof -nP -iTCP:5000 -sTCP:LISTEN || echo "nothing listening on 5000"
+      - name: Python tests on macOS
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/venv
+          ALMOND_ARCHIVE_TEST_HOST: ${{ runner.temp }}/host/ArchiveHost
+        run: |
+          uv sync --locked
+          uv run pytest -q -rfE
+      # Rhino 8.36 (October 2026) moved to .NET 10. Installed only now, so the builds above use the 9.0 SDK.
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: The same bridge code on .NET 10
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/venv
+          ALMOND_ARCHIVE_TEST_HOST: ${{ runner.temp }}/host/ArchiveHost
+          DOTNET_ROLL_FORWARD: LatestMajor
+          ALMOND_TEST_DOTNET: '10'
+        run: >
+          uv run pytest -q -rfE tests/test_macos_runtime.py tests/test_manufacture_panel.py
+          tests/test_archive_distribution.py tests/test_rhino_handoff.py tests/test_laser_cut.py tests/test_print_3d.py
+      - name: Command line as an installed package, without TMPDIR
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/venv
+        run: |
+          uv build --wheel --out-dir "$RUNNER_TEMP/wheel"
+          cd "$RUNNER_TEMP"
+          UVX="$(command -v uvx)"
+          WHEEL="$(ls "$RUNNER_TEMP"/wheel/*.whl)"
+          # what an app started from the Dock passes on: launchd's PATH and no TMPDIR
+          almond() { env -i HOME="$HOME" PATH=/usr/bin:/bin:/usr/sbin:/sbin "$UVX" --python 3.12 --from "$WHEEL" almond-mcp "$@"; }
+          almond --version
+          almond tools laser | tee tools.txt
+          grep -q prepare_laser_cut tools.txt
+          almond read list_generated_assets
+          almond background status
+          almond background stop
+      # Compiled ray tracing is the optional [fast] extra: numba has wheels for Apple silicon only.
+      - name: Daylight kernel on Apple silicon
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/venv-fast
+        run: |
+          uv sync --locked --extra fast
+          uv run python -c "from almond_mcp.environment import raytrace; assert raytrace.backend() == 'numba', raytrace.backend()"
+          uv run pytest -q -rfE tests/test_environment.py tests/test_macos_support.py -k "compiled"
+      # Not yet seen to pass anywhere: it cannot run on Windows. Remove continue-on-error after its first green run.
+      - name: The panel's page in WKWebView
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/venv
+          ALMOND_ARCHIVE_TEST_HOST: ${{ runner.temp }}/host/ArchiveHost
+          ALMOND_WEBVIEW_CHECK: '1'
+        run: uv run pytest -q -s -rs tests/test_macos_webview.py
+      - name: doctor on macOS (informational; no Rhino on the runner)
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/venv
+        run: uv run almond-mcp doctor || true
 # Deliberately build-only. See docs/release-0.6.md for the publication procedure.
 # No PyPI, Yak or GitHub write credentials are needed by this workflow.

@@ -33,7 +33,7 @@ USAGE = """Almond's tools. Anything that touches the model needs Rhino 8 open wi
   almond-mcp edit <tool> name=value ...    run any other tool: it can change Rhino, saved data or files
   almond-mcp guide                         how the tools work together
 Lists: a,b,c or JSON. File as value: script=@build.cs. Nested arguments: --json @args.json (a JSON list runs the
-tool once per item). Long results are saved to a file; --pick assets.*.asset_id prints one part.
+tool once per item). Long results are saved to a file; --pick "assets.*.asset_id" prints one part.
 """
 
 
