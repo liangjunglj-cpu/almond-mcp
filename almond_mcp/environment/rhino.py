@@ -3,8 +3,8 @@
 * export: meshes the chosen objects (or every visible object) to a JSON file - vertices, triangles,
   layer path, object name, render material name and transparency, ``almond:env_material`` user text,
   rooms and constructions (``almond:room``, ``almond:room_use``, ``almond:room_set``, ``almond:room_heat_c``,
-  ``almond:room_cool_c``, ``almond:room_height``, ``almond:construction``); closed planar curves tagged
-  as rooms are exported as boundary polylines,
+  ``almond:room_cool_c``, ``almond:room_height``, ``almond:room_enclosure``, ``almond:construction``); closed
+  planar curves tagged as rooms are exported as boundary polylines,
   block instances flattened with their own nested layers - plus the document's unit scale and the
   Sun panel's north angle.
 * draw: reads a small text file of coloured quads and legend labels and adds one vertex-coloured mesh
@@ -94,7 +94,7 @@ public class Script {
     }
     sb.Append("]}");
   }
-  static string[] TagKeys = { "construction", "room", "room_use", "room_set", "room_heat_c", "room_cool_c", "room_height" };
+  static string[] TagKeys = { "construction", "room", "room_use", "room_set", "room_heat_c", "room_cool_c", "room_height", "room_enclosure" };
   static void Tags(StringBuilder sb, ObjectAttributes attr) {
     foreach (var k in TagKeys) {
       string val = attr.GetUserString("almond:" + k);
@@ -411,7 +411,8 @@ public class Script {
 }
 '''
 
-TAG_KEYS = ("construction", "room", "room_use", "room_set", "room_heat_c", "room_cool_c", "room_height")
+TAG_KEYS = ("construction", "room", "room_use", "room_set", "room_heat_c", "room_cool_c", "room_height",
+            "room_enclosure")
 
 _GUID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 _SAFE = re.compile(r"[^A-Za-z0-9 _\-.()]")

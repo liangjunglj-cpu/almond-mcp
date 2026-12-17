@@ -80,3 +80,28 @@ test('support specs round-trip between the picker and almond:support text', asyn
   assert.equal(supportGlyph(null, true), 'fixed');
   for (const g of ['fixed', 'pinned', 'roller', 'spring']) assert.match(supportSymbol(g, 10, 20), /^<path /);
 });
+
+test('support points in the diagram carry their Supports table row number', async () => {
+  const {supportNumber, supportTag} = await import('../almond_mcp/library_ui/analysis-view.mjs');
+  const rows = [{point: [0, 0, 0], spec: ''}, {point: [4, 0, 0], spec: 'roller'}, {point: [8, 0.5, 0], spec: 'fixed'}];
+  assert.equal(supportNumber([4, 0, 0], rows), 2);
+  assert.equal(supportNumber([8.00004, 0.5, 0], rows), 3);      // as the solver reports it, rounded
+  assert.equal(supportNumber([2, 0, 0], rows), 0);              // a lowest node the table does not list
+  assert.equal(supportNumber([0, 0, 0], undefined), 0);
+  assert.match(supportTag(2, 100, 50), />2<\/text>$/);
+  assert.equal(supportTag(0, 100, 50), '');
+});
+
+test('storey drift gets its own Results card when the frame has storeys', async () => {
+  const {driftState} = await import('../almond_mcp/library_ui/analysis-view.mjs');
+  const governing = {z_bottom_m: 0, z_top_m: 3, height_m: 3, drift_mm: 27.8, limit_mm: 10, utilization: 2.78};
+  const over = driftState({results: {storey_drift: {checked: true, limit_ratio: 300, governing}}});
+  assert.equal(over.value, '27.8 mm');
+  assert.ok(over.over);
+  assert.match(over.basis, /h\/300 = 10\.0 mm.*governs/);
+  const info = driftState({results: {storey_drift: {checked: false, limit_ratio: 300, governing}}});
+  assert.ok(!info.over);
+  assert.match(info.basis, /for information/);
+  assert.equal(driftState({results: {storey_drift: {governing: null}}}), null);
+  assert.equal(driftState({results: {}}), null);
+});

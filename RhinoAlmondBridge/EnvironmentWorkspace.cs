@@ -23,7 +23,7 @@ namespace RhinoAlmondBridge
     internal sealed class EnvironmentWorkspace
     {
         private static readonly Regex Id = new Regex("^[a-z0-9_]{1,64}$");
-        private static readonly string[] RoomKeys = { "room", "room_use", "room_set", "room_heat_c", "room_cool_c", "room_height" };
+        private static readonly string[] RoomKeys = { "room", "room_use", "room_set", "room_heat_c", "room_cool_c", "room_height", "room_enclosure" };
         private static readonly Regex RunId = new Regex("^[a-z]{2,16}-[0-9]{8}-[0-9]{6}-[0-9a-f]{6}$");
         private static readonly HashSet<string> Studies = new HashSet<string> { "thermal", "daylight", "view_out", "sunlight", "shadows" };
         private readonly Action<JObject> _send;
@@ -74,7 +74,15 @@ namespace RhinoAlmondBridge
                     }
                 case "site":
                     _epw = (string)input["epw_path"] ?? _epw;
-                    if (!File.Exists(_epw)) { Send("error", "Choose an EnergyPlus weather file (.epw) first."); return true; }
+                    if (!File.Exists(_epw))
+                    {
+                        // the page restores the file chosen last time: say it is gone rather than fail
+                        if (input["restore"]?.Type == JTokenType.Boolean && (bool)input["restore"])
+                            _send(new JObject { ["kind"] = "epw_missing", ["epw_path"] = _epw });
+                        else Send("error", "Choose an EnergyPlus weather file (.epw) first.");
+                        _epw = "";
+                        return true;
+                    }
                     Engine(new JObject { ["action"] = "site", ["epw_path"] = _epw }, "site"); return true;
                 case "climate":
                     if (!File.Exists(_epw)) { Send("error", "Choose an EnergyPlus weather file (.epw) first."); return true; }

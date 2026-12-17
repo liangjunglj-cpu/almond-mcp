@@ -266,6 +266,17 @@ def compare(req: dict) -> dict:
     return out
 
 
+def area_mean(rows: list[dict], key: str) -> float | None:
+    """A per-room daylight figure over all rooms, weighted by the area each was measured on (its sensor grid,
+    else its floor): a large room counts for more than a small one, as in the building's own figure."""
+    pairs = [(float(r[key]), float(r.get("grid_area_m2") or r.get("floor_area_m2") or 0.0)) for r in rows
+             if r.get(key) is not None]
+    area = sum(a for _, a in pairs)
+    if not pairs:
+        return None
+    return sum(v * a for v, a in pairs) / area if area > 0 else float(np.mean([v for v, _ in pairs]))
+
+
 def run(req: dict) -> dict:
     data = req["export"]
     study = req.get("study", "thermal")
@@ -278,7 +289,8 @@ def run(req: dict) -> dict:
         key, unit, title = ("sda_pct", "%", "sDA300/50%") if any("sda_pct" in r for r in res["rooms"]) else ("average_df_pct", "%", "Daylight factor")
         values = {r["room"]: r.get(key) for r in res["rooms"]}
         vrange = (0.0, 100.0) if key == "sda_pct" else (0.0, max(5.0, max([v for v in values.values() if v is not None] or [5.0])))
-        tiles = [(f"{np.mean([v for v in values.values() if v is not None]):.0f} %", "mean " + title, "")] if values else []
+        mean = area_mean(res["rooms"], key)
+        tiles = [(f"{mean:.0f} %" if key == "sda_pct" else f"{mean:.1f} %", "mean " + title, "")] if mean is not None else []
         _, arrays = studies.load_run(res["run_id"])
         draw = _draw_metric(arrays, "da" if "da" in arrays else "df", units)
         extra = {}

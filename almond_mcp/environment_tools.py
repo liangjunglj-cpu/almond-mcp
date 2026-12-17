@@ -1100,6 +1100,10 @@ def register(mcp, send: Sender) -> dict:
         cooling_setpoint_c: Annotated[float | str | None, Field(description=(
             'degC (5-40, above heating) or "off"; default: by use.'))] = None,
         height_m: Annotated[float | None, Field(description="For a boundary curve only, in metres.")] = None,
+        enclosure: Annotated[str, one_of(
+            "What bounds the room. auto: decide from the model (list_rooms says when that is ambiguous); closed: its own "
+            "faces, whatever is modelled around it; open: only the elements modelled around it.",
+            "auto", "closed", "open")] = "auto",
         remove: Annotated[bool, Field(description="Clear these objects' room tags instead.")] = False,
     ) -> dict:
         """(BETA) Mark Rhino objects as one room for the room studies (user text almond:room...). The objects are a closed volume,
@@ -1111,7 +1115,8 @@ def register(mcp, send: Sender) -> dict:
             if not guids:
                 return _err("Give the GUIDs of the room's volume, surfaces or boundary curve")
             if remove:
-                tags = {k: "" for k in ("room", "room_use", "room_set", "room_heat_c", "room_cool_c", "room_height")}
+                tags = {k: "" for k in ("room", "room_use", "room_set", "room_heat_c", "room_cool_c", "room_height",
+                                        "room_enclosure")}
             else:
                 if not name.strip():
                     return _err("A room needs a name")
@@ -1129,7 +1134,8 @@ def register(mcp, send: Sender) -> dict:
                         ("off" if sp.get("heating_setpoint", 0) is None else f"{sp['heating_setpoint']:g}"),
                         "room_cool_c": "" if cooling_setpoint_c is None else
                         ("off" if sp.get("cooling_setpoint", 0) is None else f"{sp['cooling_setpoint']:g}"),
-                        "room_height": "" if height_m is None else f"{float(height_m):g}"}
+                        "room_height": "" if height_m is None else f"{float(height_m):g}",
+                        "room_enclosure": rm.parse_enclosure(enclosure)}
             reply = _execute(send, rhino.tag_script({g: tags for g in guids}, unique_room="" if remove else name.strip()), 60.0)
             return {"status": "success", "room": None if remove else name.strip(), "tagged": len(guids),
                     "guids": reply.get("guids") or [], "next_step": "list_rooms to see the enclosure check"}

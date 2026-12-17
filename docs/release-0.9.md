@@ -24,12 +24,26 @@
   directions, up to 35 % too much on one wall of the benchmark building and 33 % too little on the opposite one. Daylight
   factors move by less than 1 %.
 - `validate_scene_layout` counts every collision, also those beyond the listed ones.
+- **Room daylight next to shading devices.** A fin, screen or canopy within 0.35 m of a room drawn as a closed volume
+  made 0.8 treat the room as open: the daylight study ran without its walls and sDA read far too high, with no warning.
+  The volume now stays the envelope unless the elements around it form walls and a roof; the reply says which elements
+  were taken as shading, and `list_rooms` marks an envelope that could be read both ways (`envelope.ambiguous`). The
+  new `almond:room_enclosure` tag (`define_room` `enclosure`: closed or open) settles it. A room drawn as a boundary
+  curve with nothing around it now also gets its walls in the daylight study.
 
 ## Fixed
 
 - `analyze_structural_reference("arch")` failed in every MCP client, and so did arches with fixed ends.
 - The map of a room daylight study was drawn 1000 times too small in millimetre documents.
 - `assign_material` named structural tags it had not written.
+- A window drawn on the face of a room volume was reported as "on an opaque surface" (the room's own shell, cut at
+  0.5 m cells); the shell is now cut at the window outline.
+- Panel: the structure overlay stayed on screen in a new or opened document; the Site tab forgot the weather file when
+  the panel reloaded or Rhino restarted; a long overlay title shrank to 8 px; the mean daylight factor tile was a plain
+  average over rooms (now weighted by area); storey drift had no Results card; support numbers in the diagram and the
+  viewport now match the Supports table; library cards show the maker in the docked panel again.
+- The structure panel takes up to 1,000 objects per study (was 200, and Rhino's picker stopped at 200 without a word);
+  the solver's own memory check still refuses a model too large for it.
 
 ## What stays (BETA), and known limits
 

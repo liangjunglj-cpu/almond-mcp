@@ -112,6 +112,14 @@ async function loadCatalogue(){
   showTab(TABS.includes(saved)?saved:'site');
 }
 
+// the weather file chosen last time: the page reloads with the panel and Rhino restarts, the file stays chosen
+function restoreWeather(){
+  const epw=recall('almond-env-epw','');
+  if(!native||!epw||state.epw)return;
+  state.epw=epw;text('env-epw',epw);el('env-epw').classList.remove('need');
+  request('site',{epw_path:epw,restore:true});
+}
+
 function epwOptional(){
   const study=el('env-study').value;
   return study==='view_out'||study==='daylight'&&el('env-daylight').value==='daylight_factor';
@@ -386,7 +394,12 @@ window.almondEnvironmentReceive=p=>{
     tutorialStatus(p.message,p.state);if(p.state==='busy')return;
     busy=false;checklist();if(p.state==='ok'&&p.part!=='structure')request('rooms',{});return;
   }
-  if(p.kind==='epw'){state.epw=p.epw_path;text('env-epw',p.epw_path);el('env-epw').classList.remove('need');checklist();return;}
+  if(p.kind==='epw'){state.epw=p.epw_path;store('almond-env-epw',p.epw_path);text('env-epw',p.epw_path);el('env-epw').classList.remove('need');checklist();return;}
+  if(p.kind==='epw_missing'){
+    busy=false;state.epw='';state.site=null;store('almond-env-epw','');el('env-epw').classList.add('need');
+    text('env-epw','The weather file '+p.epw_path+' was moved or deleted: choose it again.');
+    message('Choose the weather file again on the Site tab.','error');checklist();return;
+  }
   busy=false;
   if(p.kind==='error'){message(p.message,'error');checklist();return;}
   if(p.kind==='notice'){message(p.message,'ok');checklist();if(p.refresh==='rooms')request('rooms',{});return;}
@@ -415,4 +428,5 @@ state.cases=recall('almond-env-cases',[]).filter(c=>c&&c.run_id&&c.name);showCas
 // the status line is never blank: it says what to do first, as the other workspaces do
 if(native){el('env-native-note').hidden=true;message('Choose a weather file and check the rooms, then pick a study and run it.','idle');}
 else message('Open AlmondEnvironment in Rhino to use this workspace with your model.','info');
+restoreWeather();
 loadCatalogue();

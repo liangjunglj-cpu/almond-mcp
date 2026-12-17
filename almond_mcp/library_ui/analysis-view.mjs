@@ -23,6 +23,17 @@ export function engineLabel(result, settings) {
   const method = m.stability?.method || 'first-order';
   return 'Almond native · ' + method + ' · ' + basis;
 }
+// The governing storey drift of a native result (sway of a storey relative to the one below, against h/limit),
+// or null when the frame has no storeys. Unchecked structure types report it for information only.
+export function driftState(result) {
+  const d = result?.results?.storey_drift, g = d?.governing;
+  if (!g || !finite(g.drift_mm)) return null;
+  const checked = d.checked !== false, ratio = finite(g.utilization) ? g.utilization : null;
+  const limit = finite(g.limit_mm) ? ' · limit h/' + Math.round(d.limit_ratio) + ' = ' + g.limit_mm.toFixed(1) + ' mm' : '';
+  return {value: g.drift_mm.toFixed(1) + ' mm', ratio, over: checked && ratio != null && ratio > 1, checked,
+    basis: 'Storey z ' + g.z_bottom_m + '–' + g.z_top_m + ' m' + limit +
+      (checked ? (ratio != null && ratio > 1 ? ' · governs: over the limit' : '') : ' · for information (not checked for this structure type)')};
+}
 // alpha_cr: >= 10 first order is adequate, 1-10 second-order (P-Delta) was used, <= 1 unstable (EN 1993-1-1 5.2.1)
 export function stabilityState(result, native) {
   const st = result?.results?.stability;
@@ -78,6 +89,21 @@ export function supportGlyph(label, fallbackFixed = true) {
   if (t.startsWith('spring') || t.includes('=')) return 'spring';
   if (t.startsWith('roller')) return 'roller';
   return t.startsWith('fixed') ? 'fixed' : 'pinned';
+}
+// The number a support point has in the Supports table (1-based, in the order the table lists them), or 0
+// for a support the table does not list (the lowest nodes taken when no support points were selected).
+// Points are in metres; the solver reports them with rounding, so they match within 0.1 mm.
+export function supportNumber(point, rows) {
+  if (!Array.isArray(point)) return 0;
+  const i = (rows || []).findIndex(s => Array.isArray(s?.point) && s.point.length === point.length &&
+    s.point.every((v, k) => Math.abs(Number(v) - Number(point[k])) < 1e-4));
+  return i + 1;
+}
+// The diagram label of support number n beside its symbol at (x, y); empty for an unnumbered support.
+export function supportTag(n, x, y, colour = 'var(--diagram-support,#237963)') {
+  if (!n) return '';
+  const r = v => Math.round(v * 10) / 10;
+  return '<text x="' + r(x + 9) + '" y="' + r(y + 13) + '" font-size="10" font-weight="600" fill="' + colour + '">' + n + '</text>';
 }
 // SVG markup of a support symbol under the point (x, y) of the panel diagram.
 export function supportSymbol(glyph, x, y, colour = 'var(--diagram-support,#237963)') {

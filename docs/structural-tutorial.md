@@ -59,7 +59,7 @@ Almond analyses **centre lines**: one curve for each beam and each column, meeti
 
 The panel's **Override beam section** sets one tube size for every member and takes precedence over both.
 
-**Size limit.** One study takes at most **200 selected objects**. For a big frame, draw arches, ties and beam lines as continuous curves rather than one curve per segment. For example, a 32 m concrete hall drawn as 84 continuous curves became 217 members.
+**Size limit.** One study takes at most **1,000 selected objects**; the solver also refuses a model too large for its memory and says by how much. For a big frame, draw arches, ties and beam lines as continuous curves rather than one curve per segment. For example, a 32 m concrete hall drawn as 84 continuous curves became 217 members.
 
 ## 2. Open the Structure workspace
 
@@ -192,7 +192,7 @@ A typical request: *"Check the frame on layer Structure with 2 kN/m² imposed an
 | Native engine unavailable | Install uv (`winget install astral-sh.uv`), restart Rhino, then click **Check engines**. The first run downloads the engine. |
 | Native engine unavailable: *invalid peer certificate* / *UnknownIssuer* | Security software or a proxy on your network inspects HTTPS, and uv does not trust it. From 0.7.0-rc.2 the panel tells uv to use the Windows certificates itself (0.8.0 sets both `UV_SYSTEM_CERTS` and the older `UV_NATIVE_TLS`). For older versions and for the MCP server, run once in PowerShell: `[Environment]::SetEnvironmentVariable('UV_SYSTEM_CERTS','1','User')` (older uv versions read `UV_NATIVE_TLS` instead), then restart Rhino and your MCP client. |
 | Nothing captured | The structural layer is probably hidden. Show it, select the curves, and capture again. |
-| "Select at most 200 structural objects per study" | Join segments into continuous curves (step 1), or check part of the structure. |
+| "Select at most 1,000 structural objects per study" | Join segments into continuous curves (step 1), or check part of the structure. |
 | "The model changed" | You edited the geometry after capturing. Click **Use Rhino selection** again. |
 | Unstable or mechanism | Part of the frame can swing freely. Add supports, choose fixed restraints, or use rigid joints. |
 | Solid skipped | It is neither a prismatic member nor a thin plate. Draw its centre lines. |

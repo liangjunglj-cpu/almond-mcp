@@ -591,7 +591,10 @@ def covered_glazing(scene: Scene, samples: int = 6) -> list[dict]:
     pass them. Returns [{"object", "covered_pct"}] for those more than 20 % covered."""
     sc = scene.clean()
     kinds = np.array([m.kind for m in sc.materials])[sc.tri_material]
-    opaque = kinds == "opaque"
+    # a room shell is cut around the glazing by Almond (_daylight_shells): what is left of it at a window's
+    # edge is sampling, not a window drawn over an uncut wall
+    shell = np.array([bool(o.get("room_shell")) for o in sc.objects] or [False], bool)
+    opaque = (kinds == "opaque") & ~shell[np.minimum(sc.tri_object, len(shell) - 1)]
     glass = kinds == "glazing"
     if not glass.any() or not opaque.any():
         return []
@@ -993,6 +996,42 @@ def _construction_table(z: thermal.Zone) -> list[dict]:
     return sorted(rows.values(), key=lambda r: (r["surface"], -r["area_m2"]))
 
 
+def _cut_glazing(tris: np.ndarray, scene: Scene, glazed: np.ndarray, cell: float = 0.1) -> np.ndarray:
+    """A room boundary (k, 3, 3) without the parts behind glazing, cut to ``cell`` at the window outlines.
+    ``glazed`` marks the sampling cells the enclosure check found mostly over glass; the cells along a window's
+    edge (part glass, part wall) are split and each piece kept only when no glazing lies within the enclosure
+    tolerance of it, so the shell neither covers the window's edge nor opens the wall beside it."""
+    from . import rooms as rm
+    from .raytrace import BVH
+    kinds = np.array([m.kind for m in scene.materials])[scene.tri_material] if len(scene.triangles) else np.array([])
+    gl = np.flatnonzero(kinds == "glazing")
+    if not len(gl):
+        return tris[~glazed]
+    v, f = scene.vertices, scene.triangles[gl]
+    bvh = BVH(v[f[:, 0]], v[f[:, 1]], v[f[:, 2]])
+
+    def over_glass(t: np.ndarray, points: list[np.ndarray]) -> np.ndarray:
+        cr = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+        n = cr / np.maximum(np.linalg.norm(cr, axis=1)[:, None], 1e-12)
+        hit = np.zeros((len(points), len(t)), bool)
+        for k, p in enumerate(points):
+            for sgn in (1.0, -1.0):
+                tt, tri = bvh.intersect(p - sgn * n * rm.TOLERANCE, sgn * n)
+                hit[k] |= (tri >= 0) & (tt <= 2 * rm.TOLERANCE)
+        return hit
+
+    cen = tris.mean(axis=1)
+    corners = [0.9 * tris[:, i] + 0.1 * cen for i in range(3)]
+    hit = over_glass(tris, [cen, *corners])
+    edge = hit.any(axis=0) & ~hit.all(axis=0)          # part over the glass, part not
+    parts = [tris[~hit.any(axis=0)]]
+    if edge.any():
+        e = tris[edge]
+        fine = rm._subdivide(e.reshape(-1, 3), np.arange(3 * len(e)).reshape(-1, 3), cell)
+        parts.append(fine[~over_glass(fine, [fine.mean(axis=1)])[0]])
+    return np.concatenate(parts)
+
+
 def _daylight_shells(data: dict, rooms, encs, scene: Scene, overrides: dict | None) -> tuple[Scene, list[str]]:
     """The daylight scene for room studies. A self-enclosed room volume is its own envelope, but as one opaque
     object it would also cover the window in it: it is replaced by its boundary without the glazed parts.
@@ -1004,7 +1043,9 @@ def _daylight_shells(data: dict, rooms, encs, scene: Scene, overrides: dict | No
     names = ["wall", "floor", "ceiling"]
     for r, e in zip(rooms, encs):
         keep = np.zeros(len(e.tri_points), bool)
-        if e.self_enclosed and r.source == "volume":
+        # a boundary curve has no faces in the scene either: when it is its own envelope it needs the shell too
+        own = e.self_enclosed and r.source in ("volume", "boundary")
+        if own:
             for g in r.guids:
                 ignore[g.lower()] = "ignore"
             keep |= ~(e.tri_glazing if e.tri_glazing is not None else np.zeros(len(keep), bool))
@@ -1016,6 +1057,8 @@ def _daylight_shells(data: dict, rooms, encs, scene: Scene, overrides: dict | No
         if not keep.any():
             continue
         t = e.tri_points[keep]
+        if own:
+            t = _cut_glazing(e.tri_points, scene, ~keep)
         nz = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])[:, 2]
         nz = nz / np.maximum(np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1), 1e-12)
         # the boundary faces point out of the room: down is the floor, up the ceiling

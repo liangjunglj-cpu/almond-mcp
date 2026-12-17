@@ -93,7 +93,7 @@ engine, later runs take a few seconds. It analyses frames drawn as centre lines:
 Concrete, timber and aluminium results are indicative: forces, deflection and
 stability are computed, but EN 1992/1995/1999 are not applied, so there is no
 capacity pass/fail. Prismatic solids are read as their centre lines; other solids
-are skipped with a warning. One study takes at most 200 selected objects.
+are skipped with a warning. One study takes at most 1,000 selected objects.
 **Karamba3D** needs its own installation and licence and also handles shells.
 Developers can point the panel at a checkout with `ALMOND_SOLVER_COMMAND`
 (for example `"<repo>\.venv\Scripts\python.exe" -m almond_mcp`).
