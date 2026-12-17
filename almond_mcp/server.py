@@ -840,8 +840,8 @@ def search_generated_assets(
     offset: Annotated[int, Field(description="Skip this many, for the next page")] = 0,
 ) -> str:
     """
-    Looks up library models by words, category or size, or lists them all: furniture, kitchen and sanitary
-    fixtures, lighting, site furniture, columns, people, trees, vehicles. Sizes are measured, in mm. Place one
+    Looks up library models by words, category or size, or lists them all. Covers furniture, kitchen and sanitary
+    fixtures, lighting, site furniture, columns, people, trees and vehicles. Sizes are measured, in mm. Place one
     with place_generated_asset or place_clean_block. For what fits a given space, use recommend_generated_assets.
     """
     page = retrieval_store.search_assets(
@@ -887,8 +887,8 @@ def get_generated_asset_passport(
     include_sources: Annotated[bool, Field(description="Add how the model was made: recorded provider and task IDs, "
                                                        "prompt, transformations, evidence gaps")] = False,
 ) -> dict:
-    """One library model in full: measured vs nominal dimensions, spatial contract and clearances,
-    materials, structural loads, provenance, licence, quality limits, and suggested rooms
+    """One library model in full, with its measured size, clearances, loads and licence. Also nominal
+    dimensions, spatial contract, materials, provenance, quality limits and suggested rooms
     (heuristic). The sources are Almond's local record, not a check with the provider."""
     asset = generated_asset_indexer.get(asset_id)
     if not asset:
@@ -1386,8 +1386,8 @@ def parametric_lesson_resource(definition_id: str) -> ResourceResult:
 def get_drawing_recipe(
     recipe_id: Annotated[str, Field(description="e.g. light_section_v1; empty lists the recipes")] = "",
 ) -> str:
-    """The drawing recipes apply_drawing_style can set up: without recipe_id a short list, with one its layers,
-    lineweights, projection, style rules and export settings."""
+    """Lists the drawing recipes that apply_drawing_style can set up, or returns one in full. One recipe holds its
+    layers, lineweights, projection, style rules and export settings."""
     if not recipe_id.strip():
         recipes = []
         for known_id, recipe in sorted(drawing_recipe_indexer.recipes.items()):
@@ -4698,7 +4698,7 @@ def publish_to_chestnut(
     """
     Publishes Rhino objects to Chestnut as one GLB, when the user asks to publish or share there.
 
-    behavior="auto" guesses fixed or movable from the words in asset_name (a heuristic); the reply says what it
+    With behavior="auto" it guesses fixed or movable from the words in asset_name (a heuristic); the reply says what it
     chose and why, so set behavior when that is wrong. Returns the Chestnut asset ID and URL.
     """
     behavior = behavior.lower().strip()
