@@ -94,7 +94,7 @@ jobs:
           almond --version
           almond tools laser | tee tools.txt
           grep -q prepare_laser_cut tools.txt
-          almond read list_generated_assets
+          almond read search_generated_assets
           almond background status
           almond background stop
       # Compiled ray tracing is the optional [fast] extra: numba has wheels for Apple silicon only.
