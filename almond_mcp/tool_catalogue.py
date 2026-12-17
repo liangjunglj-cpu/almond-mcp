@@ -183,11 +183,26 @@ def signature(tool: ToolRecord, limit: int = 0) -> str:
     return f"{tool.name}({', '.join(parts)})"
 
 
+def _range(prop: dict) -> str:
+    """The limits of a number or list parameter, e.g. " (1 to 12)"; empty when it has none."""
+    for p in (prop, *prop.get("anyOf", ())):
+        unit = " items" if "minItems" in p or "maxItems" in p else ""
+        low, over = p.get("minimum", p.get("minItems")), p.get("exclusiveMinimum")
+        high, under = p.get("maximum", p.get("maxItems")), p.get("exclusiveMaximum")
+        start = f"over {over:g}" if over is not None else f"{low:g}" if low is not None else ""
+        end = f"under {under:g}" if under is not None else f"{high:g}" if high is not None else ""
+        if start and end:
+            return f" ({start} to {end}{unit})"
+        if start or end:
+            return f" ({start or end}{unit}{' or more' if low is not None else ' at most' if high is not None else ''})"
+    return ""
+
+
 def describe(tool: ToolRecord) -> str:
     """Everything an AI needs to call one tool, in plain text (far shorter than its JSON schema)."""
     kind = "looks things up" if tool.read_only else "can change Rhino, saved data or files"
-    # Newer FastMCP moves a docstring's "Args:" out of the description into the schema.
-    notes = [f"  {name}: {' '.join(prop['description'].split())}"
+    # From Annotated types (docs/tool-parameters.md); newer FastMCP also moves a docstring's "Args:" here.
+    notes = [f"  {name}: {' '.join(prop['description'].split())}{_range(prop)}"
              for name, prop in tool.schema.get("properties", {}).items() if prop.get("description")]
     return "\n".join([signature(tool), f"[{kind}]", tool.description, *(["Arguments:", *notes] if notes else [])])
 
@@ -222,7 +237,9 @@ def search(tools: dict[str, ToolRecord], query: str, limit: int = 5) -> list[Too
     weights: dict[str, dict[str, float]] = {}
     for name, tool in tools.items():
         field: dict[str, float] = {}
-        for text, weight in ((tool.description, 0.5), (tool.group, 1.0), (summary(tool, 400), 1.5),
+        arguments = " ".join(" ".join([arg, prop.get("description", ""), *map(str, prop.get("enum", ()))])
+                             for arg, prop in tool.schema.get("properties", {}).items())
+        for text, weight in ((arguments, 0.5), (tool.description, 0.5), (tool.group, 1.0), (summary(tool, 400), 1.5),
                              (KEYWORDS.get(name, ""), 3.0), (name, 4.0)):
             for word in _words(text):
                 field[word] = max(field.get(word, 0.0), weight)
