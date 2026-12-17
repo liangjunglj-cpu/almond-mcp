@@ -18,8 +18,10 @@ identity `c337dbb8-394a-4593-9c2b-a3d7cfc91893` is unchanged. Build mechanics ar
 | Generated model library (144 models) | stable | Source register 0 errors; release verifier checks every model, image and script |
 
 The shell-roof α_cr difference against OpenSees recorded in the GH stress test (−17 %) is an under-meshed
-OpenSees reference: refining a gridshell 16× brings OpenSees to −1.3 % of Almond, and a fixed-fixed CHS member
-gives the exact Euler load in Almond at ×4. Almond's value is the correct, conservative one.
+OpenSees reference. *Corrected for 0.9:* this note first said that 16× refinement brings OpenSees "to −1.3 %
+of Almond" and that Almond is exact at ×4 and conservative. Measured against a mesh-free reference, OpenSees
+comes down to +1.3 % of the exact factor at ×16, and Almond at ×4 is 0.75 % *above* it: close, but slightly
+unconservative. Details and limits: `docs/research-2026-10-gh-stress-test.md`, "Resolved: shell_roof α_cr".
 
 ## What changed since 0.7.0rc2
 

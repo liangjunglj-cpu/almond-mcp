@@ -53,7 +53,7 @@ works but missing tests or evidence a stable label needs.
 
 | Feature (tools) | Status | Tests | Known gaps | Blocks stable |
 | --- | --- | --- | --- | --- |
-| Native frame solver (`frame_solver.py`, `native_structure.py`) | beta | `test_frame_solver.py`, `test_native_structure.py` (Karamba references: deflection within 1.3 %, utilization 2.4 %), `test_hand_calculations.py`, `test_structural_typologies.py` (OpenSees-verified typologies), `test_stability.py`, `test_end_releases.py`, `test_support_types.py`, `test_load_combinations.py`, `test_ec3.py` | Shell-like roofs: α_cr 17 % below OpenSees on the GH stress-test shell roof (open). Curved members become node explosions on master (fixed in open PR #37). Frames get the deflection limit of their longest member piece (#37). Only ±x/±y sway imperfections | Merge #37; resolve or document the shell-roof α_cr gap |
+| Native frame solver (`frame_solver.py`, `native_structure.py`) | beta | `test_frame_solver.py`, `test_native_structure.py` (Karamba references: deflection within 1.3 %, utilization 2.4 %), `test_hand_calculations.py`, `test_structural_typologies.py` (OpenSees-verified typologies), `test_stability.py`, `test_end_releases.py`, `test_support_types.py`, `test_load_combinations.py`, `test_ec3.py` | The GH shell-roof α_cr gap is closed: an OpenSees mesh error (`test_gridshell_buckling.py`). Curved members become node explosions on master (fixed in open PR #37). Frames get the deflection limit of their longest member piece (#37). Only ±x/±y sway imperfections | Merge #37 |
 | EN 1993-1-1 member checks (`ec3.py`) | beta | `test_ec3.py`, `test_hand_calculations.py` | Shear, bow imperfections and lateral-torsional buckling of I-sections are on open PRs #40 and #42; concrete, timber and aluminium are indicative only | Merge #40/#42, or state the excluded checks on the result |
 | `validate_structure` (engine routing, Karamba adapter, capsules, rule-based fallback) | beta | `test_validate_engines.py`, `test_capsules.py`, `test_floor_loads.py`, `test_asset_load_tools.py` | Karamba path depends on Karamba 3.1 reflection (live-tested 2026-09, no CI); rule-based fallback is low confidence by design | A recorded live Karamba smoke test per release |
 | `visualize_structure` and viewport legend | beta | `test_visualize_native.py`, `test_structure_view.py` | Legend now says (BETA) | — |
@@ -112,6 +112,6 @@ the frame's utilization overlay with the (BETA) legend):
 2. Repeat the live Rhino 8 pass after the structure merges, in light and dark, with refreshed screenshots
    (the environment side was re-checked live after its merges).
 3. Thermal benchmark (ASHRAE 140 style) and one real-EPW climate check in CI.
-4. Fix the cooled-room headline metric; resolve or document the shell-roof α_cr gap.
+4. Fix the cooled-room headline metric. (The shell-roof α_cr gap is resolved, see the stress-test note.)
 5. Then remove the (BETA) labels in one change (search the repo for `(BETA)` and `beta-tag`) and bump
    the version: never reuse a Yak version.
