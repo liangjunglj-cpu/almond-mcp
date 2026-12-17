@@ -34,9 +34,11 @@ description: >
 
   The MCP bridge listens on 127.0.0.1:5000. For AI workflows, install uv and
   register uvx --from almond-mcp==0.9.0 almond-mcp with your MCP client.
-  Supports Rhino 8.0 and later Rhino 8 service releases on Windows. The
-  macOS build is experimental and a separate package, published only once it
-  has been tested on a Mac. There the Karamba3D path is not available, and
+  Supports Rhino 8.0 and later Rhino 8 service releases on Windows.
+  Rhino 8 for Mac: BETA. The Mac package is a pre-release (tick Include
+  pre-releases in the Package Manager): its build and engine are tested on a
+  Mac, but it has not yet been tried in Rhino for Mac by hand. Please report
+  problems on GitHub. On Mac the Karamba3D path is not available, and
   dragging a thumbnail into a viewport becomes a pick of the insertion point.
 url: https://github.com/liangjunglj-cpu/almond-mcp
 icon: icon.png

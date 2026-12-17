@@ -30,10 +30,12 @@ PLATFORMS = {
 
 def verify(path):
     version = ET.parse(ROOT/"RhinoAlmondBridge/RhinoAlmondBridge.csproj").findtext("PropertyGroup/Version")
-    match = re.fullmatch(rf"almondbridge-{re.escape(version)}-rh8_0-(win|mac)\.yak", path.name)
-    if not match:
+    # the Mac package may be a pre-release of the same version (0.9.0-beta.1): beta until the Mac checklist passes
+    match = re.fullmatch(rf"almondbridge-{re.escape(version)}(-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?-rh8_0-(win|mac)\.yak", path.name)
+    if not match or (match.group(1) and match.group(2) != "mac"):
         raise ValueError("Incorrect Yak version or Rhino/platform compatibility tag")
-    platform = match.group(1)
+    platform = match.group(2)
+    yak_version = version + (match.group(1) or "")
     runtime, framework = PLATFORMS[platform]
     with zipfile.ZipFile(path) as archive:
         names = archive.namelist()
@@ -55,7 +57,7 @@ def verify(path):
         if framework not in archive.read("RhinoAlmondBridge.rhp"):
             raise ValueError(f"RhinoAlmondBridge.rhp is not the {framework.decode()} build the {platform} package needs")
         manifest = archive.read("manifest.yml").decode("utf-8-sig")
-        if f"version: {version}" not in manifest or "name: almondbridge" not in manifest:
+        if not re.search(rf"^version: {re.escape(yak_version)}\s*$", manifest, re.M) or "name: almondbridge" not in manifest:
             raise ValueError("Yak manifest version/name mismatch")
         bundle = json.loads(archive.read("archive/bundle.json"))
         if bundle["version"] != __version__:

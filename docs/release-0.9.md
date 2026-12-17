@@ -53,7 +53,10 @@
 - **`commit_scene_edit` places only the 46 models that have a clean block**; others go through `place_generated_asset` first.
 - Invalid parameter values now fail as validation errors of the MCP layer, not as Almond's `{"status": "error"}`.
 - Collision checks use bounding boxes.
-- **Mac**: the code is prepared, no Mac package is published until [macos-test-checklist.md](macos-test-checklist.md) is done.
+- **Rhino 8 for Mac is a beta.** Its package is the pre-release `almondbridge 0.9.0-beta.1` (Package Manager shows it
+  with *Include pre-releases*). CI builds and tests it on a Mac; nobody has worked through
+  [macos-test-checklist.md](macos-test-checklist.md) in Rhino for Mac yet. When that passes, the Mac package goes out
+  as a plain version. Windows is the stable 0.9.0.
 
 ## Tests
 
@@ -67,5 +70,13 @@ failures (the BESTEST results out of range). The changes after it were tested wi
 3. `tools/prepare_release.ps1`, then on that exact Yak in Rhino 8: checks 1-5 of [release-0.8.md](release-0.8.md), 6-8 of
    [release-0.8.1.md](release-0.8.1.md), and all 18 steps of [scene-sync.md](scene-sync.md).
 4. Model files on the v0.9.0 GitHub release **before** the wheel goes to PyPI: installs download from the release of their version.
-5. Order: GitHub release, PyPI, Yak, Food4Rhino.
+5. Order: GitHub release, PyPI, Yak, Food4Rhino. Yak: push `almondbridge-0.9.0-rh8_0-win.yak` and
+   `almondbridge-0.9.0-beta.1-rh8_0-mac.yak`; the second is a separate pre-release version, so the Mac beta never
+   reaches Mac users who have not asked for pre-releases. Food4Rhino: [food4rhino-listing.md](food4rhino-listing.md).
+
+## GitHub release text (Mac part)
+
+> **Rhino 8 for Mac: beta.** `almondbridge-0.9.0-beta.1-rh8_0-mac.yak` is a pre-release: tick *Include pre-releases*
+> in Rhino's Package Manager to install it. It is built and its engine tested on a Mac, but has not been tried in
+> Rhino for Mac by hand yet. Please report problems in the issues. Windows: `almondbridge-0.9.0-rh8_0-win.yak`, stable.
 6. The skills in `skills/agensi` that name old tools, updated.

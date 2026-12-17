@@ -1,8 +1,9 @@
 # almondbridge on Rhino 8 for Mac: test checklist (about 30 minutes)
 
 Nobody has run Almond in Rhino on a Mac yet. The Mac package builds, and everything around Rhino is tested on a Mac
-by CI, but only a person with a Mac and Rhino 8 can check the rest. The Mac package is not published until this
-list passes, because a published version can never be replaced.
+by CI, but only a person with a Mac and Rhino 8 can check the rest. Until this list passes, the Mac package is
+published only as a beta pre-release (`almondbridge <version>-beta.N`); once it passes, the next release builds it with
+`tools/build_yak.ps1 -MacPrerelease ""` as a plain version. A published version can never be replaced.
 
 You type or paste commands in **Terminal** and in **Rhino's command line**. If a step fails, copy the message,
 take a screenshot, and go on with the next one. Nothing here touches your own models: use a new, empty file.
@@ -11,7 +12,7 @@ take a screenshot, and go on with the next one. Nothing here touches your own mo
 
 - A Mac with Rhino 8. Any version works; 8.22 or later is best (see step 2 if yours is older).
 - Two files from the owner, both from the same CI run, saved in a new folder `almond-test` in your home folder:
-  - `almondbridge-<version>-rh8_0-mac.yak`, the Rhino plug-in
+  - `almondbridge-<version>-beta.1-rh8_0-mac.yak`, the Rhino plug-in (or install the beta from the Package Manager)
   - `almond_mcp-<version>-py3-none-any.whl`, the engine behind it
 
 *For the owner:* on the pull request open **Checks → Build and verify release candidate**, download

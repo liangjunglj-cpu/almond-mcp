@@ -1,7 +1,9 @@
 # Fresh isolated build. Does not install or publish anything.
 # Produces one Yak per platform, both for every Rhino 8 service release (tag rh8_0):
 #   almondbridge-<version>-rh8_0-win.yak  net48 build (unchanged Windows package)
-#   almondbridge-<version>-rh8_0-mac.yak  net7.0 build for Rhino 8 for Mac
+#   almondbridge-<version>-<MacPrerelease>-rh8_0-mac.yak  net7.0 build for Rhino 8 for Mac
+# The Mac package is a pre-release (default beta.1) until docs/macos-test-checklist.md passes: Package Manager
+# shows it only with "Include pre-releases". Pass -MacPrerelease "" to build it as the plain version.
 # Separate distributions rather than one multi-framework "any" package: Rhino 8 for Windows runs .NET 7 by
 # default and would load a net7.0 folder, which would change what Windows users run.
 [CmdletBinding()]
@@ -9,7 +11,9 @@ param(
     [string]$PythonExecutable = "python",
     [string]$YakExecutable = "C:\Program Files\Rhino 8\System\Yak.exe",
     [ValidateSet("all", "win", "mac")]
-    [string]$Platform = "all"
+    [string]$Platform = "all",
+    [ValidatePattern('^([0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$')]
+    [string]$MacPrerelease = "beta.1"
 )
 $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
@@ -42,6 +46,12 @@ try {
         }
         Copy-Item -LiteralPath $archive -Destination (Join-Path $stage "archive") -Recurse
         Copy-Item -LiteralPath (Join-Path $repo "RhinoAlmondBridge/yak/manifest.yml") -Destination $stage
+        if ($platformTag -eq "mac" -and $MacPrerelease) {
+            $manifest = Join-Path $stage "manifest.yml"
+            $text = [IO.File]::ReadAllText($manifest)
+            $text = ([regex]'(?m)^version: ([^\s]+)').Replace($text, "version: `$1-$MacPrerelease", 1)
+            [IO.File]::WriteAllText($manifest, $text, (New-Object Text.UTF8Encoding($false)))
+        }
         Copy-Item -LiteralPath (Join-Path $repo "assets/almond-icon-48.png") -Destination (Join-Path $stage "icon.png")
         foreach ($file in @("LICENSE", "THIRD-PARTY-NOTICES.md")) { Copy-Item -LiteralPath (Join-Path $repo $file) -Destination $stage }
         Copy-Item -LiteralPath (Join-Path $repo "docs/rhino-archive-quickstart.md") -Destination (Join-Path $stage "GETTING-STARTED.md")

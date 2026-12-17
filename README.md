@@ -300,7 +300,7 @@ needlessly upgrading Rhino):
 
 Fresh machine to working in about five minutes. You need Rhino 8 on Windows
 and a Claude that supports MCP (Claude Desktop or Claude Code). For Rhino 8
-for Mac, see [macOS](#macos-rhino-8-for-mac-experimental) below.
+for Mac (beta), see [macOS](#macos-rhino-8-for-mac-beta) below.
 
 1. **Install the bridge.** In Rhino 8 run `_PackageManager`, search
    `almondbridge`, install, restart Rhino. You should see
@@ -360,18 +360,20 @@ for Mac, see [macOS](#macos-rhino-8-for-mac-experimental) below.
    runtime — never bundled); point `RHINO_MCP_LIBRARY_DIR` at your own
    Grasshopper definition library to let the AI read it with `get_grasshopper_example`.
 
-### macOS (Rhino 8 for Mac, experimental)
+### macOS (Rhino 8 for Mac, beta)
 
-A macOS build of almondbridge (`almondbridge-<version>-rh8_0-mac.yak`) is
-built alongside the Windows one, but it has **not yet been tested on a Mac**
-and is not on the Package Manager until it passes
-[docs/macos-test-checklist.md](docs/macos-test-checklist.md). On macOS the
+**The Mac version is a beta.** almondbridge for Mac is published as a
+pre-release (`0.9.0-beta.1`): its build, engine and command line are tested
+on a Mac by CI, but nobody has yet worked through it in Rhino for Mac by hand
+([docs/macos-test-checklist.md](docs/macos-test-checklist.md)). Please report
+what you find in [GitHub issues](https://github.com/liangjunglj-cpu/almond-mcp/issues).
+It becomes a normal release once that checklist passes. On macOS the
 Karamba3D path is Windows only (the native solver works), and dragging a
 thumbnail into a viewport becomes a click to pick the insertion point.
 
-1. **Install the bridge.** In Rhino 8 for Mac run `_PackageManager`, search
-   `almondbridge`, install, and restart Rhino. Before it is published, a
-   tester installs the `.yak` from CI instead (see the checklist).
+1. **Install the bridge.** In Rhino 8 for Mac run `_PackageManager`, tick
+   **Include pre-releases**, search `almondbridge`, install the beta, and
+   restart Rhino.
 2. **Install uv:** `brew install uv` (or the standalone installer from
    [docs.astral.sh/uv](https://docs.astral.sh/uv/)).
 3. **Register the server.** For Claude Desktop, add the same `"Almond"` entry
