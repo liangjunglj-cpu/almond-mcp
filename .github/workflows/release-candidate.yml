@@ -39,7 +39,7 @@ jobs:
   # the oldest and the newest .NET that Rhino 8 for Mac has had, the panel's page works in WKWebView, the command
   # line works, and the whole Python suite and doctor run on macOS. docs/macos-test-checklist.md lists what still needs Rhino.
   macos-bridge:
-    runs-on: macos-latest
+    runs-on: macos-15  # Apple silicon; macos-latest (macOS 26) kept failing to get a runner
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
