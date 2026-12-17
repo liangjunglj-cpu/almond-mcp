@@ -20,11 +20,14 @@ import uuid
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import Annotated
 from fastmcp import FastMCP
 from fastmcp.resources import ResourceContent, ResourceResult
+from pydantic import Field
 from almond_mcp.ghx_parser import GHParser, validate_capsule_manifest
 from almond_mcp.retrieval_store import AlmondStore
 from almond_mcp.manufacture import laser_cut, print_3d
+from almond_mcp.tool_params import AddToRhino, Guids, OutputDir, ReplaceEarlier, one_of
 from almond_mcp import asset_passport, asset_loads, block_drawing, bridge_client, clean_blocks, conditioning, drawing_style, exchange, paths, drafting, native_structure, structure_study, design_codes, model_store, structural_references, parametric_library, scene_audit
 
 # ── Constants ────────────────────────────────────────────────────────────────
@@ -4142,120 +4145,59 @@ def place_generated_asset(
 
 @mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False})
 def prepare_laser_cut(
-    guids: list[str] | None = None,
-    material: str = "board",
-    thickness_mm: float = 3.0,
-    scale: float = 1.0,
-    sheet_width_mm: float = 600.0,
-    sheet_height_mm: float = 300.0,
-    spacing_mm: float = 2.0,
-    kerf_mm: float = 0.0,
-    materials: list[dict] | None = None,
-    max_layers: int = 4,
-    living_hinges: bool = True,
-    engrave_marks: bool = True,
-    assembly_preview: bool = True,
-    add_to_rhino: bool = True,
-    replace: bool = True,
-    output_dir: str = "",
-    labels: str = "engrave",
-    label_format: str = "auto",
-    label_prefix: str = "",
-    label_sheet_number: bool = False,
-    rotation: str = "free",
-    laser_power_w: float = 60.0,
-    colour_by: str = "level",
+    guids: Annotated[Guids, Field(description="Solids to prepare; default: the selection in Rhino.")] = None,
+    material: Annotated[str, one_of(
+        "What the sheet is (board: any). Names the files, and decides how curved walls are made: hinge cuts in plywood, mdf "
+        "and basswood, bent as it is in card, else flagged.",
+        "board", "plywood", "mdf", "basswood", "balsa", "acrylic", "greyboard", "cardboard", "foamboard", "card")] = "board",
+    thickness_mm: Annotated[float, Field(ge=0.2, le=50, description="Real thickness of the sheet.")] = 3.0,
+    scale: Annotated[float, Field(ge=0.01, le=10000, description=(
+        "Scale denominator: 100 makes a 1:100 model of a building drawn at full size; 1: as drawn."))] = 1.0,
+    sheet_width_mm: Annotated[float, Field(ge=20, le=10000, description="Sheet (laser bed) width.")] = 600.0,
+    sheet_height_mm: Annotated[float, Field(ge=20, le=10000, description="Sheet (laser bed) height.")] = 300.0,
+    spacing_mm: Annotated[float, Field(ge=0, le=100, description="Gap between parts.")] = 2.0,
+    kerf_mm: Annotated[float, Field(ge=0, le=2, description=(
+        "Laser kerf; outlines grow and openings shrink by half of it."))] = 0.0,
+    materials: Annotated[list[dict] | None, Field(description=(
+        'More materials in the same run, each on its own sheets: [{"type": "card", "thickness_mm": 1, "layers": ["Roof"], '
+        '"guids": [...], "sheet_width_mm": 500, "sheet_height_mm": 300, "kerf_mm": 0.1, "name": "roof card"}]. A solid takes '
+        "the one naming its guid or layer (full path, parent or name); type, sheet size, kerf_mm and name are optional."))] = None,
+    max_layers: Annotated[int, Field(ge=1, le=200, description=(
+        "Thickest board to laminate, in sheets; thicker solids are flagged."))] = 4,
+    living_hinges: Annotated[bool, Field(description="Cut hinges into unrolled curved walls.")] = True,
+    engrave_marks: Annotated[bool, Field(description="Score where other boards land.")] = True,
+    assembly_preview: Annotated[bool, Field(description="Add a 3D copy of the cut boards beside the model.")] = True,
+    add_to_rhino: AddToRhino = True,
+    replace: ReplaceEarlier = True,
+    output_dir: OutputDir = "",
+    labels: Annotated[str, one_of(
+        "engrave: on the LABEL layer; score: with the marks on SCORE.", "engrave", "score", "off")] = "engrave",
+    label_format: Annotated[str, one_of(
+        "level: L1-W03; type: W3; number: assembly order; auto: level if the model has storeys, else type.",
+        "auto", "level", "type", "number")] = "auto",
+    label_prefix: Annotated[str, Field(description='Before every label, up to 6 letters, digits, dots or dashes, e.g. "A-".')] = "",
+    label_sheet_number: Annotated[bool, Field(description="Add the sheet number to labels (L1-W03/2).")] = False,
+    rotation: Annotated[str, one_of(
+        "free: parts turn to pack best; grain: they keep their direction along the sheet (plywood).", "free", "grain")] = "free",
+    laser_power_w: Annotated[float, Field(ge=10, le=400, description="Laser tube power, for the suggested settings.")] = 60.0,
+    colour_by: Annotated[str, one_of("Tint of the assembly, sheet maps and cut list.", "level", "material")] = "level",
 ) -> str:
     """
-    Turns the selected Rhino solids into laser-cut sheets, with no layer setup
-    and no cleaned-up model: walls and slabs become flat parts in the real
-    sheet thickness, labelled and nested, as DXF and SVG files in millimetres
-    and as curves in the Rhino document.
+    Turns the selected Rhino solids into flat, labelled, nested laser-cut
+    sheets, as DXF, SVG and curves in Rhino, with a printable cut list.
+    Use it for physical models of buildings and furniture; no layer setup needed.
 
-    What it decides, and reports line by line in "decisions":
-      - every pair of opposite parallel faces of a solid is a board, so a box
-        is one part and a building joined into one polysurface is its walls
-        and slabs;
-      - a board several sheets thick is laminated from that many layers;
-      - where boards meet, the one modelled running through keeps the joint
-        and the other is trimmed or extended to the real sheet thickness, so
-        the parts fit (butt joints; when both run through, slabs win over
-        walls, then the larger board);
-      - the board that runs through is engraved with where the others land;
-      - an evenly thick curved wall is unrolled flat with living-hinge cuts,
-        closer together where the bend is tighter (a rule of thumb: try it on
-        an offcut);
-      - parts are organised by storey: levels are found from the floor
-        slabs (stair treads and shelves do not count), and parts are
-        numbered in assembly order per level and type: L1-S01 (slab),
-        L1-W03 (wall), L3-R01 (roof or ramp), L1-C01 (curved); a model
-        without storeys keeps S1, W1 ...;
-      - parts are nested per material: several packing orders are tried
-        and the fewest sheets kept, gables and other part-empty shapes are
-        paired head to tail, and small parts are packed into window and
-        door openings of larger ones;
-      - a printable cut list (cut_list.html, cut_list.csv) lists the boards
-        to buy (type, thickness, sheet size, number of sheets), every part
-        (label, size, level, sheet) and a tinted map of each sheet, and a
-        100 x 70 mm label per sheet to tape on the board, with the laser
-        settings to start a test grid from.
-    Whatever cannot be made into a part is listed in "flags" with what to
-    change in the model (meshes, open surfaces, double curvature, blocks too
-    thick, parts larger than the sheet). Read the flags to the user.
+    Each pair of opposite parallel faces becomes a board in the real sheet
+    thickness; thicker boards are laminated, butt joints trimmed so the parts
+    fit, curved walls unrolled, parts numbered per storey and type (L1-S01 slab,
+    W wall, R roof or ramp, C curved). "decisions" reports each choice, "flags"
+    what could not be made and what to change: read the flags to the user.
+    cut_list.html has the boards to buy, parts, sheet maps and sheet labels.
 
-    In Rhino and in the files the processes are LightBurn's palette colours:
-    CUT red (through), SCORE blue (where parts land), LABEL black (labels,
-    vector engrave), SHEET grey (not output). In Rhino they are on
-    ALMOND-LASER::<material>::CUT / SCORE / LABEL / SHEET layers, laid out in front of the model at
-    cut size, one group per part, plus a 3D copy of the cut boards beside the
-    model on ::ASSEMBLY to check how they go together. The model itself is
-    not changed.
-
-    Args:
-        guids: solids to prepare; default: the current selection in Rhino.
-        material: what the sheet is: board (any), plywood, mdf, basswood,
-            balsa, acrylic, greyboard, cardboard, foamboard or card. It names
-            the sheets, layers and files ("3mm plywood"), decides how a curved
-            wall is made (hinge cuts in plywood, MDF and basswood; card bends
-            as it is; the rest are flagged), warns when the sheet is thicker
-            than a laser usually cuts, and reports the typical kerf.
-        thickness_mm: sheet thickness of the default material.
-        scale: the model's scale denominator: 100 turns a building drawn at
-            full size into a 1:100 model. 1 cuts the model at the size drawn.
-        sheet_width_mm, sheet_height_mm: sheet size (the laser bed).
-        spacing_mm: gap between parts on a sheet.
-        kerf_mm: laser kerf; outlines grow and openings shrink by half of it.
-        materials: other materials in the same run, each on its own sheets
-            and layers: [{"type": "card", "thickness_mm": 1,
-            "layers": ["Roof"], "guids": [...], "sheet_width_mm": 500,
-            "sheet_height_mm": 300, "kerf_mm": 0.1, "name": "roof card"}].
-            type, the sheet size, kerf_mm and name are optional. A solid
-            takes the material naming its guid or its layer (full path, a
-            parent layer or the layer name).
-        max_layers: thickest board to laminate, in sheets. Thicker solids
-            are flagged.
-        living_hinges: add the hinge cuts to unrolled curved walls.
-        engrave_marks: score (blue SCORE layer) where other boards land.
-        assembly_preview: add the 3D copy of the cut boards.
-        add_to_rhino: false writes the files and the report only.
-        replace: delete the earlier laser output in the document first.
-        output_dir: folder for the DXF, SVG, cut list and laser_report.json
-            files; default: a new folder in the Almond data directory.
-        labels: "engrave" (labels on the LABEL layer), "score" (on the
-            SCORE layer with the marks: one setting fewer) or "off".
-        label_format: "auto" (by level when the model has storeys, else by
-            type), "level" (L1-W03), "type" (W3) or "number" (1, 2, 3 in
-            assembly order).
-        label_prefix: up to 6 letters or digits before every label (a
-            building or model name, "A-").
-        label_sheet_number: add the sheet number to each label (L1-W03/2).
-        rotation: "free" (parts turn to pack best) or "grain" (parts keep
-            their direction, a wall's length along the sheet: plywood grain).
-        laser_power_w: the laser tube's power; the suggested settings are
-            for the 40 W, 60 W or 100 W class nearest below. They are starting
-            points for a test grid, not tested settings: say so.
-        colour_by: tint the assembly, sheet maps and cut list by "level" or
-            "material".
+    Living hinges are a rule of thumb and the laser settings untested starting
+    points for a test grid on an offcut: say so. Colours are LightBurn's: CUT red
+    (through), SCORE blue, LABEL black, SHEET grey (not output), in Rhino on
+    ALMOND-LASER::<material>::... layers. The model itself is not changed.
     """
     def execute(script: str, _what: str) -> dict:
         try:
@@ -4282,106 +4224,63 @@ def prepare_laser_cut(
 
 @mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False})
 def prepare_3d_print(
-    guids: list[str] | None = None,
-    printer: str = "A1",
-    filament: str = "PLA",
-    layer_height_mm: float = 0.2,
-    wall_loops: int = 2,
-    top_layers: int | None = None,
-    bottom_layers: int | None = None,
-    infill_percent: float = 15.0,
-    infill_pattern: str = "grid",
-    supports: str = "normal",
-    support_angle: float = 30.0,
-    brim: str = "auto",
-    scale: float = 1.0,
-    nozzle_mm: float = 0.4,
-    cost_per_kg: float = 0.0,
-    toolpaths: str = "auto",
-    add_to_rhino: bool = True,
-    replace: bool = True,
-    output_dir: str = "",
-    gcode: bool = False,
-    gcode_flavour: str = "marlin",
+    guids: Annotated[Guids, Field(description="Objects to print; default: the selection in Rhino.")] = None,
+    printer: Annotated[str, one_of(
+        "Bambu Lab build volume, or generic (220 x 220 x 250 mm).",
+        "A1mini", "A1", "P1S", "X1C", "P2S", "H2S", "H2D", "generic")] = "A1",
+    filament: Annotated[str, one_of("Filament type.", "PLA", "PETG", "ABS", "TPU")] = "PLA",
+    layer_height_mm: Annotated[float, Field(ge=0.04, description=(
+        "0.08 to 0.28 are the stock profiles of a 0.4 mm nozzle; at most 0.8 x nozzle_mm."))] = 0.2,
+    wall_loops: Annotated[int, Field(ge=1, le=20, description="Walls around every layer.")] = 2,
+    top_layers: Annotated[int | None, Field(ge=0, le=100, description=(
+        "Solid layers on top; default: as the stock profiles (at least 1 mm)."))] = None,
+    bottom_layers: Annotated[int | None, Field(ge=0, le=100, description=(
+        "Solid layers below; default: as the stock profiles (3 at 0.2 mm)."))] = None,
+    infill_percent: Annotated[float, Field(ge=0, le=100, description="Sparse infill density; 100: solid.")] = 15.0,
+    infill_pattern: Annotated[str, one_of(
+        "adaptive_cubic is denser near walls and under tops; lightning only holds up top surfaces (least filament).",
+        "concentric", "rectilinear", "aligned_rectilinear", "grid", "line", "cubic", "adaptive_cubic", "triangles",
+        "tri_hexagon", "gyroid", "honeycomb", "honeycomb_3d", "hilbert_curve", "archimedean_chords", "octagram_spiral",
+        "cross_hatch", "lightning")] = "grid",
+    supports: Annotated[str, one_of(
+        "normal: a block under every overhang; buildplate: only where it can stand on the bed; tree: thin branches, less "
+        "filament and less contact.", "off", "normal", "buildplate", "tree")] = "normal",
+    support_angle: Annotated[float, Field(ge=0, le=89, description=(
+        "Overhangs flatter than this get supports, degrees from horizontal."))] = 30.0,
+    brim: Annotated[str, one_of("auto: when the part is tall for its footprint.", "auto", "on", "off")] = "auto",
+    scale: Annotated[float, Field(ge=0.001, le=100000, description=(
+        "Scale denominator: 100 prints a building drawn at full size at 1:100; 1: as drawn."))] = 1.0,
+    nozzle_mm: Annotated[float, Field(ge=0.2, le=0.8, description="Nozzle diameter; line widths follow it.")] = 0.4,
+    cost_per_kg: Annotated[float, Field(ge=0, le=100000, description="Filament price, to get a cost.")] = 0.0,
+    toolpaths: Annotated[str, one_of(
+        "Paths to draw in Rhino; auto: inner lines of a heavy print only on every Nth layer.", "auto", "all", "none")] = "auto",
+    add_to_rhino: AddToRhino = True,
+    replace: ReplaceEarlier = True,
+    output_dir: OutputDir = "",
+    gcode: Annotated[bool, Field(description=(
+        "Also write EXPERIMENTAL, uncalibrated G-code for Marlin or Klipper printers, never Bambu. Only when the user asks, "
+        "and pass on its warning."))] = False,
+    gcode_flavour: Annotated[str, one_of("Printer firmware.", "marlin", "klipper")] = "marlin",
 ) -> str:
     """
-    Slices the selected Rhino polysurfaces, extrusions, SubDs, meshes or
-    blocks for an FDM printer, inside Rhino: a preview of the print with its
-    layer lines, supports and tool paths, the print time and filament, and
-    the STL and 3MF files to print from. Manufacture, with prepare_laser_cut.
+    Slices the selected Rhino objects for an FDM 3D printer: a preview with
+    layers, supports and tool paths, print time, filament, and STL and 3MF files.
+    Takes solids, SubDs, meshes and blocks.
 
-    The settings carry the names and stock values of Bambu Studio's
-    "0.20mm Standard" profile. The slicer itself is Almond's own (planar
-    layers; walls, top and bottom shells, sparse infill, bridges, brim,
-    supports straight down from overhangs; a trapezoid speed model with the
-    filament's flow limit and minimum layer time). The time and filament are
-    estimates for comparing options and planning; say so when you report the
-    numbers. A Bambu Lab printer prints from the STL or 3MF in Bambu Studio.
-    gcode=true also writes EXPERIMENTAL, uncalibrated G-code from Almond's
-    own tool paths for Marlin or Klipper printers (never Bambu .gcode.3mf,
-    never sent to a printer), read back and checked ("gcode" in the reply);
-    only offer it when the user asks, and pass on its warning.
+    The slicer is Almond's own, with the stock values of Bambu Studio's "0.20mm
+    Standard" profile: time and filament are estimates, say so. To print, open
+    the STL or 3MF in the printer's slicer; nothing is sent to a printer.
 
-    The folder also holds print_timeline.bin, the tool paths in print order
-    with their times, which the Almond panel's 3D print tab plays back.
-
-    The reply has "time" (total, printing, the fixed warm-up), "filament_use"
-    (grams, metres, grams of support, cost), "line_types" (time, length and
-    filament per line type), "decisions", and "flags" with what to change:
-    meshes that are not closed, features thinner than one line (common in
-    architectural models: walls must be at least two lines, 0.84 mm, at
-    print size), overhangs with supports off, objects with nothing under
-    them, a model larger than the build volume (with the scale that fits).
+    Returns "time", "filament_use" (grams, metres, support, cost), "line_types",
+    "decisions" and "flags" with what to change: open meshes, walls under two
+    lines (0.84 mm at print size), overhangs without supports, objects with
+    nothing under them, a model larger than the bed (with the scale that fits).
     Read the flags to the user.
 
-    In Rhino the preview stands beside the model, at model size, on
-    ALMOND-PRINT::PRINT (the printed body, stepped where the layers step),
-    LAYER LINES (the outline of every layer on the body), SUPPORT,
-    BED (the bed, the build volume and a text summary) and
-    PATHS::<line type> (Outer wall, Inner wall, Sparse infill, Internal solid
-    infill, Top surface, Bottom surface, Bridge, Support, Support interface,
-    Brim), each path with its print layer in the almond:print_layer user
-    text. The paths run inside the body: hide PRINT and LAYER LINES to see
-    them, and hide path layers to see one line type.
-    The model itself is not changed.
-
-    Args:
-        guids: objects to print; default: the current selection in Rhino.
-        printer: A1mini, A1, P1S, X1C, P2S, H2S, H2D (Bambu Lab build
-            volumes) or generic (220 x 220 x 250 mm).
-        filament: PLA, PETG, ABS or TPU.
-        layer_height_mm: 0.08 to 0.28 are the stock profiles of a 0.4 mm nozzle.
-        wall_loops: walls around every layer.
-        top_layers, bottom_layers: solid shells; default: as the stock
-            profiles (at least 1 mm on top, 3 layers below at 0.2 mm).
-        infill_percent: sparse infill density; 100 is solid.
-        infill_pattern: concentric, rectilinear, aligned_rectilinear, grid,
-            line, cubic, adaptive_cubic (denser near walls and under tops),
-            triangles, tri_hexagon, gyroid, honeycomb, honeycomb_3d,
-            hilbert_curve, archimedean_chords, octagram_spiral, cross_hatch
-            or lightning (only under top surfaces: least filament).
-        supports: normal (a block under every overhang), buildplate (only
-            where it can stand on the bed), tree (thin branches from contact
-            points under the overhang that lean clear of the model, join
-            into trunks and stand on the bed where they can: less filament
-            and less of the model touched, a little slower per gram) or off.
-        support_angle: overhangs flatter than this, in degrees from the
-            horizontal, get supports.
-        brim: auto (when the part is tall for its footprint), on or off.
-        scale: the model's scale denominator: 100 prints a building drawn at
-            full size as a 1:100 model. 1 prints at the size drawn.
-        nozzle_mm: nozzle diameter; line widths follow it.
-        cost_per_kg: filament price, to get a cost.
-        toolpaths: auto (in a heavy print the lines inside, such as infill,
-            are drawn on every Nth layer; "rhino.note" in the reply says
-            so), all, or none (the body, layer lines and supports only).
-        add_to_rhino: false writes the files and the report only.
-        replace: delete the earlier print preview in the document first.
-        output_dir: folder for the STL, 3MF and print_report.json files;
-            default: a new folder in the Almond data directory.
-        gcode: also write almond_print.gcode (EXPERIMENTAL, at the user's
-            own risk; refused when the model is larger than the bed).
-        gcode_flavour: marlin or klipper.
+    The preview stands beside the model on ALMOND-PRINT::PRINT, LAYER LINES,
+    SUPPORT, BED and PATHS::<line type>; hide PRINT and LAYER LINES to see the
+    paths inside. The Almond panel can play the print back. The model itself is
+    not changed.
     """
     def execute(script: str, _what: str) -> dict:
         try:
