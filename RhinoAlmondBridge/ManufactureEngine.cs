@@ -57,7 +57,9 @@ namespace RhinoAlmondBridge
                 var stderr = process.StandardError.ReadToEndAsync();
                 try
                 {
-                    Send(process, request);
+                    // An engine that answers without reading (a wrong version, a crash at start) may already be gone:
+                    // what it printed explains that better than the broken pipe, so read on.
+                    try { Send(process, request); } catch (IOException) { }
                     while (true)
                     {
                         var read = Task.Run(() => process.StandardOutput.ReadLine());

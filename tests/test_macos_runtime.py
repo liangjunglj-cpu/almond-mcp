@@ -134,7 +134,8 @@ def test_server_without_tmpdir_shares_rhinos_temp_folder():
 
 
 def test_cancelling_a_run_also_ends_uvxs_child():
-    run = _host("--kill-tree", "/bin/sh", "-c 'sleep 120 & echo $!; wait'")
+    # .NET splits the argument string by Windows rules on every OS: double quotes, not single
+    run = _host("--kill-tree", "/bin/sh", '-c "sleep 120 & echo $!; wait"')
     assert run.returncode == 0, run.stdout + run.stderr
     child = int(run.stdout.strip())
     for _ in range(50):
