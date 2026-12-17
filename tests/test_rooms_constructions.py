@@ -229,6 +229,7 @@ def test_rooms_thermal_coupled_and_open(tropical):
     by = {r["room"]: r for r in res["rooms"]}
     assert by["Living"]["method"] == "5R1C" and by["Loggia"]["method"] == "5R1C + openings"
     assert by["Pavilion"]["method"] == "semi_outdoor"
+    assert thermal.BENCHMARK_LIMIT in res["assumptions"]
     # neighbours exchange heat, and the exchange balances
     ie = res["engine"]["interzone"]
     assert ie["links"] == 2 and abs(ie["net_interzone_kwh"]) < 0.01 * max(ie["gross_interzone_kwh"], 1.0)

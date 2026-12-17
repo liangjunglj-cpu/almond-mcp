@@ -782,7 +782,7 @@ def run_thermal(zones: list[thermal.Zone], scene: Scene, weather, settings: ther
               "inputs": inputs or {}, "notes": all_notes,
               "assumptions": ["Zone boundaries between zones are adiabatic; no moisture balance (indoor absolute humidity = outdoor).",
                               "Schedules, U-values and gains are presets unless overridden - see settings.",
-                              "A design-stage comparison model, not a compliance simulation."]}
+                              "A design-stage comparison model, not a compliance simulation.", thermal.BENCHMARK_LIMIT]}
     if free:
         result["headline"] = "; ".join(f"{s['zone']}: {s.get('adaptive_ashrae55', {}).get('comfortable_80_pct', '?')} % comfortable (ASHRAE 55 adaptive), TM52 {'pass' if s.get('tm52', {}).get('pass') else 'fail'}" for s in summaries)
     else:
@@ -952,7 +952,8 @@ def run_rooms_thermal(data: dict, weather, settings: thermal.Settings, label: st
               "assumptions": ["Room-use gains, schedules and set-points: Almond assumptions (rooms.ROOM_USES), overridable per room.",
                               "Faces with no construction use the preset U-values of the settings; mass falls back to the preset "
                               "class when less than half the opaque area has a construction.",
-                              "No moisture balance; a design-stage comparison model, not a compliance simulation."]}
+                              "No moisture balance; a design-stage comparison model, not a compliance simulation.",
+                              thermal.BENCHMARK_LIMIT]}
     if envelope_pack:
         result["envelope_check"] = codes.check_envelope(envelope_surfaces(zones), envelope_pack, weather,
                                                         **({"north_deg": scene.north_deg} | (pack_options or {})))

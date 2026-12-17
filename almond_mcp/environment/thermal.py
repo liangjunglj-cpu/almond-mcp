@@ -35,6 +35,11 @@ H_R_EXT = 4.5        # W/m2K  external radiative coefficient (5 x emissivity 0.9
 DT_SKY = 11.0        # K      mean air-to-sky temperature difference (ISO 13790 11.4.6)
 F_W = 0.9            # non-normal incidence correction on g (ISO 13790 11.4.2)
 
+# Reported with every thermal result; figures from tests/test_bestest.py, update them together.
+BENCHMARK_LIMIT = ("Against the BESTEST benchmark (sunny, unshaded test room) annual heating was in range, but cooling was "
+                   "above it by 8 % for a light and 77 % for a heavy building, and summer peak temperatures by 2-5 K. "
+                   "Use cooling and overheating figures to compare options, not to size plant.")
+
 MASS_CLASSES = {     # ISO 13790 Table 12: (A_m / A_f, C_m / A_f in J/m2K)
     "very_light": (2.5, 80_000.0), "light": (2.5, 110_000.0), "medium": (2.5, 165_000.0),
     "heavy": (3.0, 260_000.0), "very_heavy": (3.5, 370_000.0),

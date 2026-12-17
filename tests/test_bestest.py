@@ -137,3 +137,9 @@ def test_daily_swing_is_damped_and_delayed_as_the_network_says(mass):
     got = 2 * np.mean((r["t_air"] - r["t_air"].mean()) * np.exp(-1j * w * t))
     assert r["t_air"].mean() == pytest.approx(10, abs=0.01)
     assert abs(got - expected) < 0.01 * 8
+
+
+def test_the_limit_every_thermal_result_reports_matches_the_benchmark():
+    for case in ("600", "900"):
+        _, top, almond = OUT_OF_RANGE[case, "cooling MWh"]
+        assert f"{100 * (almond / top - 1):.0f} %" in thermal.BENCHMARK_LIMIT

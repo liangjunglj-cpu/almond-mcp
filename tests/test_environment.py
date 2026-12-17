@@ -634,6 +634,7 @@ def test_thermal_run_tropical_overheats_free_running(tropical):
     s = free["zones"][0]
     assert free["mode"] == "free-running" and s["tm52"]["applicable"] and not s["tm52"]["pass"]
     cooled = studies.run_thermal([z], sc, tropical, thermal.Settings(heating_setpoint=20, cooling_setpoint=26))
+    assert thermal.BENCHMARK_LIMIT in cooled["assumptions"]
     c = cooled["zones"][0]
     assert c["cooling_kwh_m2"] > 30 and c["heating_kwh_m2"] == 0
     assert len(c["monthly"]) == 12
