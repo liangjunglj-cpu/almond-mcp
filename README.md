@@ -10,10 +10,10 @@ will stand up, and studies sunlight and climate on your design.
 
 ## See it in action
 
-<p align="center"><img src="assets/media/almond-live-structure.webp" width="900" alt="Rhino 8 with the Almond panel: a Grasshopper rib roof is changed, checked with Almond's built-in structural solver, and passes at 1.9 mm deflection"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/almond-live-structure.webp" width="900" alt="Rhino 8 with the Almond panel: a Grasshopper rib roof is changed, checked with Almond's built-in structural solver, and passes at 1.9 mm deflection"></p>
 <p align="center"><sub>Live in Rhino 8: change a Grasshopper roof, check it with Almond's built-in solver from the panel, and read the result on the model.</sub></p>
 
-<a href="https://github.com/liangjunglj-cpu/almond-mcp/releases/download/v0.8.0/almond-0.8-reel.mp4"><img src="assets/media/reel-poster.jpg" width="240" align="right" alt="Almond 0.8 reel, 46 seconds: play"></a>
+<a href="https://github.com/liangjunglj-cpu/almond-mcp/releases/download/v0.8.0/almond-0.8-reel.mp4"><img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/reel-poster.jpg" width="240" align="right" alt="Almond 0.8 reel, 46 seconds: play"></a>
 
 **[Watch the 0.8 reel](https://github.com/liangjunglj-cpu/almond-mcp/releases/download/v0.8.0/almond-0.8-reel.mp4)** (46 s, with sound): a market hall modelled in Rhino,
 furnished from the library, checked for structure and studied for sun, all from one
@@ -26,9 +26,9 @@ indicative design checks, not certified calculations.
 
 ### Place real-sized models from the library
 
-<img src="assets/media/library-scene.jpg" alt="A balcony inside a steel shed, furnished with library chairs, tables and people at their real sizes">
+<img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/library-scene.jpg" alt="A balcony inside a steel shed, furnished with library chairs, tables and people at their real sizes">
 
-<img src="assets/media/library-cards.jpg" alt="Library models placed by Claude in a market hall: 90 people, 18 street pieces, 4 bikes and 4 trees; a walking person and a deciduous tree from the generated library">
+<img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/library-cards.jpg" alt="Library models placed by Claude in a market hall: 90 people, 18 street pieces, 4 bikes and 4 trees; a walking person and a deciduous tree from the generated library">
 
 Claude searches the generated model library, checks each model's real dimensions and
 clearances, and places it in your Rhino file. Above: furniture and people in a riverside
@@ -37,47 +37,47 @@ Claude.
 
 ### Check a structure, then right-size it
 
-<img src="assets/media/structure-resize.jpg" alt="The same timber frame three times: too thin fails at 32.8 mm deflection, right-sized passes at 4.3 mm, with 46 % less glulam than as drawn">
+<img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/structure-resize.jpg" alt="The same timber frame three times: too thin fails at 32.8 mm deflection, right-sized passes at 4.3 mm, with 46 % less glulam than as drawn">
 
 Almond's built-in frame solver checks the members you modelled: the undersized frame fails
 (32.8 mm deflection against a 16 mm limit), Claude resizes it, and the right-sized frame
 passes at 4.3 mm while using 46 % less glulam than the version as drawn.
 
-<img src="assets/media/construction-detail.jpg" alt="Construction details built through the bridge: a steel column shoe, a beam-column joint with bolted plates, and a glulam vault rib">
+<img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/construction-detail.jpg" alt="Construction details built through the bridge: a steel column shoe, a beam-column joint with bolted plates, and a glulam vault rib">
 
 Models can go down to the joint: the market hall has 10,005 parts, built in Rhino through
 Almond's bridge.
 
 ### Sun and climate on the same model
 
-<img src="assets/media/climate.jpg" alt="Sun study at 14:00, annual radiation on the roofs, and hours of sun on the floors of the market hall">
+<img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/climate.jpg" alt="Sun study at 14:00, annual radiation on the roofs, and hours of sun on the floors of the market hall">
 
 Sun position, annual radiation on the roofs and hours of sun on the floors, from an EPW
 weather file.
 
 ### Learn and explore Grasshopper
 
-<img src="assets/media/grasshopper-canopy.webp" width="900" alt="An annotated Grasshopper definition: four sliders rebuild a timber canopy roof">
+<img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/grasshopper-canopy.webp" width="900" alt="An annotated Grasshopper definition: four sliders rebuild a timber canopy roof">
 
 The parametric teaching library opens annotated Grasshopper definitions in Rhino; here four
 sliders rebuild a timber canopy.
 
 ### In development (not in a release yet)
 
-<img src="assets/media/wind-live.webp" width="900" alt="Live wind study: wind speed at pedestrian height around a long steel shed, updating in the Rhino viewport">
+<img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/wind-live.webp" width="900" alt="Live wind study: wind speed at pedestrian height around a long steel shed, updating in the Rhino viewport">
 
 **Live wind study.** A GPU wind solver (lattice-Boltzmann) runs beside Rhino and draws wind
 speed 1.5 m above the ground in the viewport while it runs. It is checked against the AIJ
 wind-tunnel case for a single building.
 
-<img src="assets/media/wind-street.jpg" alt="Wind speed at pedestrian height along the street inside the shed">
+<img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/wind-street.jpg" alt="Wind speed at pedestrian height along the street inside the shed">
 
-<img src="assets/media/laser-stack-guide.jpg" width="560" alt="Stacking guide for a laser-cut topographic model: 19 numbered layers and a 3D view of the stacked model">
+<img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/laser-stack-guide.jpg" width="560" alt="Stacking guide for a laser-cut topographic model: 19 numbered layers and a 3D view of the stacked model">
 
 **Laser cut and 3D print.** Sheets for laser cutting, including stacked layers for
 topographic models with a numbered stacking guide, and a 3D-print preview.
 
-<img src="assets/media/cli.jpg" width="720" alt="A terminal running almond-mcp read and edit commands that place 40 library models">
+<img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/cli.jpg" width="720" alt="A terminal running almond-mcp read and edit commands that place 40 library models">
 
 **Command line.** `almond-mcp read` and `almond-mcp edit` call Almond's tools from a terminal,
 for AI apps that work best with short commands.
@@ -95,7 +95,9 @@ design with spatial awareness and produce high-detail, high-fidelity output:
 
 - **A persistent scene ledger** (SQLite) — scenes, rooms, placed instances,
   delta-based revisions. The model *queries* the current state instead of
-  guessing it.
+  guessing it. The scene itself is kept in the `.3dm`; `sync_scene` follows what
+  was moved, copied or deleted in Rhino, and `propose_scene_edit` checks a set of
+  changes before `commit_scene_edit` makes them as one undo step ([docs/scene-sync.md](docs/scene-sync.md)).
 - **Curated asset libraries with spatial contracts** — every furniture and
   drawing asset carries its real catalogue dimensions plus an authored
   contract: anchor point, floor footprint, functional clearances (e.g.
@@ -129,14 +131,47 @@ Two pieces work together:
 
 ## What's new
 
-### Unreleased
+### Next release (0.9)
 
+- **Fewer overlapping tools.** Seventeen tools that repeated others or gave fixed advice are no longer listed: listing
+  and searching are one tool in each library, and drawing and diagram assets share theirs. The old names can still
+  be called with their old arguments; `almond-mcp serve --old-tools` lists them again. The mapping and the reasons
+  are in [docs/tool-surface-audit.md](docs/tool-surface-audit.md).
+- **Suggestions show their evidence.** `recommend_generated_assets` returns measured dimensions, clearances and
+  which words matched where; `publish_to_chestnut` says how it guessed fixed or movable.
+- **The Rhino file is the source of truth for furnished scenes.** `sync_scene` follows what you moved, copied or deleted
+  in Rhino. See [docs/scene-sync.md](docs/scene-sync.md).
+- **Edits you can check first.** `propose_scene_edit` shows new collisions before anything changes;
+  `commit_scene_edit` does the whole edit as one undo step, or none of it.
+- **Thermal and façade radiation results change.** Ground-reflected light was uneven between wall directions. Thermal
+  results now also say how the engine did against the BESTEST benchmark: cooling reads high, most in heavy buildings.
+- **Fixed:** the arch reference failed in every AI app; room daylight maps were far too small in millimetre documents.
+  Everything: [docs/release-0.9.md](docs/release-0.9.md).
+
+### 0.8.1
+
+A small release: what was merged since 0.8.0, a new icon and a README you can see.
+
+- **Compact mode: far fewer tokens in AI apps that load every tool.** `almond-mcp serve --compact` lists 15
+  tools instead of 94 and lets the AI look up the rest: about 4,000 to 5,000 tokens instead of 27,000.
+- **Almond on the command line.** AIs that work in a terminal can skip the MCP server and run
+  `almond-mcp read` / `almond-mcp edit`. See [docs/compact-mode-and-command-line.md](docs/compact-mode-and-command-line.md).
+- **More tools are marked read-only** (50 of 94, was 25), so apps can tell look-ups from changes.
 - **Clean blocks for drawings.** `place_clean_block` places 46 library objects as native Rhino
   blocks (closed parts on shared, lineweighted layers) instead of meshes, so Make2D gives clean
   lines. `draw_clean_block` draws a placed block as plan and elevations at a chosen scale.
   See [GeneratedAssetfiles/README.md](GeneratedAssetfiles/README.md#clean-blocks-for-drawings).
 - **16 new furniture models** (beds, wardrobes, kitchen units, sofas, tables), modelled by
   Almond's own scripts: the library is now 160 models.
+- **Light section drawing style.** `apply_drawing_style("light_section_v1")` sets up layers whose
+  lines get thinner and greyer behind the cut, with only the cut in solid black, plus dashed
+  linetypes and hatch patterns. A Claude skill in `skills/light-section-drawing` explains how to
+  make such a section.
+- **Works under Claude Desktop.** Files the server hands to Rhino (environment results, placed
+  models, clean-block cages, Grasshopper definitions) now go through the temp folder. Before,
+  Claude Desktop's sandbox hid them from Rhino and, for example, `show_environment_result`
+  failed with "Could not find a part of the path".
+- **New icon**, and a README with a live capture and pictures of what Almond does.
 
 ### 0.8.0
 
@@ -232,15 +267,16 @@ on Rhino Package Manager (`almondbridge`) and PyPI (`almond-mcp`).
 Run
 `almond-mcp library --open` for the local Neo Swiss interface: 47 Meshy models,
 7 drawing elements, linked SVG/DXF views, downloads, and source evidence in
-one searchable catalogue. The same index is exposed through the MCP tool
-`search_asset_repository` and `almond://repository/{asset_id}` resources.
+one searchable catalogue. An AI reads the same records as
+`almond://repository/{asset_id}` resources and searches them with
+`search_generated_assets` (models) and `search_drawing_assets` (drawing elements).
 See the [Object Archive guide](docs/object-archive-0.6-rc3.md).
 
 All 144 generated
 models now carry embedded asset passports. The Python package ships their
 catalogue and previews; each model file (GLB + sidecar contract) downloads from
-the matching GitHub release the first time it is used. New MCP tools recommend assets
-with reasons and check rotated clearance envelopes before placement. See
+the matching GitHub release the first time it is used. MCP tools recommend assets
+with their evidence and check rotated clearance envelopes before placement. See
 [the release guide](docs/semantic-assets-0.6.md) for the workflow, packaging,
 verification and remaining Rhino integration checks. The
 [drafting update](docs/drafting-0.6-rc2.md) adds a ten-model SVG/DXF pilot,
@@ -263,7 +299,8 @@ needlessly upgrading Rhino):
 ## Setup, step by step
 
 Fresh machine to working in about five minutes. You need Rhino 8 on Windows
-and a Claude that supports MCP (Claude Desktop or Claude Code).
+and a Claude that supports MCP (Claude Desktop or Claude Code). For Rhino 8
+for Mac (beta), see [macOS](#macos-rhino-8-for-mac-beta) below.
 
 1. **Install the bridge.** In Rhino 8 run `_PackageManager`, search
    `almondbridge`, install, restart Rhino. You should see
@@ -321,7 +358,37 @@ and a Claude that supports MCP (Claude Desktop or Claude Code).
    `uvx almond-mcp fetch-assets --generated`.
 7. **Optional extras:** Karamba3D 3.1 enables `validate_structure` (found at
    runtime — never bundled); point `RHINO_MCP_LIBRARY_DIR` at your own
-   Grasshopper definition library to expose it via `list_library`.
+   Grasshopper definition library to let the AI read it with `get_grasshopper_example`.
+
+### macOS (Rhino 8 for Mac, beta)
+
+**The Mac version is a beta.** almondbridge for Mac is published as a
+pre-release (`0.9.0-beta.1`): its build, engine and command line are tested
+on a Mac by CI, but nobody has yet worked through it in Rhino for Mac by hand
+([docs/macos-test-checklist.md](docs/macos-test-checklist.md)). Please report
+what you find in [GitHub issues](https://github.com/liangjunglj-cpu/almond-mcp/issues).
+It becomes a normal release once that checklist passes. On macOS the
+Karamba3D path is Windows only (the native solver works), and dragging a
+thumbnail into a viewport becomes a click to pick the insertion point.
+
+1. **Install the bridge.** In Rhino 8 for Mac run `_PackageManager`, tick
+   **Include pre-releases**, search `almondbridge`, install the beta, and
+   restart Rhino.
+2. **Install uv:** `brew install uv` (or the standalone installer from
+   [docs.astral.sh/uv](https://docs.astral.sh/uv/)).
+3. **Register the server.** For Claude Desktop, add the same `"Almond"` entry
+   as above to `~/Library/Application Support/Claude/claude_desktop_config.json`.
+   If Claude reports `spawn uvx ENOENT`, use the full path from `which uvx`
+   as `"command"`. For Claude Code, run `claude mcp add Almond -- uvx almond-mcp`.
+4. **Quit Claude completely (⌘Q) and reopen it.** The data folder is
+   `~/Library/Application Support/Almond` (for example the session token
+   `bridge.token`, the scene database and the library manifests).
+5. **Check:** `uvx almond-mcp doctor` with Rhino open. It also lists where it
+   found Rhino 8 and almondbridge, and the full `uvx` path to use if Claude
+   Desktop would not find a bare `uvx`. If it says port 5000 answered with
+   HTTP (or names ControlCenter), turn off *AirPlay Receiver* in *System
+   Settings → General → AirDrop & Handoff*: it uses port 5000 on macOS 12 and
+   later. Then restart Rhino.
 
 You never need the large `almond_mcp-<version>.tar.gz` on the GitHub release page:
 the steps above install from the Rhino Package Manager and PyPI. It is the source
@@ -331,6 +398,10 @@ archive, and its size (well over 100 MB) is expected; the release notes say why.
 
 ```text
 almond-mcp               start the MCP server (also: almond-mcp serve)
+almond-mcp serve --compact   the same with a short tool list, for AI apps that load every tool
+almond-mcp serve --old-tools   also list the tool names 0.9 merged away (docs/tool-surface-audit.md)
+almond-mcp tools         find one of Almond's tools and run it from a terminal, with almond-mcp describe,
+                         read and edit (docs/compact-mode-and-command-line.md)
 almond-mcp fetch-assets  download generated models; report missing/invalid model files and their sources
                          (--generated: only the generated models, to prefetch for offline use)
 almond-mcp doctor        check directories, manifests, state DB, bridge port
@@ -365,19 +436,18 @@ publish_to_chestnut(
 )
 ```
 
-This preferred tool applies semantic defaults automatically. Its optional
-`behavior` presets are `architecture`, `object`, and `animated`. Use the
-lower-level tool only when explicit physics control is needed:
+By default it guesses from the name whether the object is fixed or movable, and
+the reply says what it chose and why. To decide yourself, give the `behavior`
+(`architecture`, `object` or `animated`) and, when needed, the physics:
 
 ```text
-publish_objects_to_chestnut(
+publish_to_chestnut(
   guids=[...],
-  asset_name="Timber Pavilion",
-  asset_id="timber-pavilion-01",
-  body_type="static",
-  collider="box",
-  preserve_scale=true,
-  mass=0
+  asset_name="Timber Chair",
+  asset_id="timber-chair-01",
+  behavior="object",
+  collider="convex",
+  mass=6
 )
 ```
 
@@ -405,7 +475,8 @@ almond-mcp
 ## Architectural drawing asset library
 
 Representation-only entourage and graphic proxies live in the independent
-drawing asset library. They have a dedicated search:
+drawing asset library, with 2D diagram symbols beside it. One search covers both
+(`library="drawing"` or `"diagram"` for one of them):
 
 ```text
 search_drawing_assets(query="landscape tree")
@@ -430,13 +501,9 @@ The Claude skill in [skills/light-section-drawing](skills/light-section-drawing/
 explains how to make a whole section drawing in the light style.
 
 ```text
-list_drawing_recipes()
+get_drawing_recipe()                                 # lists the recipes
 get_drawing_recipe(recipe_id="light_section_v1")
 apply_drawing_style(recipe_id="light_section_v1")
-create_generation_plan(
-  goal="Produce a technical axonometric",
-  scope="drawing"
-)
 ```
 
 ## Parametric teaching library (Grasshopper)
@@ -479,9 +546,9 @@ material, and a `.almond.json` contract beside it.
 
 ```text
 search_generated_assets(query="bench", max_height_mm=1000)
-get_generated_asset(asset_id="gen-park-bench-1")
-place_generated_asset(asset_id="gen-park-bench-1", x_mm=2400, y_mm=800, rotation_degrees=90)
-register_scene_instance(scene_id=..., asset_id="gen-park-bench-1", ...)  # then validate_scene_layout
+get_generated_asset_passport(asset_id="gen-park-bench-1")
+place_generated_asset(asset_id="gen-park-bench-1", x_mm=2400, y_mm=800, rotation_degrees=90,
+                      scene_id=...)  # registers it too; then validate_scene_layout
 ```
 
 To extend the library, add an entry to `GeneratedAssetfiles/catalogue.json`
@@ -543,6 +610,53 @@ saved with PNG plans and can be drawn in Rhino as coloured meshes (`show_environ
 Install the `fast` extra for compiled ray casting: `uvx --from "almond-mcp[fast]" almond-mcp`.
 Methods, validation and limits: `docs/environmental-analysis.md`.
 
+## Manufacture: laser cut and 3D print
+
+Type **AlmondManufacture** in Rhino to open the Manufacture workspace of the Almond panel (settings,
+a run button and the result for both tools), or ask the assistant. Both tools leave the
+model untouched, take the model scale as a setting, add their result beside the model on their own
+layers, report every decision, and flag what cannot be made with what to change.
+Overview: `docs/manufacture.md`.
+
+### Laser-cut preparation
+
+**AlmondLaserCut**, or `prepare_laser_cut`: no layer setup and no cleaned-up model needed.
+
+* Settings are the stock: material type (plywood, MDF, acrylic, card, foam board and more),
+  sheet thickness, sheet size, spacing and kerf. The type decides how curved walls are handled
+  and flags a sheet too thick to cut.
+* Walls and slabs become flat parts in the real sheet thickness, also when the whole building is
+  one polysurface; thick ones are laminated from several layers.
+* Butt joints are trimmed or extended to the sheet thickness so the parts fit, and the board that
+  runs through is engraved with where the others land.
+* Evenly thick curved walls are unrolled flat with living-hinge cuts sized to each bend.
+* Parts are labelled, nested on sheets per material, written as DXF and SVG in millimetres and
+  added to Rhino on `ALMOND-LASER::*` layers with a 3D copy of the cut boards.
+
+Rules and limits: `docs/laser-cut.md`.
+
+### 3D-print preparation
+
+**AlmondPrint3D**, or `prepare_3d_print`: a slicer preview inside Rhino for any solid, surface,
+SubD or mesh.
+
+* Settings as in a desktop slicer: printer (Bambu Lab A1 mini to H2D, or a generic bed), filament
+  (PLA, PETG, ABS, TPU), layer height, walls, top and bottom layers, infill density and pattern
+  (17 patterns, from concentric and grid to gyroid, honeycomb, Hilbert curve and lightning),
+  supports (normal, from the bed only, or tree) and threshold angle, brim, scale.
+* The preview is added on `ALMOND-PRINT::*` layers: the printed body with its layer lines, the
+  supports, the tool paths coloured by line type, the bed and the build volume.
+* Print time and filament (grams, metres, optional cost) are estimated per line type from the
+  stock speeds, accelerations and flow limit.
+* An STL and a 3MF in millimetres are written to open in the printer's own slicer.
+* In the Almond panel, a tool-path viewer plays the print forward in time, layer by layer, with a
+  layer-range slider and colours by line type, speed or layer time.
+
+Almond's slicer is its own: it is for seeing and estimating before the model goes to the
+printer's software. It can also write G-code for Marlin and Klipper printers, off by default,
+experimental and uncalibrated; Bambu Lab printers print the 3MF from Bambu Studio. Rules and limits: `docs/3d-print.md`; background:
+`docs/research-2026-12-fdm-slicers.md`.
+
 ## Materials and cross-application exchange
 
 Almond carries a curated PBR material library (`list_materials`) and stamps
@@ -591,13 +705,12 @@ The database provides:
 - library-isolated dimensional and category filters;
 - FTS5 natural-language retrieval;
 - R-tree asset and scene-instance spatial indexes;
-- stable scene, room, asset, and instance handles;
-- delta-based scene revisions; and
-- dependency-ordered generation plans.
+- stable scene, room, asset, and instance handles; and
+- delta-based scene revisions.
 
-Search and list tools return compact asset cards. Full provenance,
-footprints, clearances, and source metadata are returned only by
-`get_generated_asset`. Geometry and Grasshopper files remain local.
+Searches return compact asset cards. Footprints, clearances, loads, licence and
+provenance come from `get_generated_asset_passport` (`include_sources=true` adds how
+the model was made). Geometry and Grasshopper files remain local.
 
 Useful tools:
 
@@ -616,12 +729,11 @@ register_scene_instance(
   x_mm=3000,
   y_mm=3900
 )
-validate_scene_layout(scene_id="scene_...")
-create_generation_plan(
-  goal="Generate and furnish a compact house",
-  scope="house",
-  scene_id="scene_..."
-)
+validate_scene_layout(scene_id="scene_...")   # as drawn, when Rhino has the document open
+sync_scene(scene_id="scene_...")              # after edits in Rhino
+propose_scene_edit(scene_id="scene_...", edits=[   # nothing changes yet
+  {"action": "move", "instance_id": "instance_...", "dx_mm": 300}])
+commit_scene_edit(proposal_id="edit_...")      # all of it, one undo step
 ```
 
 The current spatial validator is an R-tree world-AABB broad phase plus room

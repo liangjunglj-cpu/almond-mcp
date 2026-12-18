@@ -25,6 +25,7 @@ namespace RhinoAlmondBridge
     ///   {"type": "export_glb", "guids": [...], "output_path": "..."}
     ///   {"type": "place_furniture", "asset_id": "...", "file_path": "...", ...}
     ///   {"type": "place_drawing_asset", "asset_id": "...", "file_path": "...", ...}
+    ///   {"type": "scene_state", "guids": [...]}  (read-only: tagged objects, rooms and the scene record)
     ///   {"type": "import_hatch_patterns", "file_path": "..."}
     ///   {"type": "apply_drawing_style", "recipe_id": "...", "layers": [...]}
     /// Runs on a background thread, marshals execution to Rhino UI thread.
@@ -46,6 +47,9 @@ namespace RhinoAlmondBridge
         {
             _port = port;
         }
+
+        /// <summary>What AlmondMCPStatus reports: whether the listener really has the port.</summary>
+        internal static volatile string Status = "starting";
 
         public void Start()
         {
@@ -81,7 +85,7 @@ namespace RhinoAlmondBridge
 
         // Resolve a library dir the same way the Python server does:
         // env var (handled by callers) -> dev checkout near the assembly ->
-        // per-user data dir (%LOCALAPPDATA%\Almond\<name>, scaffolded by
+        // per-user data dir (AlmondPlatform.UserDataDir\<name>, scaffolded by
         // `almond-mcp` on first run) -> legacy pre-0.2 location.
         private string FindDataDirectory(string name, string legacySubdir)
         {
@@ -93,15 +97,11 @@ namespace RhinoAlmondBridge
                 directory = Path.GetDirectoryName(directory);
             }
 
-            string userData = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Almond",
-                name
-            );
+            string userData = Path.Combine(AlmondPlatform.UserDataDir, name);
             if (Directory.Exists(userData)) return userData;
 
             return Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                AlmondPlatform.DocumentsDir,
                 "Almond",
                 legacySubdir,
                 name
@@ -131,21 +131,28 @@ namespace RhinoAlmondBridge
             }
             catch (Exception ex)
             {
-                RhinoApp.WriteLine($"RhinoAlmondBridge: Failed to bind port {_port}: {ex.Message}");
+                Status = $"off, port {_port} is not available ({ex.Message})" + AlmondPlatform.PortHint;
+                RhinoApp.WriteLine($"RhinoAlmondBridge: Failed to bind port {_port}: {ex.Message}" + AlmondPlatform.PortHint);
                 _running = false;
                 return;
             }
 
             listener.Server.ReceiveTimeout = 1000;
-            try { BridgeAuth.Issue(); }
+            try { BridgeAuth.Issue(); Status = $"listening on 127.0.0.1:{_port}"; }
             catch (Exception ex)
             {
                 // without a token file no client can authenticate: say why, and do not serve unauthenticated
+                Status = $"off, the bridge token could not be written ({ex.Message})";
                 RhinoApp.WriteLine($"RhinoAlmondBridge: Could not write the bridge token ({ex.Message}); the bridge is off.");
                 listener.Stop();
                 _running = false;
                 return;
             }
+            RhinoApp.InvokeOnUiThread(new Action(() =>
+            {
+                RhinoApp.WriteLine($"RhinoAlmondBridge: TCP listener started on port {_port}.");
+                RhinoApp.WriteLine("RhinoAlmondBridge: Ready to receive C# scripts from MCP server.");
+            }));
 
             while (_running)
             {
@@ -326,6 +333,9 @@ namespace RhinoAlmondBridge
 
                     case "scene_inventory":
                         return SceneMetadata.Inventory(jobj);
+
+                    case "scene_state":
+                        return SceneState.Handle(jobj);
 
                     case "scene_audit_overlay":
                         return SceneMetadata.Overlay(jobj);

@@ -5,25 +5,29 @@ Subcommands:
   fetch-assets  download the generated models (the PyPI package ships none;
                 they otherwise download on first use) and report which other
                 library model files are missing, with source URL and sha256
-  doctor        check directories, manifests, state DB, and the Rhino bridge
+  doctor        check directories, manifests, state DB, the Rhino 8 install,
+                the MCP client config, and the Rhino bridge
   paths         print every resolved directory and the state DB location
   design-codes  list the design code profiles and any profile files that fail validation
   solve         one native structural study: JSON request on stdin, JSON reply
                 on stdout (the Rhino panel's solver)
   environment   the Rhino panel's environment engine: rooms, constructions and
                 studies, JSON request on stdin, JSON reply on stdout
+  tools, describe, read, edit, guide, background
+                Almond's tools on the command line (see tool_cli.py)
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import os
 import socket
 import sys
 import webbrowser
 from pathlib import Path
 
-from almond_mcp import __version__, bridge_client, paths
+from almond_mcp import __version__, bridge_client, paths, rhino_host, tool_cli
 
 BRIDGE_HOST = "127.0.0.1"
 BRIDGE_PORT = 5000
@@ -198,6 +202,8 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     except OSError as exc:
         check("state DB location writable", False, str(exc))
 
+    _doctor_host()
+
     print("Rhino bridge:")
     try:
         with socket.create_connection((BRIDGE_HOST, BRIDGE_PORT), timeout=2):
@@ -208,7 +214,8 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         check(
             f"bridge listening on {BRIDGE_HOST}:{BRIDGE_PORT}",
             False,
-            "start Rhino 8 with the RhinoAlmondBridge plugin loaded",
+            "start Rhino 8 with the RhinoAlmondBridge plugin loaded"
+            + (" (Rhino > Settings > Plug-ins shows whether it loaded)" if rhino_host.is_mac() else ""),
         )
     if listening:
         reply = bridge_client.ping()
@@ -224,13 +231,42 @@ def cmd_doctor(args: argparse.Namespace) -> int:
                   ("the token in " if found else "no token at ") + str(bridge_client.token_path()) +
                   (" is not this Rhino session's: restart Rhino, or unset ALMOND_BRIDGE_TOKEN" if found else
                    ": restart Rhino with almondbridge loaded (it writes the token at startup)"))
-        elif reply.get("code") == "unreachable":
-            check("bridge answers a ping", False, reply.get("message", ""))
+        elif reply.get("code") in ("unreachable", "not_bridge"):
+            owner = rhino_host.describe_port_owner(rhino_host.port_owner(BRIDGE_PORT))
+            check("bridge answers a ping", False, "; ".join(x for x in (reply.get("message", ""), owner) if x))
         else:
             print("  note  this almondbridge predates session tokens (protocol 2): update it in Rhino's Package Manager")
 
     print("\nAll checks passed." if ok else "\nSome checks failed (see above).")
     return 0 if ok else 1
+
+
+def _doctor_host() -> None:
+    """Informational: where Rhino 8, the installed almondbridge and Claude Desktop's config are. Never fails the
+    run (Rhino can be installed elsewhere, and Claude Code users have no Desktop config); the bridge check decides."""
+    print("Rhino 8:")
+    if not rhino_host.supported():
+        print(f"  note  Rhino 8 runs on Windows and macOS; this is {sys.platform}, so only a remote bridge can work")
+        return
+    rhino = rhino_host.find_rhino()
+    if rhino is not None:
+        print(f"  ok    Rhino 8 found - {rhino}")
+    else:
+        where = " or ".join(str(p) for p in rhino_host.rhino_app_candidates())
+        print(f"  note  Rhino 8 not at {where} (fine if it is installed elsewhere; do not upgrade or reinstall it)")
+    versions = rhino_host.installed_bridge_versions()
+    if versions:
+        print(f"  ok    {rhino_host.BRIDGE_PACKAGE} installed - {', '.join(versions)} in {rhino_host.packages_dir()}")
+    else:
+        print(f"  note  no {rhino_host.BRIDGE_PACKAGE} in {rhino_host.packages_dir()}; install it with: "
+              f"{rhino_host.yak_install_command(rhino_host.find_yak())}")
+    command = rhino_host.claude_desktop_almond_command()
+    if command is not None:
+        print(f"  ok    Claude Desktop runs Almond with {command!r} ({rhino_host.claude_desktop_config()})")
+        full = rhino_host.bare_command_unreachable_from_dock(command)
+        if full:
+            print(f"  note  Claude Desktop started from the Dock may not find {command!r} ({full} is outside launchd's "
+                  f"PATH); if it reports 'spawn {command} ENOENT', set \"command\" to \"{full}\"")
 
 
 def cmd_paths(args: argparse.Namespace) -> int:
@@ -245,8 +281,14 @@ def cmd_serve(args: argparse.Namespace) -> int:
     # the module-level indexers in server.py find their directories.
     for env_var in paths.LIBRARY_DIRS:
         paths.resolve_dir(env_var)
-    from almond_mcp import server
+    from almond_mcp import compact, old_tools, server
 
+    if getattr(args, "old_tools", False):
+        os.environ[old_tools.LIST_ENV] = "1"
+    if compact.wanted(getattr(args, "compact", False)):
+        import asyncio
+        from almond_mcp import tool_catalogue
+        compact.enable(server.mcp, asyncio.run(tool_catalogue.records(server.mcp)))
     server.mcp.run()
     return 0
 
@@ -281,6 +323,25 @@ def cmd_environment(args: argparse.Namespace) -> int:
                        io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8"))
 
 
+def cmd_laser(args: argparse.Namespace) -> int:
+    """`almond-mcp laser`: the laser-cut engine behind the AlmondLaserCut command in Rhino."""
+    from almond_mcp.manufacture.laser_cut import main as laser
+    return _converse(laser)
+
+
+def cmd_print(args: argparse.Namespace) -> int:
+    """`almond-mcp print`: the 3D-print engine behind the AlmondPrint3D command in Rhino."""
+    from almond_mcp.manufacture.print_3d import main as slicer
+    return _converse(slicer)
+
+
+def _converse(engine) -> int:
+    import io
+    # a conversation in JSON lines with the Rhino command (see manufacture.serve); utf-8-sig as in cmd_solve
+    return engine(io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8-sig"),
+                  io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", newline="\n"))
+
+
 def cmd_library(args: argparse.Namespace) -> int:
     from almond_mcp.asset_repository import serve_library
     return serve_library(args.port, args.open)
@@ -295,7 +356,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command")
 
-    sub.add_parser("serve", help="start the MCP server (default)")
+    serve = sub.add_parser("serve", help="start the MCP server (default)")
+    serve.add_argument("--compact", action="store_true",
+                       help="list only the most used tools; the AI looks up the rest (saves tokens)")
+    serve.add_argument("--old-tools", action="store_true",
+                       help="also list the tool names that 0.9 merged away (they can be called either way)")
+    tool_handlers = tool_cli.add_parsers(sub)
     fetch = sub.add_parser(
         "fetch-assets", help="report missing/invalid model files and their sources"
     )
@@ -316,6 +382,8 @@ def main(argv: list[str] | None = None) -> int:
                        help="fail for models not downloaded yet (default: list them)")
 
     sub.add_parser("solve", help="native structural study: JSON on stdin, JSON on stdout")
+    sub.add_parser("laser", help="laser-cut engine of the AlmondLaserCut command: JSON lines on stdin and stdout")
+    sub.add_parser("print", help="3D-print engine of the AlmondPrint3D command: JSON lines on stdin and stdout")
     sub.add_parser("environment", help="environment workspace engine (rooms, constructions, studies): JSON on stdin, JSON on stdout")
     codes = sub.add_parser("design-codes", help="list and validate design code profiles")
     codes.add_argument("--json", action="store_true", help="machine-readable listing")
@@ -334,8 +402,11 @@ def main(argv: list[str] | None = None) -> int:
         "library": cmd_library,
         "audit-assets": cmd_audit_assets,
         "solve": cmd_solve,
+        "laser": cmd_laser,
+        "print": cmd_print,
         "environment": cmd_environment,
         "design-codes": cmd_design_codes,
+        **tool_handlers,
     }
     return handlers[args.command](args)
 

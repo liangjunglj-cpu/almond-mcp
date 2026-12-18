@@ -35,6 +35,11 @@ H_R_EXT = 4.5        # W/m2K  external radiative coefficient (5 x emissivity 0.9
 DT_SKY = 11.0        # K      mean air-to-sky temperature difference (ISO 13790 11.4.6)
 F_W = 0.9            # non-normal incidence correction on g (ISO 13790 11.4.2)
 
+# Reported with every thermal result; figures from tests/test_bestest.py, update them together.
+BENCHMARK_LIMIT = ("Against the BESTEST benchmark (sunny, unshaded test room) annual heating was in range, but cooling was "
+                   "above it by 8 % for a light and 77 % for a heavy building, and summer peak temperatures by 2-5 K. "
+                   "Use cooling and overheating figures to compare options, not to size plant.")
+
 MASS_CLASSES = {     # ISO 13790 Table 12: (A_m / A_f, C_m / A_f in J/m2K)
     "very_light": (2.5, 80_000.0), "light": (2.5, 110_000.0), "medium": (2.5, 165_000.0),
     "heavy": (3.0, 260_000.0), "very_heavy": (3.5, 370_000.0),
@@ -873,7 +878,7 @@ def solar_on_surfaces(zones: list[Zone], scene, weather, north_deg: float = 0.0,
     nrm = np.vstack([np.repeat(np.asarray(s.normal, dtype=float)[None], len(s.samples), axis=0) for s in surfs])
     owner = np.concatenate([np.full(len(s.samples), i) for i, s in enumerate(surfs)])
     tracer = Tracer(scene)
-    q = Quality(rays=1, bounces=0, patch_samples=2, ground_samples=12, cache_cell=0.5, mf=1)
+    q = Quality(rays=1, bounces=0, patch_samples=2, ground_samples=96, cache_cell=0.5, mf=1)
     rng = np.random.default_rng(0)
     p = skymod.patches(1)
     D = tracer.direct_coefficients(pts, nrm, p, q, rng).sum(axis=0).astype(np.float64)   # (n, P)

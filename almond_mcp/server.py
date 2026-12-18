@@ -1,16 +1,15 @@
 """
 MCP Server for Rhino AI Plugin (v1.4)
 
-Exposes tools for Claude to:
-  1. list_library          — discover available physics archetypes
-  2. get_logic_by_id       — retrieve parsed physics context for a specific archetype
-  3. execute_rhino_script  — send C# RhinoCommon code to the Rhino bridge
-  4. validate_structure    — run Karamba3D structural analysis on generated geometry
+The tools of the MCP server (the environmental ones are in environment_tools.py). Tools return facts,
+computations or Rhino actions; docs/tool-surface-audit.md says why each one exists. Names that were merged
+away are in old_tools.py: still callable, no longer listed.
 """
 import os
 import json
 import math
 import socket
+import sqlite3
 import struct
 import hashlib
 import re
@@ -20,11 +19,19 @@ import uuid
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import Annotated, Literal
 from fastmcp import FastMCP
 from fastmcp.resources import ResourceContent, ResourceResult
+from pydantic import Field
 from almond_mcp.ghx_parser import GHParser, validate_capsule_manifest
 from almond_mcp.retrieval_store import AlmondStore
-from almond_mcp import asset_passport, asset_loads, block_drawing, bridge_client, clean_blocks, conditioning, drawing_style, exchange, paths, drafting, native_structure, structure_study, design_codes, model_store, structural_references, parametric_library, scene_audit
+from almond_mcp.manufacture import laser_cut, print_3d
+from almond_mcp.tool_params import (
+    AddToRhino, AssetLoads, Connections, DefinitionId, DesignBasis, DesignCode, Fabrication, FixedSupports, FloorDead,
+    FloorLoad, GeneratedAssetId, Guids, LateralRestraint, LoadsScene, OutputDir, ReferenceId, ReferenceParameters,
+    ReplaceEarlier, SelfWeight, Stability, StructureEngine, StructureMaterial, StructureType, TotalLoad,
+    UlsCombination, UseClearances, listed, one_of)
+from almond_mcp import asset_passport, asset_loads, block_drawing, bridge_client, clean_blocks, conditioning, drawing_style, exchange, paths, drafting, native_structure, structure_study, design_codes, model_store, structural_references, parametric_library, scene_audit, scene_document, scene_edit
 
 # ── Constants ────────────────────────────────────────────────────────────────
 
@@ -51,15 +58,22 @@ print(f"Chestnut publish target: {CHESTNUT_URL}", file=sys.stderr)
 
 # ── MCP Server ───────────────────────────────────────────────────────────────
 
+# Looks things up: changes neither the Rhino document, the scene ledger, nor files the user keeps. Apps may
+# run these without asking, and compact mode and the command line sort tools by it (tool_catalogue.py).
+READ_ONLY = {"readOnlyHint": True, "openWorldHint": False}
+
 mcp = FastMCP("Almond", instructions=(
     "Almond combines Rhino modelling with a semantic asset library. "
-    "For furnishing: recommend_generated_assets, inspect get_generated_asset_passport "
-    "and preview resources, evaluate_generated_asset_fit, then place_generated_asset "
+    "For furnishing: search_generated_assets, or recommend_generated_assets for what fits a given space; "
+    "inspect get_generated_asset_passport (dimensions, loads, licence, sources) and preview resources; "
+    "evaluate_generated_asset_fit, then place_generated_asset "
     "(or place_clean_block for a native, Make2D-clean block when the asset is eligible). "
     "For drawings: get_asset_drawing for pilot views or generate_asset_drawing_views "
-    "for a library/custom static GLB. Inspect get_generation_sources and audit_asset_drawing. "
+    "for a library/custom static GLB; audit_asset_drawing checks them. "
     "search_detail_sources returns candidate directories, not verified construction details. "
     "Register placements in the scene ledger and validate_scene_layout. "
+    "To rearrange, add or remove furniture of a scene, do not script it: propose_scene_edit shows the result and any "
+    "new collisions first, commit_scene_edit then carries it out as one undo step. "
     "Use measured dimensions, not nominal prompt targets. Usage suggestions are "
     "heuristics and clearances are design allowances, not certified code compliance. "
     "For structure, start from a benchmarked reference: list_structural_references, "
@@ -170,7 +184,8 @@ class AssetLibraryIndexer:
 
         print(f"Indexed {len(self.assets)} {self.label} assets.", file=sys.stderr)
 
-    def public_record(self, asset: dict) -> dict:
+    @staticmethod
+    def public_record(asset: dict) -> dict:
         return {key: value for key, value in asset.items() if not key.startswith("_")}
 
     def get(self, asset_id: str) -> dict | None:
@@ -710,42 +725,27 @@ def _post_multipart(url: str, fields: dict[str, str], file_path: str) -> dict:
 
 # ── MCP Tools ────────────────────────────────────────────────────────────────
 
-@mcp.tool()
-def list_library() -> str:
+@mcp.tool(annotations=READ_ONLY)
+def get_grasshopper_example(
+    logic_id: Annotated[str, Field(description="File name without extension, e.g. catenary; empty lists them all")] = "",
+) -> str:
     """
-    Lists all available physics logic archetypes in the Grasshopper library.
-    Use this tool first to discover what logic IDs are available before
-    calling get_logic_by_id.
-
-    Returns:
-        JSON list of logic IDs available (e.g., ["catenary", "bending", "01_simplebeam"]).
+    Reads the user's own folder of Kangaroo2 and Karamba3D example definitions (RHINO_MCP_LIBRARY_DIR; none ship
+    with Almond). Without logic_id it lists the files; with one it returns the components, descriptions and
+    metadata found in that file. Reference only: nothing is opened or solved. For annotated lessons use
+    list_parametric_definitions; for definitions that can run, list_capsules.
     """
-    return json.dumps({
-        "library_dir": LIBRARY_DIR,
-        "total_entries": len(indexer.index),
-        "logic_ids": indexer.list_ids(),
-    })
-
-
-@mcp.tool()
-def get_logic_by_id(logic_id: str) -> str:
-    """
-    Retrieves parsed physics context for a specific Kangaroo2 or Karamba3D archetype.
-    Returns detected components, descriptions, and metadata extracted from the
-    Grasshopper binary file.
-
-    Args:
-        logic_id: The filename (without extension) of the Grasshopper file.
-                  Use list_library() first to see available IDs.
-                  Examples: catenary, bending, 01_simplebeam
-    Returns:
-        JSON string with detected physics components and context, or error.
-    """
-    query_id = logic_id.lower()
-    file_map = indexer.index.get(query_id)
+    if not logic_id.strip():
+        return json.dumps({
+            "library_dir": LIBRARY_DIR,
+            "total_entries": len(indexer.index),
+            "logic_ids": indexer.list_ids(),
+        })
+    file_map = indexer.index.get(logic_id.lower())
 
     if not file_map:
-        return json.dumps({"error": f"Logic '{logic_id}' not found. Use list_library() to see available IDs."})
+        return json.dumps({"error": f"Logic '{logic_id}' not found. "
+                                    "Call get_grasshopper_example without an id to see the available ones."})
 
     # Prioritize GHX > GH > JSON-only
     target_file = file_map.get('ghx') or file_map.get('gh')
@@ -769,51 +769,34 @@ def get_logic_by_id(logic_id: str) -> str:
         return json.dumps({"error": f"Failed to parse '{target_file}': {str(e)}"})
 
 
+# Two libraries with the same record format and the same placement: 3D entourage with line art, and 2D diagrams.
+DRAWING_LIBRARIES = {"drawing": "drawing_assets", "diagram": "diagram_assets"}
 
 
-
-
-
-
-@mcp.tool()
-def list_drawing_assets(
-    category: str = "",
-    limit: int = 20,
-    offset: int = 0,
-) -> str:
-    """
-    Lists representation-only entourage and graphic proxy assets.
-
-    Drawing assets are representation elements and do
-    not participate in room collision checks unless explicitly registered.
-    """
-    page = retrieval_store.search_assets(
-        library_id="drawing_assets",
-        category=category,
-        limit=limit,
-        offset=offset,
-    )
-    return json.dumps({
-        "library_id": "drawing_assets",
-        "purpose": "architectural representation and entourage",
-        **page,
-    })
-
-
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def search_drawing_assets(
-    query: str = "",
-    category: str = "",
-    max_width_mm: float = 0,
-    max_depth_mm: float = 0,
-    max_height_mm: float = 0,
-    limit: int = 10,
-    offset: int = 0,
+    query: Annotated[str, Field(description="Words to look for; empty lists everything")] = "",
+    category: Annotated[str, Field(description="e.g. human_figure, tree, vegetation, vehicle, planter, texture")] = "",
+    max_width_mm: Annotated[float, Field(description="0 = any")] = 0,
+    max_depth_mm: Annotated[float, Field(description="0 = any")] = 0,
+    max_height_mm: Annotated[float, Field(description="0 = any")] = 0,
+    limit: Annotated[int, Field(description="At most 50")] = 10,
+    offset: Annotated[int, Field(description="Skip this many, for the next page")] = 0,
+    library: Annotated[str, Field(description="drawing (3D entourage and line art), diagram (2D SVG, DWG, DXF) "
+                                              "or empty for both")] = "",
 ) -> str:
-    """Searches only the controlled architectural drawing-asset library."""
+    """
+    Finds entourage and line art for drawings: scale figures, trees, cars, planters, textures and 2D diagram
+    symbols. These are community files each user downloads, so check "available" before placing one with
+    place_drawing_asset. For furniture, and for people, trees and vehicles that need no separate download, use
+    search_generated_assets.
+    """
+    key = library.strip().lower().removesuffix("_assets")
+    if key and key not in DRAWING_LIBRARIES:
+        return json.dumps({"status": "error", "message": "library must be drawing, diagram or empty."})
     return json.dumps(retrieval_store.search_assets(
         query=query,
-        library_id="drawing_assets",
+        library_id=DRAWING_LIBRARIES[key] if key else tuple(DRAWING_LIBRARIES.values()),
         category=category,
         max_width_mm=max_width_mm,
         max_depth_mm=max_depth_mm,
@@ -823,60 +806,52 @@ def search_drawing_assets(
     ))
 
 
-@mcp.tool()
-def get_drawing_asset(asset_id: str) -> str:
-    """Returns one drawing asset's provenance, scale guidance, and availability."""
-    asset = retrieval_store.get_asset(asset_id, library_id="drawing_assets")
+def _drawing_asset(asset_id: str, library: str = "") -> dict | None:
+    """One drawing or diagram asset. Some ids are in both libraries: the one whose file is here wins."""
+    indexers = {"drawing": drawing_asset_indexer, "diagram": diagram_asset_indexer}
+    found = [asset for name, index in indexers.items()
+             if library in ("", name) and (asset := index.get(asset_id))]
+    return next((a for a in found if a.get("file_available")), found[0] if found else None)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def get_drawing_asset(
+    asset_id: Annotated[str, Field(description="From search_drawing_assets")],
+) -> str:
+    """One drawing or diagram asset in full: provenance, dimensions, scale guidance, and whether its file is here."""
+    asset = _drawing_asset(asset_id)
     if not asset:
         return json.dumps({
             "status": "error",
             "message": f"Unknown drawing asset_id: {asset_id}",
         })
-    return json.dumps({"status": "success", "asset": asset})
+    return json.dumps({"status": "success", "asset": AssetLibraryIndexer.public_record(asset)})
 
 
-@mcp.tool()
-def list_generated_assets(
-    category: str = "",
-    limit: int = 20,
-    offset: int = 0,
+def _drawn_asset_ids() -> set[str]:
+    """Models with a bundled drawing package (get_asset_drawing)."""
+    path = Path(DRAFTING_LIBRARY_DIR) / "manifest.json"
+    if not path.is_file():
+        return set()
+    return {a["asset_id"] for a in json.loads(path.read_text(encoding="utf-8")).get("assets", [])}
+
+
+@mcp.tool(annotations=READ_ONLY)
+def search_generated_assets(
+    query: Annotated[str, Field(description="Words to look for; empty lists everything")] = "",
+    category: Annotated[str, Field(description="e.g. seating, table, bed, storage, vegetation, human_figure")] = "",
+    max_width_mm: Annotated[float, Field(description="0 = any")] = 0,
+    max_depth_mm: Annotated[float, Field(description="0 = any")] = 0,
+    max_height_mm: Annotated[float, Field(description="0 = any")] = 0,
+    limit: Annotated[int, Field(description="At most 50")] = 10,
+    offset: Annotated[int, Field(description="Skip this many, for the next page")] = 0,
 ) -> str:
     """
-    Lists the redistributable generated asset library: 3D entourage (people,
-    trees, vehicles), site furniture, columns, balustrades,
-    sanitary/kitchen fixtures, and unbranded
-    furniture placeholders. Every asset is a GLB normalised to real-world
-    millimetres with a measured spatial contract and an Almond material_id,
-    so placement, collision checks and material restore work without any
-    third-party download. Place with place_generated_asset.
+    Looks up library models by words, category or size, or lists them all. Covers furniture, kitchen and sanitary
+    fixtures, lighting, site furniture, columns, people, trees and vehicles. Sizes are measured, in mm. Place one
+    with place_generated_asset or place_clean_block. For what fits a given space, use recommend_generated_assets.
     """
     page = retrieval_store.search_assets(
-        library_id="generated_assets",
-        category=category,
-        limit=limit,
-        offset=offset,
-    )
-    return json.dumps({
-        "library_id": "generated_assets",
-        "purpose": "redistributable generated entourage, components and fixtures",
-        "license": "CC-BY-4.0",
-        **page,
-    })
-
-
-@mcp.tool()
-def search_generated_assets(
-    query: str = "",
-    category: str = "",
-    max_width_mm: float = 0,
-    max_depth_mm: float = 0,
-    max_height_mm: float = 0,
-    limit: int = 10,
-    offset: int = 0,
-) -> str:
-    """Searches only the generated asset library (FTS over product, variant,
-    category and tags; dimension filters use the measured GLB bounds)."""
-    return json.dumps(retrieval_store.search_assets(
         query=query,
         library_id="generated_assets",
         category=category,
@@ -885,20 +860,32 @@ def search_generated_assets(
         max_height_mm=max_height_mm,
         limit=limit,
         offset=offset,
-    ))
+    )
+    drawn = _drawn_asset_ids()
+    for card in page["assets"]:
+        card["drawing_ready"] = card["asset_id"] in drawn
+    return json.dumps({"library_id": "generated_assets", "license": "CC-BY-4.0", **page})
 
 
 @mcp.tool(annotations={"readOnlyHint": True, "openWorldHint": False})
 def recommend_generated_assets(
-    query: str = "", category: str = "", room_type: str = "",
-    width_mm: float = 0, depth_mm: float = 0, height_mm: float = 0,
-    max_triangles: int = 0, include_clearances: bool = True, limit: int = 5,
+    query: Annotated[str, Field(description="Words for the item, e.g. bench oak; any one that matches counts.")] = "",
+    category: Annotated[str, Field(description="Exact category, e.g. seating, table, storage; empty: all.")] = "",
+    room_type: Annotated[str, one_of(
+        "Keep models suited to this room, inferred from their labels; default: any.",
+        "living_room", "dining_room", "kitchen", "bedroom", "bathroom", "office", "interior", "landscape", "streetscape",
+        "architecture")] = "",
+    width_mm: Annotated[float, Field(ge=0, description="Free rectangle's width; give depth_mm too, or neither.")] = 0,
+    depth_mm: Annotated[float, Field(ge=0, description="Free rectangle's depth.")] = 0,
+    height_mm: Annotated[float, Field(ge=0, description="Free height; 0: no limit.")] = 0,
+    max_triangles: Annotated[int, Field(ge=0, description="Leave out heavier meshes; 0: no limit.")] = 0,
+    include_clearances: UseClearances = True,
+    limit: Annotated[int, Field(ge=1, le=20, description="Most models to return.")] = 5,
 ) -> dict:
-    """Shortlist available models with explicit reasons, quality notes and fit
-    options. Query matches product/variant/tags; room_type is an inferred usage
-    filter (e.g. living_room, dining_room, office, bathroom, landscape).
-    Supply width AND depth for rectangular fit at 0/90 degrees; height 0 is
-    unbounded. Authored clearances count by default. No Rhino connection needed.
+    """Shortlist library models that fit a given space. Returns the evidence: measured dimensions,
+    the space needed with clearances at 0 and 90 degrees, what matched, quality warnings. A
+    heuristic starting point, not a design decision. To look a model up or browse, use
+    search_generated_assets. No Rhino connection needed.
     """
     try:
         return asset_passport.recommend(
@@ -909,9 +896,14 @@ def recommend_generated_assets(
 
 
 @mcp.tool(annotations={"readOnlyHint": True, "openWorldHint": False})
-def get_generated_asset_passport(asset_id: str) -> dict:
-    """Read portable asset metadata: measured vs nominal dimensions, provenance,
-    materials, spatial contract, usage suggestions, quality limits and rights."""
+def get_generated_asset_passport(
+    asset_id: Annotated[str, Field(description="From search_generated_assets, e.g. gen-park-bench-1")],
+    include_sources: Annotated[bool, Field(description="Add how the model was made: recorded provider and task IDs, "
+                                                       "prompt, transformations, evidence gaps")] = False,
+) -> dict:
+    """One library model in full, with its measured size, clearances, loads and licence. Also nominal
+    dimensions, spatial contract, materials, provenance, quality limits and suggested rooms
+    (heuristic). The sources are Almond's local record, not a check with the provider."""
     asset = generated_asset_indexer.get(asset_id)
     if not asset:
         return {"status": "error", "message": f"Unknown generated asset_id: {asset_id}"}
@@ -928,13 +920,23 @@ def get_generated_asset_passport(asset_id: str) -> dict:
             out["structural_loads"] = {**entry, "basis": table.basis}
     except Exception:
         pass
+    if include_sources:
+        found = _generation_sources(asset_id)
+        if found["status"] == "success":
+            out["sources"] = found["record"]
+        else:
+            out["sources_error"] = found["message"]
     return out
 
 
 @mcp.tool(annotations={"readOnlyHint": True, "openWorldHint": False})
 def evaluate_generated_asset_fit(
-    asset_id: str, width_mm: float, depth_mm: float, height_mm: float = 0,
-    rotation_degrees: float = 0, include_clearances: bool = True,
+    asset_id: GeneratedAssetId,
+    width_mm: Annotated[float, Field(gt=0, description="Width of the rectangle to fit it in.")],
+    depth_mm: Annotated[float, Field(gt=0, description="Depth of the rectangle.")],
+    height_mm: Annotated[float, Field(ge=0, description="Free height; 0: not checked.")] = 0,
+    rotation_degrees: Annotated[float, Field(description="Rotation about the vertical.")] = 0,
+    include_clearances: UseClearances = True,
 ) -> dict:
     """Check one model's rotated clearance envelope against a rectangle in mm.
     This is a preflight size check, not obstacle detection or code certification.
@@ -950,7 +952,9 @@ def evaluate_generated_asset_fit(
 
 
 @mcp.tool(annotations={"readOnlyHint": True, "openWorldHint": False})
-def search_detail_sources(query: str = "") -> dict:
+def search_detail_sources(
+    query: Annotated[str, Field(description="Words such as timber wall or dwg; any match counts, empty lists all.")] = "",
+) -> dict:
     """Search six curated free architectural source directories offline.
     Returns links, formats and rights notes; no external content is fetched.
     Results are research candidates, not attributed inputs or certified details.
@@ -973,11 +977,9 @@ def _generated_model_path(asset: dict) -> Path:
     return model_store.ensure_generated_files(asset, GENERATED_LIBRARY_DIR)["model"]
 
 
-@mcp.tool(annotations={"readOnlyHint": True, "openWorldHint": False})
-def get_generation_sources(asset_id: str) -> dict:
-    """Get original recorded provider/task IDs, prompt, transformations and evidence gaps.
-    Includes Higgsfield image job IDs where recorded before the Meshy stage.
-    This is local evidence, not an independent provider/account verification."""
+def _generation_sources(asset_id: str) -> dict:
+    """Recorded provider/task IDs, prompt, transformations and evidence gaps (Higgsfield image job IDs
+    where recorded before the Meshy stage). Local evidence, not a provider/account verification."""
     path = Path(GENERATED_LIBRARY_DIR)/"source-register.json"
     if not path.exists():
         return {"status": "error", "message": "Source register missing; update the asset pack"}
@@ -992,7 +994,7 @@ def get_generation_sources(asset_id: str) -> dict:
 
 
 @mcp.tool(annotations={"readOnlyHint": True, "openWorldHint": False})
-def get_asset_drawing(asset_id: str) -> dict:
+def get_asset_drawing(asset_id: GeneratedAssetId) -> dict:
     """Retrieve a bundled pilot drawing package: mm DXF, scaled SVG, A3 SVG sheets and provenance.
     Ten models have precomputed views; use generate_asset_drawing_views for others."""
     root = Path(DRAFTING_LIBRARY_DIR)
@@ -1008,19 +1010,22 @@ def get_asset_drawing(asset_id: str) -> dict:
 
 
 @mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False})
-def generate_asset_drawing_views(asset_id: str = "", source_glb: str = "",
-                                 input_units: str = "", up_axis: str = "y",
-                                 scales: list[int] | None = None,
-                                 source_references: list[dict] | None = None) -> dict:
+def generate_asset_drawing_views(
+    asset_id: Annotated[str, Field(description="Library model to draw; leave source_glb empty.")] = "",
+    source_glb: Annotated[str, Field(description=(
+        "Or: absolute path of your own .glb, static and uncompressed, up to 100 MB and 250,000 triangles."))] = "",
+    input_units: Annotated[str, one_of("source_glb: its units, required; there is no default.", "mm", "m")] = "",
+    up_axis: Annotated[str, one_of("source_glb: the axis that points up.", "y", "z")] = "y",
+    scales: Annotated[list[int] | None, Field(description=(
+        "Scales 1:N of the SVGs: 1 to 4 different whole numbers from 5 to 1000; default: [50, 100]."))] = None,
+    source_references: Annotated[list[dict] | None, Field(description=(
+        "Up to 30 references for this drawing, never inputs of the model: {source_id, title, url, publisher, locator, "
+        "accessed_on (YYYY-MM-DD), relationship, used_for, terms_url}. relationship: background_reading, "
+        "dimensional_reference, assembly_reference or post_generation_reference."))] = None,
+) -> dict:
     """Generate plan/front/right mesh silhouettes with source metadata, full-size DXF,
     scaled SVG and A3 SVG sheets where they fit. Writes a NEW local drawing-runs folder.
-    Choose a library asset_id OR an absolute custom source_glb path. Custom files
-    REQUIRE input_units mm or m; up_axis y or z. Scales default to [50,100].
-    Supports static, uncompressed triangle GLBs only (max 100 MB/250k triangles).
-    No hidden lines, inferred construction or product-front recognition.
-    Optional item-level source_references require source_id/title/url/publisher/
-    locator/accessed_on/relationship/used_for/terms_url. They describe references
-    attached to this drawing, never retroactive generation inputs."""
+    No hidden lines, inferred construction or product-front recognition."""
     try:
         if bool(asset_id) == bool(source_glb):
             raise ValueError("Choose exactly one asset_id or source_glb")
@@ -1032,7 +1037,7 @@ def generate_asset_drawing_views(asset_id: str = "", source_glb: str = "",
             model = _generated_model_path(asset)
             if drafting.sha(model.read_bytes()) != asset["sha256"]:
                 raise ValueError("Source model checksum differs from catalogue")
-            record_result = get_generation_sources(asset_id)
+            record_result = _generation_sources(asset_id)
             if record_result["status"] != "success":
                 raise ValueError(record_result["message"])
             source_record = record_result["record"]
@@ -1055,9 +1060,12 @@ def generate_asset_drawing_views(asset_id: str = "", source_glb: str = "",
 
 
 @mcp.tool(annotations={"readOnlyHint": True, "openWorldHint": False})
-def audit_asset_drawing(package_dir: str, source_glb: str = "") -> dict:
-    """Check exported files and whether source geometry changed. Custom packages
-    need the current source_glb to check staleness; library assets resolve automatically."""
+def audit_asset_drawing(
+    package_dir: Annotated[str, Field(description="Absolute path of the package folder to check.")],
+    source_glb: Annotated[str, Field(description=(
+        "Custom package: absolute path of its .glb as it is now; without it the geometry is not_checked."))] = "",
+) -> dict:
+    """Check a drawing package's exported files and whether its source geometry has changed since."""
     try:
         package = Path(package_dir)
         if not package.is_absolute():
@@ -1077,7 +1085,7 @@ def audit_asset_drawing(package_dir: str, source_glb: str = "") -> dict:
 
 @mcp.resource("almond://generated/{asset_id}/sources", mime_type="application/json")
 def generation_sources_resource(asset_id: str) -> ResourceResult:
-    return ResourceResult([ResourceContent(get_generation_sources(asset_id), mime_type="application/json")])
+    return ResourceResult([ResourceContent(_generation_sources(asset_id), mime_type="application/json")])
 
 
 @mcp.resource("almond://generated/{asset_id}/drawing/{view}/{scale}", mime_type="image/svg+xml")
@@ -1123,19 +1131,6 @@ def generated_preview_resource(asset_id: str) -> ResourceResult:
     return ResourceResult([ResourceContent(preview.read_bytes(), mime_type="image/png")])
 
 
-@mcp.tool()
-def get_generated_asset(asset_id: str) -> str:
-    """Returns one generated asset's measured dimensions, spatial contract,
-    material, generation provenance (Meshy task ids, prompt) and availability."""
-    asset = retrieval_store.get_asset(asset_id, library_id="generated_assets")
-    if not asset:
-        return json.dumps({
-            "status": "error",
-            "message": f"Unknown generated asset_id: {asset_id}",
-        })
-    return json.dumps({"status": "success", "asset": asset})
-
-
 # ── Structural reference library ──────────────────────────────────────────────
 
 def _reference_error(message: str) -> dict:
@@ -1149,17 +1144,20 @@ def _reference_guard():
 
 
 @mcp.tool(annotations={"readOnlyHint": True, "openWorldHint": False})
-def list_structural_references(query: str = "", family: str = "", limit: int = 20) -> dict:
+def list_structural_references(
+    query: Annotated[str, Field(description=(
+        "Words in titles, summaries and teaching notes, e.g. buckling; any match counts, empty: all."))] = "",
+    family: Annotated[str, one_of("Kind of structure; default: all.",
+                                  "frame", "tower", "truss", "hall", "roof", "arch", "cantilever")] = "",
+    limit: Annotated[int, Field(description="Most references to list.")] = 20,
+) -> dict:
     """List Almond's structural reference library: twelve benchmarked building typologies
-    (moment frame, braced tower, Pratt truss, gable portal, portal-frame warehouse,
-    double-layer space grid, parabolic arch, L-shaped cantilever, cantilever canopy,
-    diagrid tower, Vierendeel girder, a frame on six support types) as parametric line
-    models with their benchmark loads. They are the models the native solver is verified
+    as parametric line models with their benchmark loads. Moment frame, braced tower, Pratt
+    truss, gable portal, portal-frame warehouse, double-layer space grid, parabolic arch,
+    L-shaped cantilever, cantilever canopy, diagrid tower, Vierendeel girder and a frame on
+    six support types. They are the models the native solver is verified
     against (closed forms and OpenSees), so a reference run shows what a correct
-    validate_structure result looks like for that typology. query matches titles,
-    summaries, what each exercises and the teaching notes (e.g. "truss", "buckling",
-    "cantilever"); family is frame, tower, truss, hall, roof, arch or cantilever.
-    No Rhino needed."""
+    validate_structure result looks like for that typology. No Rhino needed."""
     err = _reference_guard()
     if err:
         return err
@@ -1168,8 +1166,8 @@ def list_structural_references(query: str = "", family: str = "", limit: int = 2
 
 
 @mcp.tool(annotations={"readOnlyHint": True, "openWorldHint": False})
-def get_structural_reference(reference_id: str, parameters: dict | None = None) -> dict:
-    """One reference in full: what it models and exercises, its parameters with ranges and
+def get_structural_reference(reference_id: ReferenceId, parameters: ReferenceParameters = None) -> dict:
+    """One structural reference in full. Returns what it models and exercises, its parameters with ranges and
     defaults, sections, the default study (material, supports, self weight, connections,
     deflection span), how it was verified (closed form, OpenSees), related Karamba
     capsules and parametric definitions, teaching notes, and the model it builds at the
@@ -1206,40 +1204,39 @@ def get_structural_reference(reference_id: str, parameters: dict | None = None) 
 
 @mcp.tool(annotations={"readOnlyHint": True, "openWorldHint": False})
 def analyze_structural_reference(
-    reference_id: str,
-    parameters: dict | None = None,
-    material: str | None = None,
-    fixed_supports: bool | None = None,
-    self_weight: bool | None = None,
-    connections: str | None = None,
-    stability: str | None = None,
-    span_m: float | None = None,
-    load_kn: float = 0.0,
-    floor_load_kn_m2: float = 0.0,
-    floor_dead_kn_m2: float = 0.0,
-    design_basis: str = "en1990",
-    uls_combination: str | None = None,
-    design_code: str = "eurocode",
-    detail: bool = False,
-    fabrication: str = "cold_formed",
+    reference_id: ReferenceId,
+    parameters: ReferenceParameters = None,
+    material: Annotated[listed("Steel", "S355", "Concrete", "Wood", "Aluminium") | None, Field(
+        description="Material of all members; default: the reference's study.")] = None,
+    fixed_supports: Annotated[bool | None, Field(description=(
+        "true: fixed, false: pinned; default: the study's. No effect on references with typed supports."))] = None,
+    self_weight: Annotated[bool | None, Field(description="Include the members' own weight; default: the study's.")] = None,
+    connections: Annotated[listed("rigid", "simple") | None, Field(
+        description="Joints, as in validate_structure; default: the study's.")] = None,
+    stability: Annotated[listed("auto", "off") | None, Field(
+        description="Stability check, as in validate_structure; default: the study's.")] = None,
+    span_m: Annotated[float | None, Field(description="Span for the deflection limit, m; default: the study's.")] = None,
+    load_kn: Annotated[float, Field(description=(
+        "Extra variable load, kN, 0 or more, shared by the free nodes, on top of the reference's own loads."))] = 0.0,
+    floor_load_kn_m2: Annotated[float, Field(description=(
+        "Extra imposed floor load, kN/m2, on every bay enclosed by beams."))] = 0.0,
+    floor_dead_kn_m2: Annotated[float, Field(description="Extra floor build-up, kN/m2, on the same bays.")] = 0.0,
+    design_basis: DesignBasis = "en1990",
+    uls_combination: UlsCombination = None,
+    design_code: DesignCode = "eurocode",
+    detail: Annotated[bool, Field(description="Add a table of members and support reactions.")] = False,
+    fabrication: Fabrication = "cold_formed",
 ) -> dict:
-    """Solve a structural reference with Almond's native engine, exactly as validate_structure
-    does for Rhino geometry, but from the reference's own model: no Rhino session needed.
+    """Solve a structural reference with Almond's native engine; no Rhino session needed.
+    It runs exactly as validate_structure does for Rhino geometry, but from the reference's own model.
     The result has validate_structure's shape (verdict, deflection against the limit,
-    utilization, stability with alpha_cr, combinations, warnings, assumptions; members and
-    supports with detail=True) plus "reference": the parameters used, counts, the loads
-    applied (the benchmark's G and Q loads; wind dropped), the support types, conversion
-    notes and "checks", which compare the run with the benchmark frame and, for the Pratt
-    truss, portal, arch and L-bracket, with the textbook closed form (method of joints,
-    virtual work, the force method, funicular statics). A reference may fail honestly (the
-    canopy and diagrid are sizing exercises; the arch goes unstable above about 12 kN/m).
-
-    parameters: a subset of the reference's parameters (see get_structural_reference), e.g.
-    {"storeys": 3, "bay": 7.5}. The other arguments override the reference's default study
-    and mean what they mean on validate_structure; None keeps the study value. load_kn adds
-    an extra variable load shared over the free nodes on top of the reference loads (default
-    0); floor loads apply to frames with floor bays. Typed supports (planar references,
-    mixed-supports) ignore fixed_supports."""
+    utilization, stability with alpha_cr, combinations, warnings, assumptions) plus
+    "reference": the parameters used, counts, the loads applied (the benchmark's G and Q
+    loads; wind dropped), the support types, conversion notes and "checks", which compare
+    the run with the benchmark frame and, for the Pratt truss, portal, arch and L-bracket,
+    with the textbook closed form (method of joints, virtual work, the force method,
+    funicular statics). A reference may fail honestly: the warehouse, canopy and diagrid
+    do at their defaults, as sizing exercises."""
     err = _reference_guard()
     if err:
         return err
@@ -1258,26 +1255,23 @@ def analyze_structural_reference(
 
 @mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False})
 def place_structural_reference(
-    reference_id: str,
-    parameters: dict | None = None,
-    x_mm: float = 0.0,
-    y_mm: float = 0.0,
-    z_mm: float = 0.0,
-    layer: str = "",
-    lateral_restraints: bool = False,
+    reference_id: ReferenceId,
+    parameters: ReferenceParameters = None,
+    x_mm: Annotated[float, Field(description="World X of the reference's origin.")] = 0.0,
+    y_mm: Annotated[float, Field(description="World Y of the origin.")] = 0.0,
+    z_mm: Annotated[float, Field(description="World Z of the origin.")] = 0.0,
+    layer: Annotated[str, Field(description="Top-level layer, no ::; default: Almond Reference <id>.")] = "",
+    lateral_restraints: Annotated[bool, Field(description=(
+        "Planar references (Pratt truss, portal, arch, Vierendeel): also place the points that hold them sideways. "
+        "Needs almondbridge 0.8.0; an older one makes every point a full support."))] = False,
 ) -> dict:
-    """Draw a structural reference in Rhino (through the bridge): one line per member with
-    almond:section (and almond:release for bars and pinned ends) user text, one point per
-    support with almond:support user text, on its own layer, in the document's units, with
-    the reference origin at (x_mm, y_mm, z_mm). Returns the GUIDs (members first, in the
-    reference's member order, then supports) and rhino.validate_structure, the nearest
-    validate_structure arguments: the bridge exports geometry, sections, releases and
-    support points but not loads, so the reference's variable loads become one load_kn.
-    The bridge (almondbridge 0.8.0 and later) reads almond:support on the support points, so
-    validate_structure applies each point's own type. lateral_restraints=True also places the
-    lateral-y restraint points of a planar reference (Pratt truss, portal, arch, Vierendeel);
-    leave it False for an older bridge, which ignores almond:support and would make every point
-    a full support."""
+    """Draw a structural reference in Rhino: one line per member and one point per support, on its
+    own layer, in the document's units. Sections, releases and support types are user text
+    on the objects (almond:section, almond:release, almond:support), which validate_structure
+    reads (support types from almondbridge 0.8.0).
+    Returns the GUIDs (members first, in the reference's member order, then supports) and
+    rhino.validate_structure, the nearest validate_structure arguments: the bridge does not
+    export loads, so the reference's variable loads become one load_kn."""
     err = _reference_guard()
     if err:
         return err
@@ -1337,21 +1331,26 @@ def _parametric_error(message: str) -> dict:
 
 
 @mcp.tool(annotations={"readOnlyHint": True, "openWorldHint": False})
-def list_parametric_definitions(query: str = "", category: str = "", level: str = "", limit: int = 20) -> dict:
-    """List the annotated parametric teaching library: openly licensed architectural
-    Grasshopper definitions (facades, structure, massing, site, landscape) reorganised
+def list_parametric_definitions(
+    query: Annotated[str, Field(description=(
+        "Words in titles, summaries, steps and concepts, e.g. attractor, Isotrim; empty: all."))] = "",
+    category: Annotated[str, one_of("Subject; default: all.", "facade", "structure", "massing", "site", "landscape")] = "",
+    level: Annotated[str, one_of("Difficulty; default: all.", "beginner", "intermediate", "advanced")] = "",
+    limit: Annotated[int, Field(description="Most definitions to list.")] = 20,
+) -> dict:
+    """List the annotated parametric teaching library of Grasshopper definitions. They are openly
+    licensed architectural definitions (facades, structure, massing, site, landscape) reorganised
     for learning. Each canvas reads left to right: README, green INPUTS with named
     sliders, numbered explained steps, blue RESULT to bake. Upstream logic is unchanged.
-    query matches titles, summaries, steps and concepts (e.g. "attractor", "loft",
-    "Isotrim"); level is beginner, intermediate or advanced. No Rhino needed."""
+    No Rhino needed."""
     if not parametric_index.available:
         return _parametric_error(f"Parametric library not found in {PARAMETRIC_LIBRARY_DIR}")
     return {"status": "success", "library_dir": PARAMETRIC_LIBRARY_DIR, **parametric_index.search(query, category, level, limit)}
 
 
 @mcp.tool(annotations={"readOnlyHint": True, "openWorldHint": False})
-def get_parametric_definition(definition_id: str) -> dict:
-    """Get one teaching definition: what it models, numbered how-to-use steps, the
+def get_parametric_definition(definition_id: DefinitionId) -> dict:
+    """Get one teaching definition as a lesson. Returns what it models, numbered how-to-use steps, the
     concepts it teaches, each canvas step with its explanation, inputs, plugin and
     script notes, the local .ghx path (integrity-checked against the source register),
     the upstream author, commit and licence. Use the steps to walk a learner through
@@ -1365,7 +1364,7 @@ def get_parametric_definition(definition_id: str) -> dict:
 
 
 @mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False})
-def open_parametric_definition(definition_id: str) -> dict:
+def open_parametric_definition(definition_id: DefinitionId) -> dict:
     """Open a teaching definition in Rhino's Grasshopper editor through the bridge
     (Rhino 8 with almondbridge running). Only library files that match the source
     register can be opened. Opening solves the definition and adds its preview to
@@ -1413,24 +1412,23 @@ def parametric_lesson_resource(definition_id: str) -> ResourceResult:
     return ResourceResult([ResourceContent(get_parametric_definition(definition_id), mime_type="application/json")])
 
 
-@mcp.tool()
-def list_drawing_recipes() -> str:
-    """Lists compact audited layer, lineweight, projection, and export recipes."""
-    recipes = []
-    for recipe_id, recipe in sorted(drawing_recipe_indexer.recipes.items()):
-        recipes.append({
-            "recipe_id": recipe_id,
-            "name": recipe.get("name"),
-            "description": recipe.get("description"),
-            "projection": recipe.get("projection", {}).get("type"),
-            "recommended_scales": recipe.get("recommended_scales", []),
-        })
-    return json.dumps({"total": len(recipes), "recipes": recipes})
-
-
-@mcp.tool()
-def get_drawing_recipe(recipe_id: str) -> str:
-    """Returns one complete audited drawing recipe."""
+@mcp.tool(annotations=READ_ONLY)
+def get_drawing_recipe(
+    recipe_id: Annotated[str, Field(description="e.g. light_section_v1; empty lists the recipes")] = "",
+) -> str:
+    """Lists the drawing recipes that apply_drawing_style can set up, or returns one in full. One recipe holds its
+    layers, lineweights, projection, style rules and export settings."""
+    if not recipe_id.strip():
+        recipes = []
+        for known_id, recipe in sorted(drawing_recipe_indexer.recipes.items()):
+            recipes.append({
+                "recipe_id": known_id,
+                "name": recipe.get("name"),
+                "description": recipe.get("description"),
+                "projection": recipe.get("projection", {}).get("type"),
+                "recommended_scales": recipe.get("recommended_scales", []),
+            })
+        return json.dumps({"total": len(recipes), "recipes": recipes})
     recipe = drawing_recipe_indexer.get(recipe_id)
     if not recipe:
         return json.dumps({
@@ -1443,7 +1441,7 @@ def get_drawing_recipe(recipe_id: str) -> str:
     })
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def get_retrieval_status() -> str:
     """Returns compact diagnostics for the local structured retrieval system."""
     return json.dumps({
@@ -1459,11 +1457,14 @@ def get_retrieval_status() -> str:
 
 
 @mcp.tool()
-def create_design_scene(name: str, units: str = "mm") -> str:
+def create_design_scene(
+    name: Annotated[str, Field(description="Name of the house, apartment or layout.")],
+    units: Annotated[str, Field(description="Units the project is discussed in: mm, cm, m, in or ft. Tools always take mm.")] = "mm",
+) -> str:
     """
-    Creates a persistent scene handle for a house or interior generation.
-    Scene metadata remains local and is retrieved by ID instead of being
-    repeated in the model context.
+    Creates a scene: a lasting handle for the rooms and furniture of one
+    layout. The first room or placement saves it in the open Rhino document, so
+    the scene travels with the .3dm (sync_scene reads it back).
     """
     try:
         return json.dumps({
@@ -1474,27 +1475,45 @@ def create_design_scene(name: str, units: str = "mm") -> str:
         return json.dumps({"status": "error", "message": str(exc)})
 
 
-@mcp.tool()
-def get_design_scene(scene_id: str) -> str:
-    """Returns a token-efficient scene summary by stable handle."""
+@mcp.tool(annotations=READ_ONLY)
+def get_design_scene(
+    scene_id: Annotated[str, Field(description="Scene handle from create_design_scene or sync_scene.")],
+    list_items: Annotated[bool, Field(description="Also list the rooms and every item: id, asset, pose, room and lock.")] = False,
+) -> str:
+    """
+    Returns a short scene summary: name, number of rooms and instances, and the document it was last read from.
+    With list_items, also what is in it, as it stands in the open document when that is the scene's, else as last
+    recorded ("listed_from").
+    """
     scene = retrieval_store.get_scene(scene_id)
     if not scene:
         return json.dumps({"status": "error", "message": f"Unknown scene_id: {scene_id}"})
-    return json.dumps({"status": "success", "scene": scene})
+    result = {"status": "success", "scene": scene}
+    if list_items:
+        state = retrieval_store.scene_state(scene_id)
+        plan, reason = _scene_as_drawn(state)
+        layout = plan["layout"] if plan else state
+        result.update(
+            listed_from="open_document" if plan else "ledger_only", **({} if plan else {"reason": reason}),
+            rooms=[{k: room[k] for k in ("room_id", "name", "bounds_mm")} for room in layout["rooms"].values()],
+            items=[{"instance_id": i, "asset_id": row["asset_id"], **row["pose"], "room_id": row["room_id"],
+                    "locked": row["locked"], **({} if row["guids"] else {"planned": True})}
+                   for i, row in layout["instances"].items()])
+    return json.dumps(result)
 
 
 @mcp.tool()
 def upsert_design_room(
-    scene_id: str,
-    name: str,
-    bounds_mm: list[float],
-    room_id: str = "",
+    scene_id: Annotated[str, Field(description="Scene handle.")],
+    name: Annotated[str, Field(description="Room name, unique in the scene.")],
+    bounds_mm: Annotated[list[float], Field(description="[min_x, min_y, min_z, max_x, max_y, max_z] in world millimetres.")],
+    room_id: Annotated[str, Field(description="Room to change. Empty: the room with this name, or a new one.")] = "",
 ) -> str:
     """
-    Creates or updates a room in the local scene ledger.
-    bounds_mm is [min_x, min_y, min_z, max_x, max_y, max_z]. When room_id is
-    omitted, an existing room with the same name in the scene is updated
-    instead of creating a duplicate.
+    Creates or updates a room of the scene, as a box, in the ledger and in the
+    open Rhino document. A room drawn in Rhino and marked with define_room needs
+    no call: sync_scene and validate_scene_layout read it, and its geometry sets
+    the bounds of a scene room with the same name.
     """
     try:
         result = retrieval_store.upsert_room(
@@ -1503,6 +1522,11 @@ def upsert_design_room(
             bounds_mm=bounds_mm,
             room_id=room_id,
         )
+        state = retrieval_store.scene_state(scene_id)
+        room_id = result["room_id"]
+        result["document"] = _save_to_document(
+            scene_id, {**scene_document.scene_entry(state["name"], state["units"]),
+                       **scene_document.room_entry(state["rooms"][room_id])}, [], rooms=[room_id])
         return json.dumps({"status": "success", **result})
     except Exception as exc:
         return json.dumps({"status": "error", "message": str(exc)})
@@ -1510,25 +1534,28 @@ def upsert_design_room(
 
 @mcp.tool()
 def register_scene_instance(
-    scene_id: str,
-    asset_id: str,
-    x_mm: float,
-    y_mm: float,
-    z_mm: float | None = None,
-    rotation_degrees: float = 0,
-    scale: float = 1,
-    room_id: str = "",
-    instance_id: str = "",
-    locked: bool = False,
-    rhino_guid: str = "",
+    scene_id: Annotated[str, Field(description="Scene handle.")],
+    asset_id: Annotated[str, Field(description="Library asset the item is made of.")],
+    x_mm: Annotated[float, Field(description="World X of the asset's bottom centre.")],
+    y_mm: Annotated[float, Field(description="World Y of the asset's bottom centre.")],
+    z_mm: Annotated[float | None, Field(description="World Z of its underside. Empty: the floor of its room, else 0.")] = None,
+    rotation_degrees: Annotated[float, Field(description="Rotation about world Z, counter-clockwise.")] = 0,
+    scale: Annotated[float, Field(description="Uniform scale; 1 is true size.")] = 1,
+    room_id: Annotated[str, Field(description="Room it belongs to; validate_scene_layout reports it when it stands outside.")] = "",
+    instance_id: Annotated[str, Field(description="Instance to change. Empty: a new one.")] = "",
+    locked: Annotated[bool, Field(description="Marks an item that should stay where it is.")] = False,
+    rhino_guid: Annotated[str, Field(description="Rhino object this item already is, if any. Empty: a planned item.")] = "",
 ) -> str:
     """
-    Registers or moves an asset instance in millimetres without retransmitting
-    its full metadata. Returns a stable instance handle and scene revision.
-    When z_mm is omitted the instance stands on its room's floor (the room's
-    min_z), so rooms at storey elevation validate correctly.
+    Registers an item in the scene, or changes one. Without rhino_guid it is a
+    planned item: checked by validate_scene_layout and saved in the document, but
+    not drawn. place_generated_asset and place_clean_block register what they
+    place when given a scene_id, so they need no call here. This never moves
+    Rhino geometry: an item that has an object is where the object is.
     """
     try:
+        if rhino_guid.strip() and not scene_document.as_guid(rhino_guid.strip()):
+            raise ValueError(f"rhino_guid is not a Rhino object id: {rhino_guid}")
         result = retrieval_store.upsert_instance(
             scene_id=scene_id,
             asset_id=asset_id,
@@ -1540,52 +1567,485 @@ def register_scene_instance(
             room_id=room_id,
             instance_id=instance_id,
             locked=locked,
-            rhino_guid=rhino_guid,
+            rhino_guid=rhino_guid.strip(),
         )
+        result["document"] = _save_instance(scene_id, result["instance_id"])
         return json.dumps({"status": "success", **result})
     except Exception as exc:
         return json.dumps({"status": "error", "message": str(exc)})
 
 
 @mcp.tool()
-def remove_scene_instance(scene_id: str, instance_id: str) -> str:
+def remove_scene_instance(
+    scene_id: Annotated[str, Field(description="Scene handle.")],
+    instance_id: Annotated[str, Field(description="Instance to take out of the scene.")],
+) -> str:
     """
-    Removes an instance from the scene ledger (recorded as a revision delta).
-    The Rhino geometry, if any, is not touched.
+    Takes an item out of the scene (kept in a revision record). Its Rhino object
+    stays, tagged as belonging to no scene so that syncing does not add it again.
+    To delete furniture, delete the object in Rhino and call sync_scene.
     """
     try:
         result = retrieval_store.remove_instance(scene_id, instance_id)
+        result["document"] = _save_to_document(
+            scene_id, {f"planned:{instance_id}": ""}, instances=[instance_id],
+            stamps=[{"guid": g, "instance_id": instance_id, "tags": scene_document.UNTRACK} for g in result["rhino_guids"]])
         return json.dumps({"status": "success", **result})
     except Exception as exc:
         return json.dumps({"status": "error", "message": str(exc)})
 
 
 @mcp.tool()
-def remove_design_room(scene_id: str, room_id: str) -> str:
+def remove_design_room(
+    scene_id: Annotated[str, Field(description="Scene handle.")],
+    room_id: Annotated[str, Field(description="Room to remove.")],
+) -> str:
     """
-    Removes a room from the scene ledger. Instances that referenced it stay
-    in the scene, orphaned (re-home them with register_scene_instance).
+    Removes a room from the scene, in the ledger and the open document. Its
+    furniture stays, without a room. A room marked on Rhino objects comes back on
+    the next sync: clear it with define_room(remove=True) instead.
     """
     try:
         result = retrieval_store.remove_room(scene_id, room_id)
+        result["document"] = _save_to_document(scene_id, {f"room:{room_id}": ""}, [], rooms=[room_id])
         return json.dumps({"status": "success", **result})
     except Exception as exc:
         return json.dumps({"status": "error", "message": str(exc)})
 
 
-@mcp.tool()
-def validate_scene_layout(scene_id: str, detail_limit: int = 50) -> str:
+def _rhino_answers() -> bool:
+    return bridge_client.listening(BRIDGE_HOST, BRIDGE_PORT)
+
+
+def _read_open_document(guids=(), timeout: float = 60.0) -> dict:
+    """scene_document.read_document on the live bridge, failing at once when Rhino is closed."""
+    if not _rhino_answers():
+        raise scene_document.DocumentUnavailable("Rhino is not running, or the Almond bridge is not loaded in it")
+    return scene_document.read_document(_send_and_receive, guids, timeout)
+
+
+def _linked_guids(state: dict) -> list[str]:
+    return [guid for row in state["instances"].values() for guid in row["guids"]]
+
+
+def _save_to_document(scene_id: str, entries: dict, stamps: list[dict], *, rooms=(), instances=(),
+                      document_key: str = "") -> dict:
+    """Write scene record entries and object tags to the open document as one undo step. What cannot be written
+    stays marked in the ledger and goes out with the next sync_scene."""
+    later = "The ledger has the change; sync_scene writes it to the document."
+    if not _rhino_answers():
+        return {"saved": False, "reason": f"Rhino is not running. {later}"}
+    source = retrieval_store.scene_state(scene_id)
+    report_path = paths.exchange_dir() / f"scene_{uuid.uuid4().hex}.txt"
+    try:
+        script = scene_document.stamp_script(
+            scene_id, entries, stamps, str(report_path), document_key=document_key,
+            known_key=source["document_key"], bind=source["document_key"] is None and not source["legacy"])
+        reply = json.loads(_send_and_receive(
+            json.dumps({"type": "execute", "script": script}).encode("utf-8"), timeout=60.0))
+        if reply.get("status") != "success":
+            return {"saved": False, "reason": f"{reply.get('message') or 'Rhino refused the script.'} {later}"}
+        report = scene_document.parse_report(report_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, AttributeError) as exc:
+        return {"saved": False, "reason": f"Rhino could not be reached ({exc}). {later}"}
+    finally:
+        report_path.unlink(missing_ok=True)
+    if report["outcome"] != "saved":
+        last = f" (last one: {source['document_name']})" if source["document_name"] else ""
+        return {"saved": False, "document": report["document_name"],
+                "reason": f"The open document does not hold this scene{last}. {later}"}
+    missed = set(report["not_tagged"])
+    failed = {s.get("instance_id") for s in stamps if s["guid"] in missed}
+    retrieval_store.document_saved(scene_id, report["document_key"], report["document_name"], list(rooms),
+                                   [i for i in instances if i not in failed])
+    return {"saved": True, "document": report["document_name"],
+            **({"objects_not_found": sorted(missed)} if missed else {})}
+
+
+def _save_instance(scene_id: str, instance_id: str) -> dict:
+    """Write one ledger row to the document: tags on its objects, or a planned item in the scene record."""
+    state = retrieval_store.scene_state(scene_id)
+    row = state["instances"][instance_id]
+    entries = scene_document.scene_entry(state["name"], state["units"])
+    if row["room_id"] in state["rooms"]:
+        entries.update(scene_document.room_entry(state["rooms"][row["room_id"]]))
+    entries.update({f"planned:{instance_id}": ""} if row["guids"] else scene_document.planned_entry(row))
+    stamps = [{"guid": guid, "instance_id": instance_id,
+               "tags": {**scene_document.instance_tags(scene_id, row), "instance_guid": "@self"}} for guid in row["guids"]]
+    return _save_to_document(scene_id, entries, stamps, rooms=[row["room_id"]], instances=[instance_id])
+
+
+def _known_scene(scene_id: str) -> dict:
+    state = retrieval_store.scene_state(scene_id)
+    if not state["exists"]:
+        raise ValueError(f"Unknown scene_id: {scene_id} (create_design_scene, or sync_scene for one kept in the document)")
+    return state
+
+
+def _placement_scene(scene_id: str, room_id: str) -> dict | None:
+    """The ledger state a placement registers into (None without a scene_id). ValueError says why it cannot."""
+    if not scene_id:
+        if room_id:
+            raise ValueError("room_id needs the scene_id it belongs to.")
+        return None
+    state = _known_scene(scene_id)
+    if room_id and room_id not in state["rooms"]:
+        raise ValueError("room_id does not belong to the scene.")
+    document = _read_open_document(_linked_guids(state))
+    if scene_document.holds(state, document) is False:
+        raise ValueError(f"The open document ({document['name']}) does not hold scene {scene_id}, which is kept in "
+                         f"{state['document_name']}. Open that document, or place without scene_id.")
+    return {**state, "open_document": document}
+
+
+def _new_row(state: dict, asset_id: str, room_id: str, locked: bool, pose: dict) -> tuple[dict, dict]:
+    """(ledger row to be, scene record entries) for a placement into a scene."""
+    row = {"instance_id": f"instance_{uuid.uuid4().hex[:12]}", "asset_id": asset_id, "room_id": room_id or None,
+           "locked": locked, "pose": pose}
+    entries = scene_document.scene_entry(state["name"], state["units"])
+    if room_id:
+        entries.update(scene_document.room_entry(state["rooms"][room_id]))
+    return row, entries
+
+
+def _register_placement(state: dict, row: dict, guids: list[str]) -> dict:
+    """Ledger row for objects Rhino just placed and tagged."""
+    pose, document = row["pose"], state["open_document"]
+    result = retrieval_store.upsert_instance(
+        scene_id=state["scene_id"], asset_id=row["asset_id"], room_id=row["room_id"] or "", locked=row["locked"],
+        instance_id=row["instance_id"], rhino_guid=guids[0], metadata={"document": {"guids": guids}}, **pose)
+    retrieval_store.document_saved(state["scene_id"], document["document_key"], document["name"], [row["room_id"]],
+                                   [row["instance_id"]])
+    return {"scene_id": state["scene_id"], "instance_id": row["instance_id"], "revision": result["revision"],
+            "next_step": "validate_scene_layout"}
+
+
+def _sync_report(plan: dict, detail_limit: int) -> dict:
+    counts: dict[str, int] = {}
+    for item in plan["differences"]:
+        counts[item["change"]] = counts.get(item["change"], 0) + 1
+    limit = max(1, min(int(detail_limit), 500))
+    return {
+        "scene_id": plan["scene_id"], "document": plan["document"]["name"], "document_units": plan["document"]["units"],
+        "differences": plan["differences"][:limit], "difference_counts": counts,
+        **({"omitted_differences": len(plan["differences"]) - limit} if len(plan["differences"]) > limit else {}),
+        **({"planned_instances": plan["planned"]} if plan["planned"] else {}),
+        **({"hidden_instances": plan["hidden"]} if plan["hidden"] else {}),
+        **({"not_tracked_guids": plan["not_tracked"][:limit]} if plan["not_tracked"] else {}),
+        **({"notes": plan["notes"]} if plan["notes"] else {}),
+    }
+
+
+@mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False})
+def sync_scene(
+    scene_id: Annotated[str, Field(description="Scene to update. Empty: the scene kept in the open document; a document "
+                                               "with placed furniture but no scene gets a new one.")] = "",
+    dry_run: Annotated[bool, Field(description="Only list the differences; change neither the ledger nor the document.")] = False,
+    detail_limit: Annotated[int, Field(description="Most differences to list (1-500); the counts are always complete.")] = 50,
+) -> dict:
     """
-    Runs local R-tree broad-phase collision and room-containment checks.
-    Only compact violations are returned; geometry remains in Rhino.
+    Makes the scene ledger match the open Rhino document, after furniture was
+    moved, copied, deleted or pasted there, or a .3dm arrived from another
+    computer. Position, rotation and scale are read from the objects. Planned
+    items without a Rhino object are kept. Also saves the scene's rooms and
+    planned items in the document and tags its furniture, as one undo step;
+    geometry is never changed. Changed ledger rows are kept in a revision.
     """
     try:
-        return json.dumps({
-            "status": "success",
-            **retrieval_store.validate_scene(scene_id, limit=detail_limit),
-        })
+        scene_id = scene_id.strip()
+        if scene_id:
+            state = retrieval_store.scene_state(scene_id)
+            document = _read_open_document(_linked_guids(state))
+        else:
+            document = _read_open_document()
+            found = scene_document.scenes_in(document) or retrieval_store.find_scenes(
+                document["document_key"], [o["id"] for o in document["objects"]])
+            if len(found) > 1:
+                return {"status": "error", "scene_ids": sorted(found), "document": document["name"],
+                        "message": "This document holds several scenes; pass one scene_id."}
+            if not found and not any(o["tags"].get("asset_id") for o in document["objects"]):
+                return {"status": "error", "document": document["name"],
+                        "message": "The open document holds no Almond scene and no placed library object."}
+            scene_id = next(iter(found), "")
+            state = retrieval_store.scene_state(scene_id or f"scene_{uuid.uuid4().hex[:12]}")
+            if state["exists"]:
+                document = _read_open_document(_linked_guids(state))
+        there = scene_document.holds(state, document)
+        if not state["exists"] and scene_id and not there:
+            return {"status": "error", "message": f"Unknown scene_id: {scene_id} (not in the ledger, nor in {document['name']})."}
+        if there is False:
+            return {"status": "error", "document": document["name"], "message":
+                    f"The open document holds nothing of this scene, which was last read from {state['document_name']}. "
+                    "Nothing was changed. Open that document, or create a scene for this one."}
+        plan = scene_document.plan_sync(state, document, retrieval_store.get_asset)
+        report = {"status": "success", "dry_run": dry_run, "in_sync": not plan["differences"], **_sync_report(plan, detail_limit)}
+        if dry_run:
+            return {**report, "scene_id": report["scene_id"] if scene_id else None,
+                    "document_updates": len(plan["entries"]) + len(plan["stamps"]),
+                    **({"would_create_scene": plan["create_scene"]["name"]} if plan["create_scene"] else {})}
+        report["revision"] = retrieval_store.apply_document_plan(plan)
+        if plan["entries"] or plan["stamps"]:
+            report["saved_to_document"] = _save_to_document(
+                state["scene_id"], plan["entries"], plan["stamps"], rooms=plan["pending"]["rooms"],
+                instances=plan["pending"]["instances"], document_key=document["document_key"])
+        return report
+    except (scene_document.DocumentUnavailable, ValueError, KeyError) as exc:
+        return {"status": "error", "message": str(exc).strip("'")}
+
+
+def _scene_as_drawn(state: dict) -> tuple[dict | None, str]:
+    """(plan_sync plan for the open document, "") or (None, why the ledger has to do)."""
+    try:
+        document = _read_open_document(_linked_guids(state), timeout=30.0)
+    except scene_document.DocumentUnavailable as exc:
+        return None, f"The open document was not read: {exc}."
+    there = scene_document.holds(state, document)
+    plan = scene_document.plan_sync(state, document, retrieval_store.get_asset) if there is not False else None
+    # Never saved to a document: take this one for its document only if registered items stand in it.
+    if there is None and not any(d["change"] == "linked" and "from" not in d for d in plan["differences"]):
+        plan = None
+    if plan:
+        return plan, ""
+    reason = f"The open document ({document['name']}) does not hold this scene"
+    return None, reason + ("." if state["document_key"] else " yet; sync_scene links the two.")
+
+
+@mcp.tool(annotations=READ_ONLY)
+def validate_scene_layout(
+    scene_id: Annotated[str, Field(description="Scene handle from create_design_scene or sync_scene.")],
+    detail_limit: Annotated[int, Field(description="Most collisions and most outside-room items to list (1-500).")] = 50,
+) -> str:
+    """
+    Checks a scene for overlapping furniture and items outside their room
+    (bounding boxes, rooms as boxes). When Rhino is open with the scene's
+    document, the furniture is checked where it stands now, without saving
+    anything; otherwise the stored ledger is checked. "checked" says which
+    ("open_document" or "ledger_only"), with the reason, and whether the ledger
+    matches the document. sync_scene saves what differs.
+    """
+    try:
+        state = retrieval_store.scene_state(scene_id)
+        if not state["exists"]:
+            raise KeyError(f"Unknown scene_id: {scene_id}. sync_scene loads a scene kept in the open document.")
+        plan, reason = _scene_as_drawn(state)
+        result = retrieval_store.validate_scene(scene_id, limit=detail_limit, plan=plan)
+        if plan:
+            report = _sync_report(plan, detail_limit)
+            differ = bool(plan["differences"])
+            result.update(
+                checked="open_document", document=report["document"], ledger_matches_document=not differ,
+                **({"ledger_differences": report["difference_counts"],
+                    "next_step": "sync_scene saves these differences to the ledger."} if differ else {}),
+                **{k: report[k] for k in ("planned_instances", "hidden_instances", "not_tracked_guids", "notes") if k in report})
+        else:
+            linked = bool(_linked_guids(state)) or state["legacy"]
+            result.update(checked="ledger_only", reason=reason, ledger_matches_document=None,
+                          document=state["document_name"], synced_at=state["synced_at"])
+            if linked:
+                result["warning"] = ("This is the layout as last recorded, not as drawn: furniture moved, copied or deleted in "
+                                     "Rhino since then is not in it.")
+        return json.dumps({"status": "success", **result})
     except Exception as exc:
-        return json.dumps({"status": "error", "message": str(exc)})
+        return json.dumps({"status": "error", "message": str(exc).strip("'\"")})
+
+
+def _editable_scene(scene_id: str) -> tuple[dict, dict]:
+    """(ledger state, open document) of a scene that can be edited through a proposal; ValueError says why not."""
+    state = _known_scene(scene_id)
+    document = _read_open_document(_linked_guids(state))
+    if scene_document.holds(state, document) is False:
+        raise ValueError(f"The open document ({document['name']}) does not hold scene {scene_id}, which is kept in "
+                         f"{state['document_name']}. Open that document.")
+    if not document["reads_scene_record"]:
+        raise ValueError("Scene edits need almondbridge 0.9 or newer; update almondbridge and restart Rhino.")
+    if state["legacy"] or state["pending"]["rooms"] or state["pending"]["instances"]:
+        raise ValueError("The ledger holds changes the document does not have yet. Call sync_scene for this scene first.")
+    return state, document
+
+
+def _preview_edits(state: dict, document: dict, edits: list[dict]) -> dict:
+    return scene_edit.preview(state, document, edits, retrieval_store.get_asset,
+                              lambda plan: retrieval_store.validate_scene(state["scene_id"], limit=None, plan=plan))
+
+
+def _placeable(edits: list[dict]) -> dict[str, tuple[dict, dict]]:
+    """{asset_id: (plan, contract)} for the assets a proposal places; ValueError when one cannot be."""
+    blocks = {}
+    for asset_id in {e["asset_id"] for e in edits if e["action"] == "place"}:
+        asset = generated_asset_indexer.get(asset_id)
+        if not asset:
+            raise ValueError(f"Unknown generated asset_id: {asset_id}")
+        try:
+            blocks[asset_id] = _clean_block(asset)
+        except _NoCleanBlock as exc:
+            raise ValueError(f"{exc} A scene edit places native blocks only: importing a mesh file is not known to undo "
+                             f"with the rest. Place it with place_generated_asset(asset_id='{asset_id}', scene_id=...), "
+                             "then propose moves.") from exc
+    return blocks
+
+
+def _run_scene_edit(state: dict, document: dict, view: dict, blocks: dict) -> dict:
+    """Carry out a preview in Rhino. The reply when it was not done holds ``message`` and ``document_changed``;
+    when all of it is done there are only the placements' own warnings."""
+    report_path = paths.exchange_dir() / f"scene_edit_{uuid.uuid4().hex}.txt"
+    block_reports, placements = [], []
+    for n, row in enumerate(view["script"]["placements"]):
+        plan, contract = blocks[row["asset_id"]]
+        block_reports.append(report_path.with_suffix(f".{n}.json"))
+        placements.append({"instance_id": row["instance_id"], "name": f"Placement{n}", "source": clean_blocks.placement_class(
+            f"Placement{n}", plan, x_mm=row["pose"]["x_mm"], y_mm=row["pose"]["y_mm"], z_mm=row["pose"]["z_mm"],
+            rotation_degrees=row["pose"]["rotation_degrees"], layer="ALMOND-BLOCKS", report_path=str(block_reports[-1]),
+            scene_cs=scene_document.placement_cs("new[] { id }", state["scene_id"], row, {}),
+            **_clean_block_arguments(plan, contract))})
+    script = scene_document.edit_script(state["scene_id"], document["document_key"], str(report_path),
+                                        **{**view["script"], "placements": placements})
+    def outcome() -> str:
+        # The script writes its report last, so "done" decides: the reply can be lost although everything was done.
+        try:
+            return scene_document.parse_report(report_path.read_text(encoding="utf-8"))["outcome"]
+        except (OSError, ValueError):
+            return ""
+
+    message, now = "Rhino did not say whether the edit was done.", None
+    try:
+        # The bridge gives a script 60 s unless asked for more; several new SubD blocks can take longer.
+        reply = json.loads(_send_and_receive(
+            json.dumps({"type": "execute", "script": script, "timeout_s": 110}).encode("utf-8"), timeout=125.0))
+        if reply.get("status") != "success":
+            message = f"Rhino could not do the edit: {reply.get('message')}"
+    except (OSError, ValueError, AttributeError) as exc:
+        message = f"Rhino could not be reached ({exc or type(exc).__name__})."
+    try:
+        if not outcome():
+            # A script that is still running or waiting goes before this reading, so ask for its report again after it.
+            now = _read_open_document(_linked_guids(state))
+        if (result := outcome()) == "done":
+            try:
+                placed = [json.loads(path.read_text(encoding="utf-8")) for path in block_reports]
+            except (OSError, ValueError):                   # only warnings are in there: the edit is done all the same
+                placed = []
+            return _fallback_warning(sum(int(r.get("subd_interpolation_fallbacks") or 0) for r in placed))
+    except scene_document.DocumentUnavailable as exc:
+        return {"document_changed": None, "message":
+                f"{message} Whether the document changed is not known ({exc}). Look in Rhino, then call sync_scene."}
+    finally:
+        for path in (report_path, *block_reports):
+            path.unlink(missing_ok=True)
+    refusals = {
+        "other_document": "Another document is open now. Open the scene's document and commit again.",
+        "busy": "A Rhino command is running. Finish or cancel it, then commit again.",
+        "no_undo": "Undo recording is off in this document, so the edit could not be taken back if it failed. Turn it on first.",
+        "changed": "An edited item was changed a moment ago. Propose the edit again.",
+    }
+    if result in refusals:
+        return {"message": refusals[result], "document_changed": False}
+    if scene_document.same_content(document, now):
+        return {"document_changed": False, "message": f"{message} Nothing was changed: the document reads as before."}
+    return {"document_changed": True, "message": f"{message} The document is not as it was before: undoing the failed edit did "
+            "not work completely, or someone changed it meanwhile. Check it in Rhino (Undo takes back the last step), then "
+            "call sync_scene."}
+
+
+@mcp.tool(annotations=READ_ONLY)
+def propose_scene_edit(
+    scene_id: Annotated[str, Field(description="Scene handle. Its document must be open in Rhino.")],
+    edits: Annotated[list[scene_edit.SceneEdit], Field(description=(
+        "Changes, in order, e.g. {action: move, instance_id, dx_mm: 300}, {action: move, instance_id, x_mm, y_mm, "
+        "rotation_degrees}, {action: place, asset_id, x_mm, y_mm, room_id}, {action: remove, instance_id}, "
+        "{action: assign, instance_id, room_id, locked}."), min_length=1, max_length=scene_edit.MAX_EDITS)],
+    allow_locked: Annotated[bool, Field(description="Accept edits of items marked as locked. Ask the user first.")] = False,
+) -> dict:
+    """
+    Plans furniture moves, placements and removals in a scene and shows the result before anything changes in Rhino.
+    Returns a proposal_id for commit_scene_edit, each item's pose after the edit, and the collisions and
+    outside-room items the layout would then have, with "new" marking those it does not have now (bounding
+    boxes, rooms as boxes). Use it instead of a script to rearrange a scene; get_design_scene(list_items=true) gives
+    the instance ids. Items are read from the open document as they stand now.
+    """
+    try:
+        edits = scene_edit.read_edits(edits)
+        state, document = _editable_scene(scene_id.strip())
+        _placeable(edits)
+        view = _preview_edits(state, document, edits)
+        if view["locked"] and not allow_locked:
+            return {"status": "error", "locked_items": view["locked"],
+                    "message": "These items are locked in the scene, so nothing was proposed. Leave them out, or ask the user "
+                               "and pass allow_locked=true."}
+        proposal_id, expires = retrieval_store.save_proposal(state["scene_id"], {
+            "edits": edits, "document_key": document["document_key"], "document_name": document["name"],
+            "edited": view["edited"], "check": view["check"]})
+        check = scene_edit.check_report(view["check"])
+        unsaved = _sync_report(view["before"], 1)["difference_counts"]
+        return {
+            "status": "success", "proposal_id": proposal_id, "expires": expires, "document": document["name"],
+            "items": view["items"], **check,
+            **({"locked_items": view["locked"]} if view["locked"] else {}),
+            **({"unsynced_changes": unsaved} if unsaved else {}), **({"notes": view["after"]["notes"]} if view["after"]["notes"] else {}),
+            "next_step": "Nothing has changed yet. commit_scene_edit(proposal_id) does all of it"
+                         + (", with allow_new_collisions=true if the user accepts the new collisions." if check["new_collision_count"]
+                            else "."),
+        }
+    except (scene_document.DocumentUnavailable, ValueError) as exc:
+        return {"status": "error", "message": str(exc)}
+
+
+@mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False})
+def commit_scene_edit(
+    proposal_id: Annotated[str, Field(description="From propose_scene_edit.")],
+    allow_new_collisions: Annotated[bool, Field(description=(
+        "Go ahead although the edit makes items collide that do not collide now. Ask the user first."))] = False,
+) -> dict:
+    """
+    Carries out a proposed scene edit in Rhino as one undo step, or changes nothing at all.
+    Reads the open document again first and refuses when another document is open, an edited item has changed, or
+    the collision and room check gives another result than in the proposal. A failure in Rhino takes back what was already done.
+    document_changed and ledger_changed say what happened. After an Undo in Rhino, call sync_scene.
+    """
+    unchanged = {"status": "error", "document_changed": False, "ledger_changed": False}
+    try:
+        proposal = retrieval_store.get_proposal(proposal_id.strip())
+        if not proposal:
+            return {**unchanged, "message": f"Unknown or expired proposal_id: {proposal_id}. Propose the edit again."}
+        if proposal["committed_at"]:
+            return {**unchanged, "message": f"This proposal was already carried out ({proposal['committed_at']})."}
+        state, document = _editable_scene(proposal["scene_id"])
+        if document["document_key"] != proposal["document_key"]:
+            return {**unchanged, "message": f"The proposal was made for {proposal['document_name']}, but {document['name']} is open now "
+                                            "(or it was saved under another name). Open that document, or propose again."}
+        view = _preview_edits(state, document, proposal["edits"])
+        if changed := scene_edit.changed_items(proposal["edited"], view["edited"]):
+            return {**unchanged, "changed_items": changed,
+                    "message": "These items changed since the proposal. Propose the edit again."}
+        check = scene_edit.check_report(view["check"])
+        if view["check"] != proposal["check"]:
+            return {**unchanged, **check, "message": "The scene changed since the proposal, so its collisions or outside-room items "
+                                                     "are now other ones. Propose the edit again."}
+        if check["new_collision_count"] and not allow_new_collisions:
+            return {**unchanged, **check, "message": "The edit makes new collisions. Change it, or ask the user and pass "
+                                                     "allow_new_collisions=true."}
+        done = _run_scene_edit(state, document, view, _placeable(proposal["edits"]))
+    except (scene_document.DocumentUnavailable, ValueError) as exc:
+        return {**unchanged, "message": str(exc)}
+    if "message" in done:
+        return {"status": "error", "ledger_changed": False, **done}
+
+    try:
+        retrieval_store.proposal_committed(proposal_id.strip())
+        state = retrieval_store.scene_state(proposal["scene_id"])
+        # The ledger takes what stands in Rhino now, not what was planned.
+        plan = scene_document.plan_sync(state, _read_open_document(_linked_guids(state)), retrieval_store.get_asset, view["decided"])
+        plan["origin"] = {"proposal_id": proposal_id.strip(), "edits": proposal["edits"]}
+        revision = retrieval_store.apply_document_plan(plan)
+        now = retrieval_store.validate_scene(proposal["scene_id"], limit=None)
+    except (scene_document.DocumentUnavailable, ValueError, KeyError, sqlite3.Error) as exc:
+        return {"status": "error", "document_changed": True, "ledger_changed": False, "message":
+                f"The edit is done in Rhino, but the ledger could not be updated ({exc}). Call sync_scene; do not commit again."}
+    return {
+        "status": "success", "document_changed": True, "ledger_changed": True, "revision": revision, "document": document["name"],
+        "items": scene_edit.items(view["actions"], view["before"], plan),
+        **scene_edit.check_report(scene_edit.compare_checks(view["check_before"], now)),
+        **done, "undo": "One Undo in Rhino takes the whole edit back; call sync_scene after it.",
+    }
 
 
 def _scene_inventory(guids: list[str]) -> dict:
@@ -1601,7 +2061,10 @@ def _scene_inventory(guids: list[str]) -> dict:
 
 
 @mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False})
-def capture_scene_metadata_snapshot(name: str, guids: list[str]) -> dict:
+def capture_scene_metadata_snapshot(
+    name: Annotated[str, Field(description="Name of the baseline, 1-200 characters.")],
+    guids: Annotated[list[str], Field(description="The 1-500 Rhino objects to record.")],
+) -> dict:
     """Explicitly record 1-500 Rhino objects as an immutable local baseline.
 
     Reads hidden/locked objects too. Stores bounds and quantities in mm, Almond
@@ -1618,13 +2081,17 @@ def capture_scene_metadata_snapshot(name: str, guids: list[str]) -> dict:
 
 
 @mcp.tool(annotations={"readOnlyHint": True, "openWorldHint": False})
-def audit_scene_metadata(snapshot_id: str, absolute_mm: float = 0.1,
-                         relative: float = 1e-6, detail_limit: int = 100) -> dict:
+def audit_scene_metadata(
+    snapshot_id: Annotated[str, Field(description="Baseline from capture_scene_metadata_snapshot.")],
+    absolute_mm: Annotated[float, Field(description="Length difference still treated as unchanged.")] = 0.1,
+    relative: Annotated[float, Field(description="Difference relative to object size still treated as unchanged.")] = 1e-6,
+    detail_limit: Annotated[int, Field(description="Most changed objects to list (1-500); counts are always complete.")] = 100,
+) -> dict:
     """Read-only comparison of the current Rhino document with a recorded snapshot.
 
     Reports deleted/moved/resized objects, block transforms/definition changes,
-    changed Almond user text and geometric quantities. Never refreshes the
-    baseline, repairs metadata, selects objects or changes their appearance.
+    changed Almond user text and geometric quantities. Tags the scene ledger
+    adds later are not reported as changes. Never refreshes the baseline, repairs metadata, selects objects or changes their appearance.
     A unit conversion is compared physically in mm; native CRC/linear transform
     checks are skipped across different unit systems and reported as limited
     coverage. A different document is an error, not a deletion verdict.
@@ -1643,7 +2110,10 @@ def audit_scene_metadata(snapshot_id: str, absolute_mm: float = 0.1,
 
 
 @mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False})
-def show_scene_metadata_issues(snapshot_id: str = "", clear: bool = False) -> dict:
+def show_scene_metadata_issues(
+    snapshot_id: Annotated[str, Field(description="Baseline to audit and show; not needed with clear.")] = "",
+    clear: Annotated[bool, Field(description="Remove the boxes instead of showing them.")] = False,
+) -> dict:
     """Show temporary warning boxes/labels for a fresh audit, or clear them.
 
     Does not bake geometry, change attributes, alter selection or repair data.
@@ -1663,69 +2133,6 @@ def show_scene_metadata_issues(snapshot_id: str = "", clear: bool = False) -> di
         return reply
     except (ValueError, OSError, KeyError) as exc:
         return {'status':'error','message':str(exc)}
-
-
-@mcp.tool()
-def create_generation_plan(
-    goal: str,
-    scope: str = "house",
-    scene_id: str = "",
-) -> str:
-    """
-    Creates a dependency-ordered local plan. scope may be house, interior,
-    structure, or drawing. The plan stores handles and step state rather than verbose
-    repeated context.
-    """
-    try:
-        return json.dumps({
-            "status": "success",
-            "plan": retrieval_store.create_generation_plan(
-                goal=goal,
-                scope=scope,
-                scene_id=scene_id,
-            ),
-        })
-    except Exception as exc:
-        return json.dumps({"status": "error", "message": str(exc)})
-
-
-@mcp.tool()
-def get_generation_plan(plan_id: str) -> str:
-    """Returns a compact dependency graph and current step states."""
-    plan = retrieval_store.get_generation_plan(plan_id)
-    if not plan:
-        return json.dumps({"status": "error", "message": f"Unknown plan_id: {plan_id}"})
-    return json.dumps({"status": "success", "plan": plan})
-
-
-@mcp.tool()
-def update_generation_step(
-    plan_id: str,
-    step_id: str,
-    status: str,
-    input_refs: list[str] | None = None,
-    output_refs: list[str] | None = None,
-) -> str:
-    """
-    Advances a generation step after its dependencies complete. Input and
-    output references should be stable scene, room, asset, instance, or Rhino
-    GUID handles.
-    """
-    try:
-        return json.dumps({
-            "status": "success",
-            "plan": retrieval_store.update_plan_step(
-                plan_id=plan_id,
-                step_id=step_id,
-                status=status,
-                input_refs=input_refs,
-                output_refs=output_refs,
-            ),
-        })
-    except Exception as exc:
-        return json.dumps({"status": "error", "message": str(exc)})
-
-
 
 
 def _dimension_check(asset: dict, bounds: dict | None, scale: float) -> dict | None:
@@ -1883,14 +2290,19 @@ public class Script
 """
 
 
-@mcp.tool()
-def list_materials(category: str = "", query: str = "") -> str:
+@mcp.tool(annotations=READ_ONLY)
+def list_materials(
+    category: Annotated[str, one_of(
+        "Kind of material, written as listed; default: all.",
+        "metal", "glass", "wood", "mineral", "plastic", "polymer", "textile", "vegetation", "water")] = "",
+    query: Annotated[str, Field(description="Text in the id, name, description or a tag, e.g. oak; taken as one phrase.")] = "",
+) -> str:
     """
     Lists the curated PBR material library used by assign_material.
 
     Each entry carries metallic/roughness PBR channels, an Unreal material
     slot name (ue_material_slot) for deterministic remapping after import,
-    and tags. Categories: metal, plastic, glass, wood, mineral, polymer.
+    and tags.
     """
     materials = material_library.list(category=category, query=query)
     return json.dumps({
@@ -1900,14 +2312,18 @@ def list_materials(category: str = "", query: str = "") -> str:
     })
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def get_construction_guidance(
-    query: str = "",
-    category: str = "",
-    material: str = "",
-    structure_type: str = "",
-    span_m: float = 0.0,
-    include_reference_data: bool = False,
+    query: Annotated[str, Field(description="Text to find, taken as one phrase, e.g. glulam or bearing wall.")] = "",
+    category: Annotated[str, one_of("Part of the building, written as listed; default: all.",
+                                    "floor", "wall", "roof", "foundation")] = "",
+    material: Annotated[str, one_of("Structural material; default: all.", "Wood", "Steel", "Concrete")] = "",
+    structure_type: Annotated[str, one_of("As in validate_structure; default: all.",
+                                          "beam", "truss", "shell", "frame", "canopy", "gridshell", "highrise")] = "",
+    span_m: Annotated[float, Field(description=(
+        "Span to cover, m: adds fits_span and suggested member depths to each system; 0: leaves them out."))] = 0.0,
+    include_reference_data: Annotated[bool, Field(description=(
+        "Add occupancy live loads (kPa), material densities (kg/m3) and egress rules."))] = False,
 ) -> str:
     """
     Curated construction-system guidance for generating structures that are
@@ -1924,19 +2340,8 @@ def get_construction_guidance(
     construction material flows through analysis AND appears on the Rhino
     objects.
 
-    Args:
-        query: Free-text filter (e.g. "glulam", "longspan", "bearing wall").
-        category: "floor", "wall", "roof", "foundation" (empty = all).
-        material: "Wood", "Steel", "Concrete" - validate_structure names.
-        structure_type: validate_structure type ("beam", "truss", "shell",
-            "frame", "canopy", "gridshell", "membrane", "highrise").
-        span_m: If > 0, each returned system reports fits_span and
-            suggested member depths from its span-ratio rules.
-        include_reference_data: Also return occupancy live loads (kPa) and
-            material densities (kg/m3) for choosing load_kn inputs.
-    Returns:
-        JSON: {total, systems: [...], reference?} - for wall systems
-        span_range_m is the unsupported height range (span_axis "vertical").
+    Returns JSON: {total, systems: [...], reference?} - for wall systems
+    span_range_m is the unsupported height range (span_axis "vertical").
     """
     systems = construction_library.list(
         category=category, query=query, material=material,
@@ -1962,6 +2367,9 @@ def get_construction_guidance(
                 if depths:
                     card["depth_guidance"] = depths
         payload["systems"].append(card)
+    if any("depth_guidance" in card for card in payload["systems"]):
+        payload["depth_guidance_basis"] = ("Heuristic: span/depth rules of thumb from the source above, for a first "
+                                           "size. Check the members with validate_structure.")
     if include_reference_data:
         payload["reference"] = construction_library.reference
     if not systems:
@@ -1970,16 +2378,18 @@ def get_construction_guidance(
     return json.dumps(payload)
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def get_typology_narrative(
-    query: str = "",
-    construction_system: str = "",
-    structure_type: str = "",
-    limit: int = 5,
+    query: Annotated[str, Field(description="Text to find, taken as one phrase, e.g. courtyard or skyscraper.")] = "",
+    construction_system: Annotated[str, Field(description=(
+        "Entries related to this system_id of get_construction_guidance, e.g. steel-column-frame."))] = "",
+    structure_type: Annotated[str, one_of("Structural type; default: all.",
+                                          "beam", "truss", "shell", "frame", "gridshell", "membrane", "highrise")] = "",
+    limit: Annotated[int, Field(description="Most entries to return.")] = 5,
 ) -> str:
     """
     Architectural typology narratives for project storytelling - precedents,
-    eras, and urban roles distilled from Ching, Jarzombek & Prakash's
+    eras, and urban roles. Distilled from Ching, Jarzombek & Prakash's
     A Global History of Architecture, with page references (gha_ref).
 
     NARRATION ONLY: use these entries to caption, contextualize and narrate
@@ -1987,20 +2397,11 @@ def get_typology_narrative(
     hall's civic ancestors are). They must NEVER drive geometry, member
     sizing, or structural decisions - that is get_construction_guidance's
     job. A natural pairing: after building with a construction system, call
-    this with construction_system=<that system_id> to fetch the lineage for
-    the project description.
+    this with that construction_system to fetch the lineage for the project
+    description.
 
-    Args:
-        query: Free text (e.g. "courtyard", "skyscraper", "timber hall").
-        construction_system: Filter to entries related to a construction
-            library system_id (e.g. "steel-column-frame").
-        structure_type: Filter by validate_structure type ("shell",
-            "truss", "frame", "membrane", ...).
-        limit: Maximum entries returned (default 5).
-    Returns:
-        JSON: {total, entries: [{typology_id, name, era, region, narrative,
-        precedents, related_construction_systems, urban_role, gha_ref,
-        tags}], source}.
+    Returns JSON: {total, entries: [{typology_id, name, era, region, narrative,
+    precedents, related_construction_systems, urban_role, gha_ref, tags}], source}.
     """
     entries = history_library.list(query=query,
                                    construction_system=construction_system,
@@ -2012,47 +2413,37 @@ def get_typology_narrative(
     })
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def check_egress(
-    plate_bounds_mm: list[float],
-    exits: list[dict],
-    occupancy: str = "business",
-    stories: int = 1,
-    sprinklered: bool = True,
-    net_area_m2: float = 0.0,
-    travel_distances_m: list[float] = [],
-    dead_end_m: float = 0.0,
+    plate_bounds_mm: Annotated[list[float], Field(min_length=4, max_length=4, description=(
+        "Floor plate: [min_x, min_y, max_x, max_y]."))],
+    exits: Annotated[list[dict], Field(min_length=1, description=(
+        'Every exit door: {"name": "Stair A", "x_mm": its centre, "y_mm": its centre, "width_mm": clear width}.'))],
+    occupancy: Annotated[Literal["business", "mercantile", "assembly_unconcentrated", "classroom", "residential", "storage"],
+                         Field(description="Use of the floor; sets the number of occupants.")] = "business",
+    stories: Annotated[int, Field(description=(
+        "Storeys served; above 1, two exits are required and widths are checked as stairs (7.6 mm per occupant, not 5.1)."
+        ))] = 1,
+    sprinklered: Annotated[bool, Field(description=(
+        "Sprinklers throughout: relaxes the separation, travel and dead-end limits."))] = True,
+    net_area_m2: Annotated[float, Field(description="Occupied floor area; 0: the whole plate.")] = 0.0,
+    travel_distances_m: Annotated[list[float], Field(description=(
+        "Longest walking distances to an exit; empty: not checked. Compared with the business limit for every occupancy."
+        ))] = [],
+    dead_end_m: Annotated[float, Field(description="Longest dead-end corridor; 0: not checked.")] = 0.0,
 ) -> str:
     """
     Checks a floor plate's means of egress against the construction library's
-    egress rules (BCI A.10-A.13 framework + IBC-typical numeric factors -
-    always verify against the governing code; the response repeats this).
+    egress rules. They are the BCI A.10-A.13 framework + IBC-typical numeric
+    factors: always verify against the governing code (the response repeats this).
 
     Call AFTER laying out cores/exits and BEFORE detailing: it verifies exit
     count, exit separation, egress width, travel distances and dead ends in
     one pass, and names the failing requirement so the layout can be fixed
     (add an exit, move a core, widen a stair) instead of guessed at.
 
-    Args:
-        plate_bounds_mm: Floor plate [min_x, min_y, max_x, max_y] in mm
-            (sets gross area and the diagonal used for exit separation).
-        exits: One entry per exit (stair door or exterior exit door):
-            {"name": str, "x_mm": float, "y_mm": float, "width_mm": float}.
-            Positions are the door centers; width is the clear egress width.
-        occupancy: Occupant-load key: business, mercantile, assembly_
-            unconcentrated, classroom, residential, storage.
-        stories: Stories served. Above 1, at least two exits are required
-            and exit width demand uses the stair factor (7.6 mm/occupant)
-            instead of the door factor (5.1).
-        sprinklered: Sprinklered throughout (affects separation fraction,
-            travel-distance and dead-end limits).
-        net_area_m2: Override the occupied area; 0 uses the gross plate area.
-        travel_distances_m: Measured worst-case travel distances (e.g. from
-            drawn egress paths); empty skips the travel check.
-        dead_end_m: Longest dead-end corridor in metres; 0 skips the check.
-    Returns:
-        JSON: {passed, occupant_load, checks: [{check, required, provided,
-        passed, basis}], warnings, source_note}.
+    Returns JSON: {passed, occupant_load, checks: [{check, required, provided,
+    passed, basis}], warnings, source_note}.
     """
     rules = construction_library.reference.get("egress_rules")
     if not rules:
@@ -2162,39 +2553,28 @@ def check_egress(
 
 @mcp.tool()
 def assign_material(
-    guids: list[str],
-    material_id: str,
-    apply_render_material: bool = True,
-    attach_metadata: bool = True,
-    structural_role: str = "",
-    construction_system: str = "",
+    guids: Annotated[list[str], Field(description="Breps, meshes or block instances (GUIDs).")],
+    material_id: Annotated[str, Field(description="From list_materials.")],
+    apply_render_material: Annotated[bool, Field(description=(
+        "Assign the physically based Rhino material ALMOND::<material_id>, which GLB and Datasmith exports carry."))] = True,
+    attach_metadata: Annotated[bool, Field(description=(
+        "Write almond:* user text (material, PBR values, ue_material_slot), which Datasmith takes to Unreal."))] = True,
+    structural_role: Annotated[str, Field(description=(
+        "What the member is, e.g. joist, girder, stud, truss_chord. Written with attach_metadata only."))] = "",
+    construction_system: Annotated[str, Field(description=(
+        "Its system_id from get_construction_guidance; warns when the material is unusual for it. Written with "
+        "attach_metadata only."))] = "",
 ) -> str:
     """
     Assigns a curated PBR material to Rhino objects and stamps them with
     machine-readable material metadata for downstream pipelines (Unreal).
 
-    For structural members, also declare what the object IS in construction
-    terms: structural_role (e.g. "joist", "girder", "stud", "truss_chord")
-    and construction_system (a system_id from get_construction_guidance).
-    These are written as almond:structural_role / almond:construction_system
-    user text on the objects, so the stated construction intent lives on the
-    Rhino geometry itself and survives export. If the chosen material_id is
-    not a typical finish for the declared system, the response carries a
-    warning (it still applies).
+    For structural members, also declare structural_role and
+    construction_system, so the construction intent lives on the Rhino
+    geometry itself and survives export.
 
-    Two effects, independently switchable:
-    - apply_render_material: creates/reuses a physically-based Rhino
-      material (ALMOND::<material_id>) and assigns it per object, so GLB
-      export (publish_to_chestnut) and Datasmith carry real PBR channels.
-    - attach_metadata: writes almond:* user-text keys (material_id, name,
-      category, ue_material_slot, base_color, metallic, roughness, opacity)
-      on each object - Datasmith imports these as asset metadata in Unreal,
-      so materials can be remapped by ue_material_slot deterministically.
-
-    Works on breps, meshes, and block instances (an instance's material
-    applies to definition geometry set to 'by parent'; the metadata is
-    always attached to the instance itself). Call list_materials first to
-    discover material_ids.
+    A block instance's material applies to definition geometry set to
+    'by parent'; the metadata goes on the instance itself.
     """
     material = material_library.get(material_id)
     if not material:
@@ -2260,10 +2640,11 @@ def assign_material(
         "metadata_attached": attach_metadata,
         "render_material_applied": apply_render_material,
     }
-    if structural_role:
-        result["structural_role"] = structural_role
-    if construction_system:
-        result["construction_system"] = construction_system
+    if attach_metadata:
+        result.update({k: v for k, v in (("structural_role", structural_role),
+                                         ("construction_system", construction_system)) if v})
+    elif extra_strings:
+        warnings.append("structural_role and construction_system were not written, because attach_metadata is false.")
     if warnings:
         result["warnings"] = warnings
     return json.dumps(result)
@@ -2271,25 +2652,28 @@ def assign_material(
 
 @mcp.tool()
 def place_drawing_asset(
-    asset_id: str,
-    x: float = 0,
-    y: float = 0,
-    z: float = 0,
-    rotation_degrees: float = 0,
-    scale: float = 1,
+    asset_id: Annotated[str, Field(description="From search_drawing_assets")],
+    x: Annotated[float, Field(description="Insertion point, in the document's units")] = 0,
+    y: Annotated[float, Field(description="As x")] = 0,
+    z: Annotated[float, Field(description="As x")] = 0,
+    rotation_degrees: Annotated[float, Field(description="About world Z")] = 0,
+    scale: Annotated[float, Field(description="Above 0, at most 100")] = 1,
 ) -> str:
     """
-    Places an indexed representation asset as a reusable Rhino block.
-
-    Drawing assets are placed on ALMOND-DRAW::ASSETS and remain distinct from
-    generated model blocks. The tool accepts only files resolved from the
-    controlled DrawingAssetfiles manifest.
+    Places a drawing or diagram asset (SKP, SVG, DWG, DXF, 3DM) as a reusable Rhino block on
+    ALMOND-DRAW::ASSETS, apart from the library's model blocks. Only files listed in Almond's own
+    manifests are accepted. For furniture use place_generated_asset or place_clean_block.
     """
-    asset = drawing_asset_indexer.get(asset_id)
+    return _place_drawing_asset(asset_id, x, y, z, rotation_degrees, scale)
+
+
+def _place_drawing_asset(asset_id: str, x: float, y: float, z: float, rotation_degrees: float, scale: float,
+                         library: str = "") -> str:
+    asset = _drawing_asset(asset_id, library)
     if not asset:
         return json.dumps({
             "status": "error",
-            "message": f"Unknown drawing asset_id: {asset_id}",
+            "message": f"Unknown {library or 'drawing'} asset_id: {asset_id}",
         })
     if not asset.get("file_available"):
         return json.dumps({
@@ -2322,7 +2706,7 @@ def place_drawing_asset(
         "rotation_degrees": rotation_degrees,
         "scale": scale,
         "metadata": {
-            "library_id": "drawing_assets",
+            "library_id": asset["library_id"],
             "product": asset.get("product"),
             "variant": asset.get("variant"),
             "category": asset.get("category"),
@@ -2375,15 +2759,18 @@ def _apply_recipe_extras(recipe: dict, reply: dict) -> None:
 
 
 @mcp.tool()
-def apply_drawing_style(recipe_id: str = "technical_axon_v1") -> str:
+def apply_drawing_style(
+    recipe_id: Annotated[str, one_of(
+        "Drawing recipe. light_section_v1: sections and section perspectives, light pens, solid black only in the cut.",
+        "technical_axon_v1", "light_section_v1")] = "technical_axon_v1",
+) -> str:
     """
     Creates or updates the Rhino layer hierarchy, plot weights, colours,
     linetypes and hatch patterns defined by an audited drawing recipe.
 
-    light_section_v1 suits sections and section perspectives: light pens and
-    solid black only in the cut. Read its style_rules and each layer's "use"
-    with get_drawing_recipe before drawing. Recipes share ALMOND-DRAW layers,
-    so applying one restyles what another recipe drew.
+    Read the recipe's style_rules and each layer's "use" with get_drawing_recipe
+    before drawing. Recipes share ALMOND-DRAW layers, so applying one restyles
+    what another recipe drew.
     """
     recipe = drawing_recipe_indexer.get(recipe_id)
     if not recipe:
@@ -2416,150 +2803,12 @@ def apply_drawing_style(recipe_id: str = "technical_axon_v1") -> str:
 
 
 @mcp.tool()
-def import_drawing_hatch_patterns(asset_id: str) -> str:
-    """
-    Imports the AutoCAD-style .pat hatch definitions of an indexed drawing
-    asset into the active Rhino document's hatch pattern table.
-
-    The tool accepts only .pat files resolved from the controlled
-    DrawingAssetfiles manifest, mirroring the placement tools' security
-    boundary.
-    """
-    asset = drawing_asset_indexer.get(asset_id)
-    if not asset:
-        return json.dumps({
-            "status": "error",
-            "message": f"Unknown drawing asset_id: {asset_id}",
-        })
-    if not asset.get("file_available"):
-        return json.dumps({
-            "status": "error",
-            "message": f"Drawing asset file is missing for {asset_id}.",
-        })
-    resolved = asset["_resolved_file"]
-    if not resolved.lower().endswith(".pat"):
-        return json.dumps({
-            "status": "error",
-            "message": f"Asset {asset_id} is not a .pat hatch definition file.",
-        })
-    payload = json.dumps({
-        "type": "import_hatch_patterns",
-        "file_path": resolved,
-    }).encode("utf-8")
-    try:
-        return _send_and_receive(payload, timeout=60.0)
-    except socket.timeout:
-        return json.dumps({"status": "error", "message": "Hatch pattern import timed out."})
-    except ConnectionRefusedError:
-        return json.dumps({
-            "status": "error",
-            "message": "Rhino bridge is unavailable. Start RhinoAlmondBridge first.",
-        })
-    except Exception as exc:
-        return json.dumps({
-            "status": "error",
-            "message": f"Hatch pattern import failed: {exc}",
-        })
-
-
-@mcp.tool()
-def list_diagram_assets(category: str = "", limit: int = 20, offset: int = 0) -> str:
-    """Lists available vector and CAD diagram assets (people, trees, symbols)."""
-    page = retrieval_store.search_assets(
-        library_id="diagram_assets",
-        category=category,
-        limit=limit,
-        offset=offset,
-    )
-    return json.dumps({
-        "library_id": "diagram_assets",
-        "purpose": "2D vector diagramming and line-art",
-        **page,
-    })
-
-
-@mcp.tool()
-def search_diagram_assets(
-    query: str = "",
-    category: str = "",
-    max_width_mm: float = 0,
-    max_depth_mm: float = 0,
-    max_height_mm: float = 0,
-    limit: int = 10,
-    offset: int = 0,
+def execute_rhino_script(
+    script: Annotated[str, Field(description=(
+        "C# source with a class that has public static List<Guid> Run(RhinoDoc doc), returning the GUIDs it created."))],
 ) -> str:
-    """Searches the diagram asset library."""
-    return json.dumps(retrieval_store.search_assets(
-        query=query,
-        library_id="diagram_assets",
-        category=category,
-        max_width_mm=max_width_mm,
-        max_depth_mm=max_depth_mm,
-        max_height_mm=max_height_mm,
-        limit=limit,
-        offset=offset,
-    ))
-
-
-@mcp.tool()
-def get_diagram_asset(asset_id: str) -> str:
-    """Returns one diagram asset's metadata."""
-    asset = retrieval_store.get_asset(asset_id, library_id="diagram_assets")
-    if not asset:
-        return json.dumps({"status": "error", "message": f"Unknown diagram asset_id: {asset_id}"})
-    return json.dumps({"status": "success", "asset": asset})
-
-
-@mcp.tool()
-def place_diagram_asset(
-    asset_id: str,
-    x: float = 0,
-    y: float = 0,
-    z: float = 0,
-    rotation_degrees: float = 0,
-    scale: float = 1,
-) -> str:
-    """Places an indexed diagram asset (SVG, DWG, DXF)."""
-    asset = diagram_asset_indexer.get(asset_id)
-    if not asset:
-        return json.dumps({"status": "error", "message": f"Unknown diagram asset_id: {asset_id}"})
-    if not asset.get("file_available"):
-        return json.dumps({"status": "error", "message": f"Diagram asset file is missing for {asset_id}."})
-        
-    payload = json.dumps({
-        "type": "place_drawing_asset",
-        "asset_id": asset_id,
-        "file_path": asset["_resolved_file"],
-        "name": f"{asset.get('product', '')} {asset.get('variant', '')}".strip(),
-        "position": [x, y, z],
-        "rotation_degrees": rotation_degrees,
-        "scale": scale,
-        "metadata": {
-            "library_id": "diagram_assets",
-            "product": asset.get("product"),
-            "variant": asset.get("variant"),
-            "category": asset.get("category"),
-            "dimensions_mm": asset.get("dimensions_mm"),
-            "drawing_roles": asset.get("drawing_roles", []),
-            "lod": asset.get("lod"),
-        },
-    }).encode("utf-8")
-
-    try:
-        return _send_and_receive(payload, timeout=90.0)
-    except socket.timeout:
-        return json.dumps({"status": "error", "message": "Rhino diagram import timed out."})
-    except Exception as exc:
-        return json.dumps({"status": "error", "message": f"Diagram asset placement failed: {exc}"})
-
-
-@mcp.tool()
-def execute_rhino_script(script: str) -> str:
     """
-    Sends a C# RhinoCommon script to the Rhino 3D Bridge for compilation and execution.
-    The script is compiled by Roslyn inside Rhino and executed natively as JIT-compiled C#.
-
-    The script MUST define a class with a static Run method that returns created GUIDs:
+    Compiles a C# RhinoCommon script inside Rhino and runs it on the open document. The script's form:
 
         public class Script
         {
@@ -2572,17 +2821,14 @@ def execute_rhino_script(script: str) -> str:
             }
         }
 
-    Available namespaces (auto-imported if not present):
-        System, System.Collections.Generic, System.Linq,
-        Rhino, Rhino.Geometry, Rhino.DocObjects
+    Imported for you: System, System.Collections.Generic, System.Linq, Rhino,
+    Rhino.Geometry, Rhino.DocObjects, Rhino.Input, Rhino.Commands. A script that
+    starts with a using line gets none of these and must list all it needs.
 
     On a runtime error the script's changes are undone; a script that changed nothing leaves
     the document (and its undo history) as it was.
 
-    Args:
-        script: C# source code containing a class with public static List<Guid> Run(RhinoDoc doc).
-    Returns:
-        JSON with status (success/compile_error/runtime_error), created GUIDs, or error trace.
+    Returns JSON with status (success/compile_error/runtime_error), created GUIDs, or error trace.
     """
     payload = json.dumps({"type": "execute", "script": script}).encode('utf-8')
 
@@ -2598,34 +2844,34 @@ def execute_rhino_script(script: str) -> str:
 
 @mcp.tool()
 def capture_conditioning_pass(
-    shot: str,
-    out_dir: str,
-    width: int = 832,
-    height: int = 480,
-    passes: str = "rgb,edge,depth",
-    fps: int = 16,
-    chunk: int = 16,
-    rgb_mode: str = "Rendered",
-    edge_mode: str = "Technical",
-    invert_depth: bool = False,
+    shot: Annotated[str, Field(description=(
+        'Camera path as JSON text, in model units, heights as world Z: {"type":"orbit","center":[x,y,z],"radius":r,'
+        '"height":z,"target_height":z,"start_deg":0,"end_deg":360,"frames":81,"lens":35}, or {"type":"track",'
+        '"cam0":[x,y,z],"cam1":[..],"target0":[..],"target1":[..],"frames":81,"lens":35}, or {"type":"keyframes",'
+        '"keyframes":[{"camera":[..],"target":[..],"lens":35}, ...],"frames":81}.'))],
+    out_dir: Annotated[str, Field(description="Folder for the frames, videos and records.")],
+    width: Annotated[int, Field(description="Frame width, px, even.")] = 832,
+    height: Annotated[int, Field(description="Frame height, px, even.")] = 480,
+    passes: Annotated[str, Field(description="Any of rgb, edge, depth, separated by commas.")] = "rgb,edge,depth",
+    fps: Annotated[int, Field(description="Frame rate of the videos.")] = 16,
+    chunk: Annotated[int, Field(description="Frames per call to Rhino; lower it if calls time out.")] = 16,
+    rgb_mode: Annotated[str, Field(description=(
+        "Rhino display mode for rgb; an unknown name keeps the viewport's own."))] = "Rendered",
+    edge_mode: Annotated[str, Field(description="Rhino display mode for edge, as rgb_mode.")] = "Technical",
+    invert_depth: Annotated[bool, Field(description=(
+        "Make near dark; otherwise near is bright, as Wan and ControlNet expect."))] = False,
 ) -> str:
     """
     Capture RGB + edge (line drawing) + depth frames along a camera path from the LIVE Rhino
-    document, as conditioning for geometry-guided video generation (Wan VACE / ControlNet).
+    document. They are conditioning for geometry-guided video generation (Wan VACE / ControlNet).
     Depth and edges are read from the model itself, not estimated, and every frame's camera is
     recorded so the generated video can be re-projected against the source geometry.
 
-    shot: JSON string describing the camera path (model units, usually mm). One of:
-      {"type":"orbit","center":[x,y,z],"radius":r,"height":z,"frames":81,
-       "start_deg":0,"end_deg":90,"lens":35,"target_height":z}
-      {"type":"track","cam0":[x,y,z],"cam1":[..],"target0":[..],"target1":[..],"frames":81,"lens":35}
-      {"type":"keyframes","keyframes":[{"camera":[..],"target":[..],"lens":35}, ...],"frames":81}
     Use 4n+1 frames for Wan models (17, 33, 49, 65, 81). 81 frames = 5 s at 16 fps.
 
     Writes to out_dir: rgb/ edge/ depth/ (f0000.png ...), rgb.mp4 / edge.mp4 / depth.mp4
     (when ffmpeg is available), camera.json (per-frame camera receipt, schema building0.camera/0.1),
-    zrange.csv (per-frame depth range), doc.json, summary.json. Depth is grayscale with near = bright
-    (Rhino's native convention, what Wan/ControlNet depth expects); set invert_depth for near = dark.
+    zrange.csv (per-frame depth range), doc.json, summary.json.
     The user's viewport camera is restored when the pass finishes. Returns the summary JSON.
     """
     try:
@@ -2647,120 +2893,61 @@ def capture_conditioning_pass(
 
 @mcp.tool()
 def validate_structure(
-    guids: list[str],
-    structure_type: str = "beam",
-    load_kn: float = 10.0,
-    material: str = "Steel",
-    engine: str = "auto",
-    fixed_supports: bool = True,
-    self_weight: bool = True,
-    span_m: float | None = None,
-    asset_loads: bool = False,
-    scene_id: str = "",
-    floor_load_kn_m2: float = 0.0,
-    floor_dead_kn_m2: float = 0.0,
-    design_basis: str = "en1990",
-    uls_combination: str | None = None,
-    connections: str = "rigid",
-    stability: str = "auto",
-    design_code: str = "eurocode",
-    detail: bool = False,
-    fabrication: str = "cold_formed",
-    lateral_restraint: str = "joints",
+    guids: Annotated[list[str], Field(description=(
+        "Rhino objects of the structure, with points at its supports (GUIDs); without points the lowest nodes are held."))],
+    structure_type: StructureType = "beam",
+    load_kn: TotalLoad = 10.0,
+    material: StructureMaterial = "Steel",
+    engine: StructureEngine = "auto",
+    fixed_supports: FixedSupports = True,
+    self_weight: SelfWeight = True,
+    span_m: Annotated[float | None, Field(description=(
+        "Span for the deflection limit, m; default: taken from the model. Set it when members are split at every node "
+        "(a 6.2 m joist drawn as two lines). Native engine."))] = None,
+    asset_loads: AssetLoads = False,
+    scene_id: LoadsScene = "",
+    floor_load_kn_m2: FloorLoad = 0.0,
+    floor_dead_kn_m2: FloorDead = 0.0,
+    design_basis: DesignBasis = "en1990",
+    uls_combination: UlsCombination = None,
+    connections: Connections = "rigid",
+    stability: Stability = "auto",
+    design_code: DesignCode = "eurocode",
+    detail: Annotated[bool, Field(description=(
+        "Add a table of members (forces, governing check, utilization, deflection) and support reactions. Native "
+        "engine."))] = False,
+    fabrication: Fabrication = "cold_formed",
+    lateral_restraint: LateralRestraint = "joints",
 ) -> str:
     """
     Validates AI-generated geometry with a structural analysis. The native engine is stable; the
     Karamba route (engine="karamba", or auto for shells) is (BETA).
-    Call this AFTER execute_rhino_script to verify the generated structure is buildable.
+    Call this AFTER execute_rhino_script to check the generated structure. It is a design-stage check,
+    not an engineer's sign-off: torsion is not checked and no wind is applied. Treat an
+    analysis_method "rule_based" result (confidence "low") as an estimate, NOT finite element
+    analysis, and say so when reporting to the user.
 
-    engine="auto" (default) analyses line models (beams, columns, trusses, frames) with
-    Almond's built-in 3D frame solver: analysis_method "native", confidence "high",
-    no Karamba install needed. It is a linear-elastic first-order frame analysis with
-    EN 1993-1-1 member checks (elastic moduli; flexural buckling with L_cr = member
-    length; no lateral-torsional buckling), benchmarked against closed-form results
-    and live Karamba runs. Models with shells, and shell/gridshell/membrane structure
-    types, go to Karamba. engine="karamba" forces the Karamba route, which tries three
-    pathways in strict order of confidence and always tells you which one ran:
+    The native engine (analysis_method "native", confidence "high" for steel) is a linear-elastic
+    3D frame analysis of line models (beams, columns, trusses, frames), second-order where the
+    stability check calls for it, with EN 1993-1-1 member checks: elastic moduli, flexural
+    buckling over the length between joints, lateral-torsional buckling of I-sections. It is
+    benchmarked against closed-form results and live Karamba runs. Permanent loads (G) are self
+    weight, floor build-up and placed items; variable loads (Q) are load_kn, the floor load,
+    contents and occupants. Class 4 sections and webs past the shear buckling limit fail, because
+    the checks do not cover them.
+
+    Models with shells, and under auto the shell, gridshell and membrane types, go to Karamba,
+    which tries three pathways in strict order of confidence and always tells you which one ran:
         analysis_method "api"        — direct Karamba 3.1 API solve, confidence "high"
         analysis_method "template"   — audited capsule GHX template,  confidence "medium"
         analysis_method "rule_based" — heuristic span/slenderness rules, confidence "low"
     The verdict string names the method (e.g. "[RULE-BASED ESTIMATE, LOW CONFIDENCE] ...").
-    Treat rule_based/low results as estimates, NOT finite element analysis, and say so
-    when reporting to the user.
 
     If the structure FAILS, modify the design (add supports, increase member size,
     change material) and call execute_rhino_script + validate_structure again.
     When worst_member_guids is present, edit only those offending members instead
     of regenerating everything. Iterate up to 3 times before reporting the best attempt.
 
-    Args:
-        guids: List of Rhino object GUID strings from execute_rhino_script output.
-        structure_type: Analysis template to use. Options:
-            "beam"       — simple beam bending/deflection
-            "truss"      — axial force/buckling analysis
-            "shell"      — shell stress/displacement
-            "frame"      — moment/shear frame analysis
-            "canopy"     — cantilevered canopy
-            "gridshell"  — large deformation gridshell
-            "membrane"   — form-finding membrane
-            "highrise"   — high-rise structural systems
-        load_kn: Applied load in kN (default 10.0).
-        material: Material type: "Steel", "S355", "Concrete", "Wood", "Aluminium" (default "Steel").
-        engine: "auto" | "native" | "karamba" (see above).
-        fixed_supports: True = fully fixed supports, False = pinned (rotations free).
-        self_weight: include member self weight.
-        span_m: structural span in meters for the L/250 limit when members are split at
-            every node (e.g. a 6.2 m joist drawn as two 3.1 m segments). Native engine only.
-        asset_loads: add the gravity loads of placed library assets (estimated self weight
-            plus in-use contents/occupants from each asset's load entry, e.g. a filled
-            bathtub) where they stand on (or hang from) the frame. Placements come from
-            Rhino objects tagged with an Almond asset id, or from the scene ledger when
-            scene_id is given. Native engine only; the result's "asset_loads" lists every
-            placement with its load and carrying members, or why it was not applied.
-        scene_id: scene ledger to read placements from (default: tagged Rhino objects).
-        floor_load_kn_m2: imposed floor load in kN/m2 (e.g. 2.0 for homes, EN 1991-1-1
-            category A) on every bay enclosed by beams on a level; the beams take it by the
-            45-degree rule (two-way; above 2:1 one-way with triangular end strips on the short
-            beams). Native engine only. A code floor load
-            already covers movable furniture and people: combine it with asset_loads only for
-            heavy specific items, and set load_kn to 0 to avoid double counting.
-        floor_dead_kn_m2: superimposed dead load in kN/m2 (floor build-up, finishes) on the
-            same bays.
-        design_basis: "en1990" (default): deflection at SLS characteristic (G + Q), member
-            checks at ULS 1.35 G + 1.5 Q. G = self weight, floor build-up and the weight of
-            placed items; Q = load_kn, the occupancy floor load, contents and occupants.
-            "unfactored" checks both at G + Q (the Karamba route's basis). Native engine.
-        uls_combination: "6.10" or "6.10ab" (the worse of 6.10a and 6.10b per member). Default:
-            the design code's choice (Eurocode profile: 6.10). A profile that prescribes one
-            expression overrides the request (with a warning).
-        design_code: design code profile for the numbers a code or National Annex sets
-            (gamma_G, gamma_Q, psi_0, xi, gamma_M0, gamma_M1, deflection limit): "eurocode"
-            (default, EN recommended values), any profile from list_design_codes, or "off"
-            (unfactored G + Q, no partial factors; same as design_basis="unfactored").
-            Results carry "design_code" with the values used and any unverified ones.
-        fabrication: hollow steel sections (CHS/RHS) are "cold_formed" (default, EN 10219,
-            buckling curve c) or "hot_finished" (EN 10210, curve a; a0 for S460). The difference
-            is up to about 23 % in buckling resistance; use hot_finished only when specified.
-        lateral_restraint: steel I-section beams are "joints" (default: unrestrained laterally
-            between their joints, so lateral-torsional buckling, EN 1993-1-1 6.3.2, is checked
-            with gravity loads on the top flange) or "continuous" (a deck, slab or bracing holds
-            the compression flange: no LTB check). Native engine.
-        detail: native engine only. Adds "members" (per member: role, length, section, ULS design
-            forces N/V/M/T, governing combination and check, slenderness, chi, stress,
-            utilization, SLS deflection and span/deflection ratio, pinned ends) and "supports"
-            (reactions Fx..Mz at SLS and each ULS combination). Off by default to keep replies short.
-        connections: "rigid" (default: every joint transmits moment) or "simple": beams are
-            pinned (major-axis bending released) and braces pinned in both axes where they
-            stop - not where another member carries on in line - while columns stay
-            continuous. Typical bolted steel and timber framing is closer to "simple"; rigid
-            joints can flatter beam deflection. A curve's user text almond:release = "pinned" |
-            "pinned_start" | "pinned_end" | "rigid" overrides either mode. Native engine.
-        stability: "auto" (default): elastic critical load factor alpha_cr for every ULS
-            combination (EN 1993-1-1 5.2.1) and sway imperfections phi = 1/200 x alpha_h x alpha_m
-            (5.3.2, m per sway direction: columns with at least half their row's average load)
-            in +/-x and +/-y; alpha_cr < 10 runs a second-order (P-Delta) ULS analysis with local
-            bow imperfections e0/L (Table 5.1) on the members 5.3.2(6) names, alpha_cr <= 1 fails
-            as unstable. "off": first-order without imperfections.
     Prefer calling get_construction_guidance BEFORE generating the geometry:
     pick a real construction system and size members from its depth/spacing
     rules. This tool cross-checks the analyzed span against that same library
@@ -2768,41 +2955,33 @@ def validate_structure(
     fits_span and suggested member depths, plus warnings when the span falls
     outside every curated system's range for this structure_type/material).
 
-    Returns:
-        JSON from the bridge plus the construction_check. Top-level fields: status,
-        passed, verdict (text), suggestions, confidence ("high"|"medium"|"low"),
-        warnings, and worst_member_guids
-        (up to 5 Rhino GUIDs of the most over-utilized members — edit those
-        first). status is one of:
-            "pass" / "fail"  — the configured checks ran; passed is true / false.
-            "indicative"     — native engine, Concrete/Wood/Aluminium: forces,
-                               deflection and stability are computed but member
-                               capacity is not checked to that material's code, so
-                               there is no pass/fail (passed is null, confidence
-                               "low"). A deflection or stability failure still
-                               returns "fail".
-            "unavailable"    — Karamba route: the setup needs the Karamba API and
-                               Karamba could not solve it; no estimate was
-                               substituted (no verdict).
-            "incomplete"     — Karamba route: the API solve ran but returned no
-                               deflection or utilization, so it cannot establish a
-                               pass (passed is false).
-            "error"          — bad input or no bridge; see message.
-        Runs with status pass, fail or indicative are recorded for
-        export_structural_report. The results object carries the numbers: max_deflection_mm (native:
-        the governing member's deflection relative to its supports, i.e. the largest
-        deflection / limit; for beam/frame every member is checked against its own span, and a
-        frame working as a surface (vault, gridshell, arch) globally against the span between its
-        supports and locally per member between joints; governing_deflection {member, kind
-        (member|global|local), span_m, limit_mm} names it; largest_deflection_mm and
-        max_displacement_mm, the absolute maximum, alongside), deflection_limit_mm and span_m
-        (the governing member's), storey_drift (native: per storey drift vs h/300, a
-        project default; fails the check except for structure_type "truss"), utilization_ratio,
-        max_stress_mpa, yield_stress_mpa,
-        analysis_method ("native"|"api"|"template"|"rule_based"), reactions_kn
-        (total vertical reaction, api path only), and per_element_utilization —
-        a list of {source_guids, utilization} entries (utilization 1.0 = at
-        capacity) keyed back to the Rhino objects that produced each element.
+    Returns JSON: status, passed, verdict (text), suggestions, confidence ("high"|"medium"|"low"),
+    warnings, results, construction_check and worst_member_guids (up to 5 Rhino GUIDs of the
+    most over-utilized members — edit those first). status is one of:
+        "pass" / "fail"  — the configured checks ran; passed is true / false.
+        "indicative"     — native engine, Concrete/Wood/Aluminium: forces,
+                           deflection and stability are computed but member
+                           capacity is not checked to that material's code, so
+                           there is no pass/fail (passed is null, confidence
+                           "low"). A deflection or stability failure still
+                           returns "fail".
+        "unavailable"    — Karamba route: the setup needs the Karamba API and
+                           Karamba could not solve it; no estimate was
+                           substituted (no verdict).
+        "incomplete"     — Karamba route: the API solve ran but returned no
+                           deflection or utilization, so it cannot establish a
+                           pass (passed is false).
+        "error"          — bad input or no bridge; see message.
+    Runs with status pass, fail or indicative are recorded for export_structural_report.
+
+    Native results: max_deflection_mm is the governing member's deflection relative to its
+    supports (the largest deflection / limit); governing_deflection {member, kind
+    (member|global|local), span_m, limit_mm} names it, and a frame working as a surface (vault,
+    gridshell, arch) is checked globally between its supports and locally between joints.
+    max_displacement_mm is the absolute maximum. storey_drift is judged against h/300, a project
+    default. Also utilization_ratio (1.0 = at capacity), max_stress_mpa, design_code (the values
+    used, unverified ones named), asset_loads (every placement with its load, or why it was not
+    applied) and per_element_utilization, a list of {source_guids, utilization}.
     """
     engine = (engine or "auto").lower()
     if engine not in ("auto", "native", "karamba"):
@@ -3028,7 +3207,7 @@ def _native_validation(guids, structure_type, load_kn, material, fixed_supports,
     return result, None
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def list_design_codes() -> str:
     """
     Lists the design code profiles validate_structure / visualize_structure accept as design_code.
@@ -3049,40 +3228,53 @@ def list_design_codes() -> str:
 
 @mcp.tool()
 def visualize_structure(
-    guids: list[str] | None = None,
-    load_kn: float = 10.0,
-    material: str = "Steel",
-    beam_diameter_mm: float | None = None,
-    beam_wall_mm: float | None = None,
-    self_weight: bool = True,
-    fixed_supports: bool = True,
-    deflection_limit_ratio: float | None = None,
-    span_m: float | None = None,
-    color_by: str = "displacement",
-    scale: float | None = None,
-    reveal: float = 1.0,
-    reanalyze: bool = True,
-    physics: bool = True,
-    display_guids: list[str] | None = None,
-    title: str = "",
-    clear: bool = False,
-    engine: str = "auto",
-    asset_loads: bool = False,
-    scene_id: str = "",
-    floor_load_kn_m2: float = 0.0,
-    floor_dead_kn_m2: float = 0.0,
-    design_basis: str = "en1990",
-    uls_combination: str | None = None,
-    connections: str = "rigid",
-    stability: str = "auto",
-    design_code: str = "eurocode",
-    fabrication: str = "cold_formed",
-    view: str = "deflection",
-    lateral_restraint: str = "joints",
-    structure_type: str = "beam",
+    guids: Annotated[Guids, Field(description=(
+        "Curves of the structural axes plus points at the supports (GUIDs), required unless clear; without points the "
+        "lowest nodes are held."))] = None,
+    load_kn: TotalLoad = 10.0,
+    material: StructureMaterial = "Steel",
+    beam_diameter_mm: Annotated[float | None, Field(description=(
+        "Solve every member as a round hollow section of this diameter; default: each member's own section, CHS 114.3x4 "
+        "where none is found."))] = None,
+    beam_wall_mm: Annotated[float | None, Field(description=(
+        "With beam_diameter_mm: wall thickness; default: diameter / 20."))] = None,
+    self_weight: SelfWeight = True,
+    fixed_supports: FixedSupports = True,
+    deflection_limit_ratio: Annotated[float | None, Field(description=(
+        "Deflection limit as span / this, e.g. 250; default: the design code's."))] = None,
+    span_m: Annotated[float | None, Field(description=(
+        "Span for the deflection limit, m; default: taken from the model. Set it when members are split at every "
+        "node."))] = None,
+    color_by: Annotated[Literal["displacement", "utilization"], Field(description="What the colours show.")] = "displacement",
+    scale: Annotated[float | None, Field(description="Exaggeration of the deformed shape; default: automatic.")] = None,
+    reveal: Annotated[float, Field(description="Fraction of the members drawn, 0 to 1, for staged playback.")] = 1.0,
+    reanalyze: Annotated[bool, Field(description=(
+        "false: redraw the last result with a new scale, color_by, reveal, physics, display_guids or title, cheap enough "
+        "to animate; loads and settings are ignored."))] = True,
+    physics: Annotated[bool, Field(description="false: draw the members without the analysis, for before and after.")] = True,
+    display_guids: Annotated[Guids, Field(description=(
+        "Draw only these members, e.g. one frame line; the analysis still covers all."))] = None,
+    title: Annotated[str, Field(description="Legend title.")] = "",
+    clear: Annotated[bool, Field(description="Remove the drawing instead.")] = False,
+    engine: StructureEngine = "auto",
+    asset_loads: AssetLoads = False,
+    scene_id: LoadsScene = "",
+    floor_load_kn_m2: FloorLoad = 0.0,
+    floor_dead_kn_m2: FloorDead = 0.0,
+    design_basis: DesignBasis = "en1990",
+    uls_combination: UlsCombination = None,
+    connections: Connections = "rigid",
+    stability: Stability = "auto",
+    design_code: DesignCode = "eurocode",
+    fabrication: Fabrication = "cold_formed",
+    view: Annotated[str, one_of(
+        "buckling: the first buckling mode of the governing combination with its alpha_cr (10 or more stable, 1 to 10 "
+        "sway-sensitive, 1 or less unstable). Native engine.", "deflection", "buckling")] = "deflection",
+    lateral_restraint: LateralRestraint = "joints",
+    structure_type: StructureType = "beam",
 ) -> str:
     """
-    Run a live structural analysis on a line model and SHOW it in every Rhino viewport:
+    Run a live structural analysis on a line model and SHOW it in every Rhino viewport. It draws
     the undeformed wireframe, the exaggerated deformed shape coloured blue -> red by
     displacement (or by utilization), supports, load arrows and a legend panel with
     max deflection, the L/limit check and PASS/FAIL. Nothing is baked into the document.
@@ -3091,55 +3283,13 @@ def visualize_structure(
     axes as curves, include Rhino point objects at the supports, call this tool, then
     fix the members it shows in red (add a column, shorten a cantilever, upsize the
     section via beam_diameter_mm) and call it again. validate_structure gives the
-    auditable verdict; this tool is the visual, iterative view of the same solve.
-
-    Args:
-        guids: Curve GUIDs of the structural axes plus point GUIDs marking supports
-            (see fixed_supports). Without points, the lowest nodes are supported.
-        load_kn: Total imposed load in kN, shared equally by the free nodes (-Z).
-        material: "Steel", "S355", "Concrete", "Wood", "Aluminium".
-        beam_diameter_mm, beam_wall_mm: circular hollow section for every member
-            (default: inferred / CHS 114.3x4).
-        self_weight: include gravity.
-        fixed_supports: True = fully fixed supports, False = pinned (rotations free).
-        deflection_limit_ratio: span/ratio limit, e.g. 250 for L/250. Default: the design code's
-            limit (Eurocode profile: 250).
-        span_m: reference span in meters for the limit (default: longest member).
-            Set it when members are split at every node, e.g. a 6.2 m joist drawn
-            as two 3.1 m segments.
-        color_by: "displacement" or "utilization".
-        scale: deformation exaggeration; omit for automatic (~6% of span).
-        reveal: 0..1 fraction of members drawn (for staged construction playback).
-        reanalyze: False re-uses the last solve and only changes the display
-            (scale / color_by / reveal / physics / title) - cheap enough to animate.
-        physics: False draws the same members as plain geometry with no analysis
-            overlay ("physics off"), for before/after comparisons.
-        display_guids: draw only these members (e.g. one frame line for a section
-            view); the analysis still covers every member in guids.
-        title: legend title.
-        clear: remove the overlay.
-        engine: "auto" (default: Almond's native frame solver, no Karamba needed; Karamba
-            when the selection has shells or the bridge cannot export a model),
-            "native" or "karamba".
-        asset_loads, scene_id: add the loads of placed library assets (native engine), as in
-            validate_structure; loaded points are drawn with load arrows.
-        floor_load_kn_m2, floor_dead_kn_m2: floor area loads on every enclosed bay, as in
-            validate_structure.
-        design_basis, uls_combination, design_code: as in validate_structure; the overlay draws
-            the SLS deflected shape coloured by the ULS utilization envelope.
-        connections: "rigid" or "simple", as in validate_structure; pinned ends are drawn
-            as small circles.
-        stability: "auto" or "off", as in validate_structure.
-        view: "deflection" (default) or "buckling": draw the first buckling mode of the
-            governing ULS combination with its alpha_cr (STABLE >= 10, SWAY-SENSITIVE 1-10,
-            UNSTABLE <= 1) instead of the deflected shape.
-        structure_type: as in validate_structure (sets the reference span; storey drift is
-            checked for every type except "truss"). With the same inputs the overlay's PASS/FAIL
-            is validate_structure's native verdict.
+    auditable verdict and says what is not checked; this tool is the visual, iterative
+    view of the same solve: with the same inputs its PASS/FAIL is validate_structure's
+    native verdict.
 
     Returns JSON: status ("pass"|"fail"|"indicative"|"error"|"cleared"), max_deflection_mm
     (native: each member's deflection relative to its supports, the value checked against
-    deflection_limit_mm, as in validate_structure), max_displacement_mm (absolute, incl. column
+    deflection_limit_mm), max_displacement_mm (absolute, incl. column
     shortening and sway; it scales the drawing), storey_drift, failures, class4_members, span_m,
     max_utilization, scale, per-element {source_guids, max_displacement_mm, utilization}, warnings.
     The native engine reports analysis_method "native"; engine="karamba" (BETA) needs
@@ -3510,7 +3660,13 @@ def _render_validation_report(runs: list[dict]) -> str:
 
 
 @mcp.tool()
-def set_support_type(guids: list[str], support: str = "") -> str:
+def set_support_type(
+    guids: Annotated[list[str], Field(description="Rhino points that mark supports (GUIDs).")],
+    support: Annotated[str, Field(description=(
+        "fixed, pinned, roller (free in plan), roller-x / roller-y (slides along x / y), lateral-x / lateral-y (held in "
+        "x / y only) or spring, plus spring stiffnesses kx ky kz (kN/m), rx ry rz (kNm/rad): \"spring kz=50000\" (soil), "
+        "\"fixed rx=8000 ry=8000\" (semi-rigid base). Empty: removes the type."))] = "",
+) -> str:
     """
     Sets the support type of Rhino support points for the structural check.
 
@@ -3518,12 +3674,7 @@ def set_support_type(guids: list[str], support: str = "") -> str:
     visualize_structure. This writes the type as almond:support user text on each point (undoable in
     Rhino); points without one take the run's default (fixed_supports: fixed, or pinned).
 
-    support: "fixed" (all six), "pinned" (translations), "roller" (vertical only: slides in plan),
-    "roller-x" / "roller-y" (vertical + the other horizontal: slides along x / y), "spring" with
-    stiffnesses, all in global axes. Springs: kx ky kz in kN/m, rx ry rz in kNm/rad, and a sprung
-    direction is no longer rigid, e.g. "spring kz=50000" (soil), "fixed rx=8000 ry=8000" (semi-rigid
-    base), "roller-x kz=5000" (elastic bearing). "" or "default" removes the type.
-
+    Directions are global axes; a direction with a spring is no longer rigid.
     The native engine applies every type; the Karamba route holds sprung directions rigid. A support
     point part-way along a member splits the member there. Results report support_types and each
     support's reactions (a spring's reaction is its force on the structure).
@@ -3543,7 +3694,11 @@ def set_support_type(guids: list[str], support: str = "") -> str:
 
 
 @mcp.tool()
-def export_structural_report(path: str = "", limit: int = 50) -> str:
+def export_structural_report(
+    path: Annotated[str, Field(description=(
+        "File to write (.md); default: a new one in reports in the Almond data directory."))] = "",
+    limit: Annotated[int, Field(description="Most runs to include, up to 500.")] = 50,
+) -> str:
     """
     Renders the persisted validate_structure history to a Markdown report.
 
@@ -3554,12 +3709,7 @@ def export_structural_report(path: str = "", limit: int = 50) -> str:
     criteria. Indicative runs (native concrete, timber, aluminium) are labelled
     INDICATIVE: they carry no pass/fail.
 
-    Args:
-        path: Output file path. Default:
-            <user data dir>/reports/structural-validation-<timestamp>.md
-        limit: Maximum number of runs to include (default 50, max 500).
-    Returns:
-        JSON with the report path and run count.
+    Returns JSON with the report path and run count.
     """
     from datetime import datetime, timezone
 
@@ -3589,10 +3739,13 @@ def export_structural_report(path: str = "", limit: int = 50) -> str:
 def _restore_and_place_script(contract: dict, materials: dict[str, dict],
                               x_mm: float, y_mm: float, z_mm: float,
                               rotation_degrees: float, layer: str,
-                              weld_mesh: bool = False) -> str:
+                              weld_mesh: bool = False, scene_cs: str = "") -> str:
     """C# run after a GLB import: optionally weld the meshes for clean Make2D,
     restore metadata, correct the colour drift, collapse duplicate materials,
-    then place per the contract anchor."""
+    then place per the contract anchor. scene_cs (scene_document.placement_cs)
+    tags the placed meshes as a scene item."""
+    reference = scene_document.reference_cs("imported.Select(o => o.Id).ToList()", {
+        "x_mm": x_mm, "y_mm": y_mm, "z_mm": z_mm, "rotation_degrees": rotation_degrees, "scale": 1.0})
     lib_rows = []
     for material_id, material in materials.items():
         r, g, b = (int(v) for v in material["base_color"])
@@ -3748,6 +3901,10 @@ public class Script
         xform = xform * scale;
         foreach (var o in imported) doc.Objects.Transform(o.Id, xform, true);
 
+        // a loose mesh keeps no transform of its own: leave what is needed to read it back
+        {reference}
+        {scene_cs}
+
         // 5. measure what actually landed, for the contract dimension check
         var after = BoundingBox.Empty;
         foreach (var o in imported)
@@ -3763,7 +3920,7 @@ public class Script
             (after.Max.Y - after.Min.Y) * toMM,
             (after.Max.Z - after.Min.Z) * toMM));
         System.IO.File.WriteAllText(
-            System.IO.Path.Combine(System.IO.Path.GetTempPath(), "almond_import_report.json"),
+            @"{Path(tempfile.gettempdir()) / "almond_import_report.json"}",
             "{{\\"stamped\\":" + stamped + ",\\"deduped\\":" + deduped
             + ",\\"vertices_before\\":" + verticesBefore + ",\\"vertices_after\\":" + verticesAfter
             + ",\\"width\\":" + ((after.Max.X - after.Min.X) * toMM).ToString("F1")
@@ -3793,15 +3950,17 @@ public class Script
         return new List<Guid>();
     }}
 }}
-"""
+{scene_document.HELPER_CS}"""
 
 
 @mcp.tool()
 def export_asset_contract(
-    guids: list[str],
-    asset_id: str,
-    name: str = "",
-    output_dir: str = "",
+    guids: Annotated[list[str], Field(description="Rhino objects to export (GUIDs).")],
+    asset_id: Annotated[str, Field(description=(
+        "Id to keep, e.g. canopy-pavilion-01: up to 80 letters, digits, dots, dashes and underscores."))],
+    name: Annotated[str, Field(description="Name for people; default: asset_id.")] = "",
+    output_dir: Annotated[str, Field(description=(
+        "Folder for the files; default: exchange in the Almond data directory."))] = "",
 ) -> str:
     """
     Exports Rhino objects as a portable Almond asset: a GLB plus an asset
@@ -3813,13 +3972,7 @@ def export_asset_contract(
     even though glTF drops per-object metadata. Pair with
     import_asset_contract on the receiving side.
 
-    Args:
-        guids: Rhino object GUIDs to export (from execute_rhino_script).
-        asset_id: Stable id, e.g. "canopy-pavilion-01" (letters, digits, . _ -).
-        name: Human-readable name; defaults to asset_id.
-        output_dir: Destination folder. Default: <user data dir>/exchange.
-    Returns:
-        JSON with the glb path, contract path, and recorded dimensions.
+    Returns JSON with the glb path, contract path, and recorded dimensions.
     """
     if not guids:
         return json.dumps({"status": "error", "message": "At least one GUID is required."})
@@ -3905,11 +4058,11 @@ public class Script
             }
             if (!string.IsNullOrEmpty(mid)) rows.Add(mid + "|" + s);
         }
-        File.WriteAllLines(Path.Combine(Path.GetTempPath(), "almond_matgroups.txt"), rows);
+        File.WriteAllLines(@"%s", rows);
         return new List<Guid>();
     }
 }
-""" % ", ".join('"%s"' % g for g in guids)
+""" % (", ".join('"%s"' % g for g in guids), Path(tempfile.gettempdir()) / "almond_matgroups.txt")
     try:
         _send_and_receive(json.dumps({"type": "execute", "script": script}).encode("utf-8"),
                           timeout=45.0)
@@ -3927,13 +4080,15 @@ public class Script
 
 @mcp.tool()
 def import_asset_contract(
-    contract_path: str,
-    x_mm: float = 0,
-    y_mm: float = 0,
-    z_mm: float = 0,
-    rotation_degrees: float = 0,
-    layer: str = "ALMOND-EXCHANGE",
-    weld_mesh: bool = False,
+    contract_path: Annotated[str, Field(description="Path of the .almond.json file, with its .glb beside it.")],
+    x_mm: Annotated[float, Field(description="World X of the contract's anchor (usually the bottom centre).")] = 0,
+    y_mm: Annotated[float, Field(description="World Y of the anchor.")] = 0,
+    z_mm: Annotated[float, Field(description="World Z of the anchor.")] = 0,
+    rotation_degrees: Annotated[float, Field(description="Rotation about world Z.")] = 0,
+    layer: Annotated[str, Field(description="Layer for the meshes, created if absent.")] = "ALMOND-EXCHANGE",
+    weld_mesh: Annotated[bool, Field(description=(
+        "Weld the meshes so Make2D draws outlines, not texture seams. Drops the texture coordinates: not for textured "
+        "models."))] = False,
 ) -> str:
     """
     Imports an Almond asset contract (from Blender, Unreal, or another Rhino)
@@ -3946,17 +4101,8 @@ def import_asset_contract(
     at the requested point using the contract's anchor, and verify the
     measured size against the contract's recorded dimensions.
 
-    Args:
-        contract_path: Path to a .almond.json contract file.
-        x_mm, y_mm, z_mm: Placement point in millimetres (contract anchor).
-        rotation_degrees: Rotation about world Z.
-        layer: Destination layer, created if absent.
-        weld_mesh: Weld meshes and drop texture coordinates so Make2D draws
-            outlines instead of every texture seam. Off by default here because
-            a foreign GLB may carry textures that need its UVs.
-    Returns:
-        JSON with counts restored/deduplicated and a dimension_check comparing
-        what landed against the contract.
+    Returns JSON with counts restored/deduplicated and a dimension_check comparing
+    what landed against the contract.
     """
     try:
         contract = exchange.load_contract(contract_path)
@@ -3976,7 +4122,7 @@ def _read_guid_lines(path: Path) -> list[str]:
 
 
 def _receive_contract(contract: dict, x_mm: float, y_mm: float, z_mm: float,
-                      rotation_degrees: float, layer: str, weld_mesh: bool = False) -> dict:
+                      rotation_degrees: float, layer: str, weld_mesh: bool = False, scene_cs: str = "") -> dict:
     """Import a loaded contract's GLB into Rhino, restore materials and
     metadata, place it per the contract anchor, and report the dimension
     check. Shared by import_asset_contract and place_generated_asset."""
@@ -4040,7 +4186,7 @@ public class Script
     unknown = sorted(mid for mid, spec in library.items() if not spec)
 
     script = _restore_and_place_script(contract, known, x_mm, y_mm, z_mm,
-                                       rotation_degrees, layer, weld_mesh=weld_mesh)
+                                       rotation_degrees, layer, weld_mesh=weld_mesh, scene_cs=scene_cs)
     try:
         restore = json.loads(_send_and_receive(
             json.dumps({"type": "execute", "script": script}).encode("utf-8"),
@@ -4079,30 +4225,25 @@ public class Script
 
 @mcp.tool()
 def place_generated_asset(
-    asset_id: str,
-    x_mm: float = 0,
-    y_mm: float = 0,
-    z_mm: float = 0,
-    rotation_degrees: float = 0,
-    layer: str = "ALMOND-GEN",
-    weld_mesh: bool = True,
+    asset_id: Annotated[str, Field(description="Library asset, e.g. gen-park-bench-1 (search_generated_assets).")],
+    x_mm: Annotated[float, Field(description="World X of the asset's bottom centre.")] = 0,
+    y_mm: Annotated[float, Field(description="World Y of the asset's bottom centre.")] = 0,
+    z_mm: Annotated[float, Field(description="World Z of its underside.")] = 0,
+    rotation_degrees: Annotated[float, Field(description="Rotation about world Z, counter-clockwise.")] = 0,
+    layer: Annotated[str, Field(description="Layer for the meshes, created if absent.")] = "ALMOND-GEN",
+    weld_mesh: Annotated[bool, Field(description="Weld the mesh and drop its unused texture coordinates, so Make2D draws "
+                                                "outlines instead of texture seams. The shape is unchanged.")] = True,
+    scene_id: Annotated[str, Field(description="Scene to register the item in, so validate_scene_layout checks it.")] = "",
+    room_id: Annotated[str, Field(description="Room of that scene the item belongs to.")] = "",
+    locked: Annotated[bool, Field(description="With scene_id: marks an item that should stay where it is.")] = False,
 ) -> str:
     """
-    Imports a generated-library asset into the open Rhino document and places
-    it at a point (contract anchor = bottom centre, mm), restoring its Almond
-    material and almond:* metadata and verifying the landed size against the
-    contract. Use search_generated_assets to choose an asset_id; afterwards
-    call register_scene_instance so the scene ledger and layout validation
-    know about it. For drawings, place_clean_block gives native, Make2D-clean
+    Places a generated-library asset in the open Rhino document at a point
+    (anchor = bottom centre, mm). Restores its Almond material and almond:*
+    metadata and checks the landed size against the contract. Use search_generated_assets to choose an asset_id. With a
+    scene_id the item is registered in that scene and its document in the same
+    step. For drawings, place_clean_block gives native, Make2D-clean
     geometry for the assets whose fitted plan passes its gates.
-
-    Args:
-        asset_id: e.g. "gen-park-bench-1".
-        x_mm, y_mm, z_mm: placement point in millimetres.
-        rotation_degrees: rotation about world Z.
-        layer: destination layer, created if absent.
-        weld_mesh: weld the mesh and drop its (unused) texture coordinates so
-            Make2D draws outlines, not texture seams. Shape is unchanged.
     """
     asset = generated_asset_indexer.get(asset_id)
     if not asset:
@@ -4118,10 +4259,16 @@ def place_generated_asset(
         # First placement on a PyPI install downloads the GLB + contract (sha256-verified).
         contract_path = model_store.ensure_generated_files(asset, GENERATED_LIBRARY_DIR)["contract"]
         contract = exchange.load_contract(contract_path)
+        scene = _placement_scene(scene_id.strip(), room_id.strip())
     except Exception as exc:
         return json.dumps({"status": "error", "message": str(exc)})
+    scene_cs = ""
+    if scene:
+        row, entries = _new_row(scene, asset_id, room_id.strip(), locked, {
+            "x_mm": x_mm, "y_mm": y_mm, "z_mm": z_mm, "rotation_degrees": rotation_degrees, "scale": 1.0})
+        scene_cs = scene_document.placement_cs("imported.Select(o => o.Id).ToList()", scene["scene_id"], row, entries)
     result = _receive_contract(contract, x_mm, y_mm, z_mm, rotation_degrees, layer,
-                               weld_mesh=weld_mesh)
+                               weld_mesh=weld_mesh, scene_cs=scene_cs)
     if result.get("status") == "success":
         result.update({
             "library_id": "generated_assets",
@@ -4129,26 +4276,244 @@ def place_generated_asset(
             "dimensions_mm": asset.get("dimensions_mm"),
             "clearance_mm": (asset.get("spatial") or {}).get("clearance_mm"),
             "render_material_id": asset.get("render_material_id"),
-            "next_step": "register_scene_instance(scene_id, asset_id=..., x, y, rotation) "
-                         "so validate_scene_layout can see this placement.",
+            **(_register_placement(scene, row, result["imported_guids"]) if scene else {
+                "next_step": "sync_scene adds this placement to the document's scene for validate_scene_layout "
+                             "(or place with a scene_id)."}),
         })
     return json.dumps(result)
 
 
+@mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False})
+def prepare_laser_cut(
+    guids: Annotated[Guids, Field(description="Solids to prepare; default: the selection in Rhino.")] = None,
+    material: Annotated[str, one_of(
+        "What the sheet is (board: any). Names the files, and decides how curved walls are made: hinge cuts in plywood, mdf "
+        "and basswood, bent as it is in card, else flagged.",
+        "board", "plywood", "mdf", "basswood", "balsa", "acrylic", "greyboard", "cardboard", "foamboard", "card")] = "board",
+    thickness_mm: Annotated[float, Field(ge=0.2, le=50, description="Real thickness of the sheet.")] = 3.0,
+    scale: Annotated[float, Field(ge=0.01, le=10000, description=(
+        "Scale denominator: 100 makes a 1:100 model of a building drawn at full size; 1: as drawn."))] = 1.0,
+    sheet_width_mm: Annotated[float, Field(ge=20, le=10000, description="Sheet (laser bed) width.")] = 600.0,
+    sheet_height_mm: Annotated[float, Field(ge=20, le=10000, description="Sheet (laser bed) height.")] = 300.0,
+    spacing_mm: Annotated[float, Field(ge=0, le=100, description="Gap between parts.")] = 2.0,
+    kerf_mm: Annotated[float, Field(ge=0, le=2, description=(
+        "Laser kerf; outlines grow and openings shrink by half of it."))] = 0.0,
+    materials: Annotated[list[dict] | None, Field(description=(
+        'More materials in the same run, each on its own sheets: [{"type": "card", "thickness_mm": 1, "layers": ["Roof"], '
+        '"guids": [...], "sheet_width_mm": 500, "sheet_height_mm": 300, "kerf_mm": 0.1, "name": "roof card"}]. A solid takes '
+        "the one naming its guid or layer (full path, parent or name); type, sheet size, kerf_mm and name are optional."))] = None,
+    max_layers: Annotated[int, Field(ge=1, le=200, description=(
+        "Thickest board to laminate, in sheets; thicker solids are flagged."))] = 4,
+    living_hinges: Annotated[bool, Field(description="Cut hinges into unrolled curved walls.")] = True,
+    engrave_marks: Annotated[bool, Field(description="Score where other boards land.")] = True,
+    assembly_preview: Annotated[bool, Field(description="Add a 3D copy of the cut boards beside the model.")] = True,
+    add_to_rhino: AddToRhino = True,
+    replace: ReplaceEarlier = True,
+    output_dir: OutputDir = "",
+    labels: Annotated[str, one_of(
+        "engrave: on the LABEL layer; score: with the marks on SCORE.", "engrave", "score", "off")] = "engrave",
+    label_format: Annotated[str, one_of(
+        "level: L1-W03; type: W3; number: assembly order; auto: level if the model has storeys, else type.",
+        "auto", "level", "type", "number")] = "auto",
+    label_prefix: Annotated[str, Field(description='Before every label, up to 6 letters, digits, dots or dashes, e.g. "A-".')] = "",
+    label_sheet_number: Annotated[bool, Field(description="Add the sheet number to labels (L1-W03/2).")] = False,
+    rotation: Annotated[str, one_of(
+        "free: parts turn to pack best; grain: they keep their direction along the sheet (plywood).", "free", "grain")] = "free",
+    laser_power_w: Annotated[float, Field(ge=10, le=400, description="Laser tube power, for the suggested settings.")] = 60.0,
+    colour_by: Annotated[str, one_of("Tint of the assembly, sheet maps and cut list.", "level", "material")] = "level",
+) -> str:
+    """
+    Turns the selected Rhino solids into flat, labelled, nested laser-cut
+    sheets, as DXF, SVG and curves in Rhino, with a printable cut list.
+    Use it for physical models of buildings and furniture; no layer setup needed.
+
+    Each pair of opposite parallel faces becomes a board in the real sheet
+    thickness; thicker boards are laminated, butt joints trimmed so the parts
+    fit, curved walls unrolled, parts numbered per storey and type (L1-S01 slab,
+    W wall, R roof or ramp, C curved). "decisions" reports each choice, "flags"
+    what could not be made and what to change: read the flags to the user.
+    cut_list.html has the boards to buy, parts, sheet maps and sheet labels.
+
+    Living hinges are a rule of thumb and the laser settings untested starting
+    points for a test grid on an offcut: say so. Colours are LightBurn's: CUT red
+    (through), SCORE blue, LABEL black, SHEET grey (not output), in Rhino on
+    ALMOND-LASER::<material>::... layers. The model itself is not changed.
+    """
+    def execute(script: str, _what: str) -> dict:
+        try:
+            return json.loads(_send_and_receive(json.dumps(
+                {"type": "execute", "script": script, "timeout_s": 300}).encode("utf-8"), timeout=330.0))
+        except ConnectionRefusedError:
+            return {"status": "error", "message": "Rhino bridge is unavailable."}
+
+    reply = laser_cut.run(
+        execute, guids=guids, material=material, thickness_mm=thickness_mm, scale=scale, sheet_width_mm=sheet_width_mm,
+        sheet_height_mm=sheet_height_mm, spacing_mm=spacing_mm, kerf_mm=kerf_mm, materials=materials,
+        max_layers=max_layers, living_hinges=living_hinges, engrave_marks=engrave_marks,
+        assembly_preview=assembly_preview, add_to_rhino=add_to_rhino, replace=replace, output_dir=output_dir,
+        labels=labels, label_format=label_format, label_prefix=label_prefix, label_sheet_number=label_sheet_number,
+        rotation=rotation, laser_power_w=laser_power_w, colour_by=colour_by)
+    if reply["status"] == "success":
+        reply["next_step"] = ("Tell the user every flag and what to change. The DXF/SVG files are in millimetres: "
+                              "CUT (red) is cut through, SCORE (blue) and LABEL (black) are light vector lines. "
+                              "Point them to cut_list.html (print it; the last page has a label per sheet). The "
+                              "laser settings are starting points for a test grid on an offcut, not tested "
+                              "settings. Living hinges are a rule of thumb; cut one on an offcut first.")
+    return json.dumps(reply)
+
+
+@mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False})
+def prepare_3d_print(
+    guids: Annotated[Guids, Field(description="Objects to print; default: the selection in Rhino.")] = None,
+    printer: Annotated[str, one_of(
+        "Bambu Lab build volume, or generic (220 x 220 x 250 mm).",
+        "A1mini", "A1", "P1S", "X1C", "P2S", "H2S", "H2D", "generic")] = "A1",
+    filament: Annotated[str, one_of("Filament type.", "PLA", "PETG", "ABS", "TPU")] = "PLA",
+    layer_height_mm: Annotated[float, Field(ge=0.04, description=(
+        "0.08 to 0.28 are the stock profiles of a 0.4 mm nozzle; at most 0.8 x nozzle_mm."))] = 0.2,
+    wall_loops: Annotated[int, Field(ge=1, le=20, description="Walls around every layer.")] = 2,
+    top_layers: Annotated[int | None, Field(ge=0, le=100, description=(
+        "Solid layers on top; default: as the stock profiles (at least 1 mm)."))] = None,
+    bottom_layers: Annotated[int | None, Field(ge=0, le=100, description=(
+        "Solid layers below; default: as the stock profiles (3 at 0.2 mm)."))] = None,
+    infill_percent: Annotated[float, Field(ge=0, le=100, description="Sparse infill density; 100: solid.")] = 15.0,
+    infill_pattern: Annotated[str, one_of(
+        "adaptive_cubic is denser near walls and under tops; lightning only holds up top surfaces (least filament).",
+        "concentric", "rectilinear", "aligned_rectilinear", "grid", "line", "cubic", "adaptive_cubic", "triangles",
+        "tri_hexagon", "gyroid", "honeycomb", "honeycomb_3d", "hilbert_curve", "archimedean_chords", "octagram_spiral",
+        "cross_hatch", "lightning")] = "grid",
+    supports: Annotated[str, one_of(
+        "normal: a block under every overhang; buildplate: only where it can stand on the bed; tree: thin branches, less "
+        "filament and less contact.", "off", "normal", "buildplate", "tree")] = "normal",
+    support_angle: Annotated[float, Field(ge=0, le=89, description=(
+        "Overhangs flatter than this get supports, degrees from horizontal."))] = 30.0,
+    brim: Annotated[str, one_of("auto: when the part is tall for its footprint.", "auto", "on", "off")] = "auto",
+    scale: Annotated[float, Field(ge=0.001, le=100000, description=(
+        "Scale denominator: 100 prints a building drawn at full size at 1:100; 1: as drawn."))] = 1.0,
+    nozzle_mm: Annotated[float, Field(ge=0.2, le=0.8, description="Nozzle diameter; line widths follow it.")] = 0.4,
+    cost_per_kg: Annotated[float, Field(ge=0, le=100000, description="Filament price, to get a cost.")] = 0.0,
+    toolpaths: Annotated[str, one_of(
+        "Paths to draw in Rhino; auto: inner lines of a heavy print only on every Nth layer.", "auto", "all", "none")] = "auto",
+    add_to_rhino: AddToRhino = True,
+    replace: ReplaceEarlier = True,
+    output_dir: OutputDir = "",
+    gcode: Annotated[bool, Field(description=(
+        "Also write EXPERIMENTAL, uncalibrated G-code for Marlin or Klipper printers, never Bambu. Only when the user asks, "
+        "and pass on its warning."))] = False,
+    gcode_flavour: Annotated[str, one_of("Printer firmware.", "marlin", "klipper")] = "marlin",
+) -> str:
+    """
+    Slices the selected Rhino objects for an FDM 3D printer: a preview with
+    layers, supports and tool paths, print time, filament, and STL and 3MF files.
+    Takes solids, SubDs, meshes and blocks.
+
+    The slicer is Almond's own, with the stock values of Bambu Studio's "0.20mm
+    Standard" profile: time and filament are estimates, say so. To print, open
+    the STL or 3MF in the printer's slicer; nothing is sent to a printer.
+
+    Returns "time", "filament_use" (grams, metres, support, cost), "line_types",
+    "decisions" and "flags" with what to change: open meshes, walls under two
+    lines (0.84 mm at print size), overhangs without supports, objects with
+    nothing under them, a model larger than the bed (with the scale that fits).
+    Read the flags to the user.
+
+    The preview stands beside the model on ALMOND-PRINT::PRINT, LAYER LINES,
+    SUPPORT, BED and PATHS::<line type>; hide PRINT and LAYER LINES to see the
+    paths inside. The Almond panel can play the print back. The model itself is
+    not changed.
+    """
+    def execute(script: str, _what: str) -> dict:
+        try:
+            return json.loads(_send_and_receive(json.dumps(
+                {"type": "execute", "script": script, "timeout_s": 300}).encode("utf-8"), timeout=330.0))
+        except ConnectionRefusedError:
+            return {"status": "error", "message": "Rhino bridge is unavailable."}
+
+    reply = print_3d.run(
+        execute, guids=guids, printer=printer, filament=filament, layer_height_mm=layer_height_mm,
+        wall_loops=wall_loops, top_layers=top_layers, bottom_layers=bottom_layers, infill_percent=infill_percent,
+        infill_pattern=infill_pattern, supports=supports, support_angle=support_angle, brim=brim, scale=scale,
+        nozzle_mm=nozzle_mm, cost_per_kg=cost_per_kg, toolpaths=toolpaths, add_to_rhino=add_to_rhino,
+        replace=replace, output_dir=output_dir, gcode=gcode, gcode_flavour=gcode_flavour)
+    if reply["status"] == "success":
+        reply["next_step"] = ("Tell the user every flag and what to change, and that the time and filament are "
+                              "estimates from Almond's own slicer. To print, open the STL or 3MF in the printer's "
+                              "slicer (Bambu Studio for a Bambu Lab printer)."
+                              + (" The G-code is experimental and uncalibrated: say so, and that it is for Marlin or "
+                                 "Klipper printers at the user's own risk." if gcode else ""))
+    return json.dumps(reply)
+
+
+class _NoCleanBlock(ValueError):
+    """Why an asset cannot be placed as a clean block; ``details`` go into the tool's reply."""
+
+    def __init__(self, message: str, **details):
+        super().__init__(message)
+        self.details = details
+
+
+def _clean_block(asset: dict) -> tuple[dict, dict]:
+    """(plan, contract) of an asset that can be placed as a native block; _NoCleanBlock says why it cannot."""
+    asset_id = asset["asset_id"]
+    library_root = Path(GENERATED_LIBRARY_DIR).resolve()
+    plans = clean_blocks.load_library_plans(library_root)
+    plan = plans.get("assets", {}).get(asset_id)
+    if not plan or not plan.get("eligible"):
+        raise _NoCleanBlock(
+            f"{asset_id} has no clean-block plan that passes the gates"
+            + (f": {plan.get('reason')}" if plan else ": none has been made for it yet."),
+            eligible_asset_ids=plans.get("eligible", []),
+            fallback=f"place_generated_asset(asset_id='{asset_id}') places the welded mesh.")
+    try:
+        # First use on a PyPI install downloads the GLB + contract (sha256-verified).
+        contract = exchange.load_contract(model_store.ensure_generated_files(asset, library_root)["contract"])
+        source = Path(contract["_resolved_file"]).read_bytes()
+    except Exception as exc:
+        raise _NoCleanBlock(str(exc)) from exc
+    if hashlib.sha256(source).hexdigest() != plan.get("source_sha256"):
+        raise _NoCleanBlock(f"The clean-block plan for {asset_id} was fitted to a different GLB; "
+                            "rebuild it with python tools/build_clean_blocks.py.")
+    return plan, contract
+
+
+def _clean_block_material(contract: dict) -> tuple[str, dict | None]:
+    material_id = next((row["material_id"] for row in contract.get("materials", []) if row.get("material_id")), "")
+    return material_id, material_library.get(material_id) if material_id else None
+
+
+def _fallback_warning(count: int) -> dict:
+    return {"warning": f"{count} SubD part(s) could not be interpolated through their cage in this Rhino "
+                       "and were built as plain SubD of the cage (slightly smaller than the fitted shape; "
+                       "deviation_from_mesh_mm does not cover them)."} if count else {}
+
+
+def _clean_block_arguments(plan: dict, contract: dict) -> dict:
+    """What clean_blocks.placement_script needs about the asset, besides where it goes."""
+    material_id, material = _clean_block_material(contract)
+    return {
+        "material": material, "material_name": exchange.material_name(material_id) if material else "",
+        "passport": contract.get("passport"),
+        "cage_path": str(paths.rhino_readable(Path(GENERATED_LIBRARY_DIR).resolve() / plan["cage_file"]))
+        if plan.get("cage_file") else "",
+    }
+
+
 @mcp.tool()
 def place_clean_block(
-    asset_id: str,
-    x_mm: float = 0,
-    y_mm: float = 0,
-    z_mm: float = 0,
-    rotation_degrees: float = 0,
-    layer: str = "ALMOND-BLOCKS",
+    asset_id: Annotated[str, Field(description="Library asset, e.g. gen-dining-table-rect-1.")],
+    x_mm: Annotated[float, Field(description="World X of the asset's bottom centre.")] = 0,
+    y_mm: Annotated[float, Field(description="World Y of the asset's bottom centre.")] = 0,
+    z_mm: Annotated[float, Field(description="World Z of its underside.")] = 0,
+    rotation_degrees: Annotated[float, Field(description="Rotation about world Z, counter-clockwise.")] = 0,
+    layer: Annotated[str, Field(description="Layer for the block instance, created if absent.")] = "ALMOND-BLOCKS",
+    scene_id: Annotated[str, Field(description="Scene to register the item in, so validate_scene_layout checks it.")] = "",
+    room_id: Annotated[str, Field(description="Room of that scene the item belongs to.")] = "",
+    locked: Annotated[bool, Field(description="With scene_id: marks an item that should stay where it is.")] = False,
 ) -> str:
     """
     Places a generated-library asset as a native Rhino block instead of its
-    mesh: one closed box or cylinder polysurface per part (top, legs, rails,
-    slats, carcass boards...),
-    repeated parts as one nested block, parts on shared ALMOND-PARTS::<role>
+    mesh. One closed box or cylinder polysurface per part (top, legs, rails,
+    slats, carcass boards...), repeated parts as one nested block, parts on shared ALMOND-PARTS::<role>
     layers with lineweights, insertion point at the bottom centre, almond:*
     metadata and the passport on the instance. Make2D then gives a handful of
     clean lines instead of hundreds of mesh fragments.
@@ -4157,13 +4522,8 @@ def place_clean_block(
     max <= 25 mm from the source mesh) can be placed this way; the error lists
     the eligible ids. Others: use place_generated_asset (which welds the mesh).
     The block definition is reused when it is already in the document.
-    Afterwards call register_scene_instance like any placement.
-
-    Args:
-        asset_id: e.g. "gen-dining-table-rect-1".
-        x_mm, y_mm, z_mm: insertion point in millimetres (bottom centre).
-        rotation_degrees: rotation about world Z.
-        layer: layer for the block instance, created if absent.
+    With a scene_id the item is registered in that scene and its document in the
+    same step.
     """
     asset = generated_asset_indexer.get(asset_id)
     if not asset:
@@ -4171,38 +4531,25 @@ def place_clean_block(
     values = [x_mm, y_mm, z_mm, rotation_degrees]
     if not all(isinstance(v, (int, float)) and math.isfinite(v) for v in values):
         return json.dumps({"status": "error", "message": "Placement values must be finite numbers."})
-    library_root = Path(GENERATED_LIBRARY_DIR).resolve()
-    plans = clean_blocks.load_library_plans(library_root)
-    plan = plans.get("assets", {}).get(asset_id)
-    if not plan or not plan.get("eligible"):
-        return json.dumps({
-            "status": "error",
-            "message": f"{asset_id} has no clean-block plan that passes the gates"
-                       + (f": {plan.get('reason')}" if plan else ": none has been made for it yet."),
-            "eligible_asset_ids": plans.get("eligible", []),
-            "fallback": f"place_generated_asset(asset_id='{asset_id}') places the welded mesh.",
-        })
     try:
-        # First use on a PyPI install downloads the GLB + contract (sha256-verified).
-        contract = exchange.load_contract(model_store.ensure_generated_files(asset, library_root)["contract"])
-        source = Path(contract["_resolved_file"]).read_bytes()
-    except Exception as exc:
+        plan, contract = _clean_block(asset)
+    except _NoCleanBlock as exc:
+        return json.dumps({"status": "error", "message": str(exc), **exc.details})
+    try:
+        scene = _placement_scene(scene_id.strip(), room_id.strip())
+    except (ValueError, scene_document.DocumentUnavailable) as exc:
         return json.dumps({"status": "error", "message": str(exc)})
-    if hashlib.sha256(source).hexdigest() != plan.get("source_sha256"):
-        return json.dumps({"status": "error",
-                           "message": f"The clean-block plan for {asset_id} was fitted to a different GLB; "
-                                      "rebuild it with python tools/build_clean_blocks.py."})
-    material_id = next((row["material_id"] for row in contract.get("materials", []) if row.get("material_id")), "")
-    material = material_library.get(material_id) if material_id else None
+    scene_cs = ""
+    if scene:
+        row, entries = _new_row(scene, asset_id, room_id.strip(), locked, {
+            "x_mm": x_mm, "y_mm": y_mm, "z_mm": z_mm, "rotation_degrees": rotation_degrees, "scale": 1.0})
+        scene_cs = scene_document.placement_cs("new[] { id }", scene["scene_id"], row, entries)
     report_path = Path(tempfile.gettempdir()) / "almond_clean_block_report.json"
     report_path.unlink(missing_ok=True)
     try:
         script = clean_blocks.placement_script(
             plan, x_mm=x_mm, y_mm=y_mm, z_mm=z_mm, rotation_degrees=rotation_degrees, layer=layer,
-            report_path=str(report_path), material=material,
-            material_name=exchange.material_name(material_id) if material else "",
-            passport=contract.get("passport"),
-            cage_path=str(paths.rhino_readable(library_root / plan["cage_file"])) if plan.get("cage_file") else "")
+            report_path=str(report_path), scene_cs=scene_cs, **_clean_block_arguments(plan, contract))
         result = json.loads(_send_and_receive(
             json.dumps({"type": "execute", "script": script}).encode("utf-8"), timeout=120.0))
     except ConnectionRefusedError:
@@ -4215,7 +4562,6 @@ def place_clean_block(
         report = json.loads(report_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return json.dumps({"status": "error", "message": "Rhino ran the block script but wrote no report."})
-    fallbacks = int(report.get("subd_interpolation_fallbacks") or 0)
     return json.dumps({
         "status": "success",
         "asset_id": asset_id,
@@ -4223,36 +4569,38 @@ def place_clean_block(
         "block_definition": report.get("definition"),
         "definition_reused": report.get("reused"),
         "nested_definitions": report.get("nested_definitions"),
-        **({"warning": f"{fallbacks} SubD part(s) could not be interpolated through their cage in this Rhino "
-                       "and were built as plain SubD of the cage (slightly smaller than the fitted shape; "
-                       "deviation_from_mesh_mm does not cover them)."} if fallbacks else {}),
+        **_fallback_warning(int(report.get("subd_interpolation_fallbacks") or 0)),
         "parts": sum(len(g["members"]) for g in plan["groups"]) + len(plan.get("subd_parts", [])),
         "strategy": plan.get("strategy"),
         "roles": plan.get("roles"),
         "deviation_from_mesh_mm": plan.get("deviation"),
-        "material_id": material_id or None,
+        "material_id": _clean_block_material(contract)[0] or None,
         "dimension_check": exchange.dimension_report(contract, report),
         "layer": layer,
         "part_layers": f"{clean_blocks.PART_LAYER_ROOT}::<role>",
-        "next_step": "register_scene_instance(scene_id, asset_id=..., x, y, rotation) "
-                     "so validate_scene_layout can see this placement; draw_clean_block "
-                     "for its plan and elevations.",
+        **(_register_placement(scene, row, [report["instance"]]) if scene else {
+            "next_step": "sync_scene adds this placement to the document's scene for validate_scene_layout (or "
+                         "place with a scene_id); draw_clean_block for its plan and elevations."}),
     })
 
 
 @mcp.tool()
 def draw_clean_block(
-    instance_id: str = "",
-    asset_id: str = "",
-    views: list[str] | None = None,
-    scale: int = 20,
-    x_mm: float | None = None,
-    y_mm: float | None = None,
-    replace: bool = True,
+    instance_id: Annotated[str, Field(description=(
+        "Block instance to draw (GUID); default: the selected clean block, else the only one of asset_id."))] = "",
+    asset_id: Annotated[str, Field(description="Finds the block by its library id, e.g. gen-dining-chair-1.")] = "",
+    views: Annotated[list[Literal["plan", "front", "side", "back", "axon"]] | None, Field(description=(
+        "Views to draw, each once; default: plan, front, side."))] = None,
+    scale: Annotated[int, Field(description=(
+        "Drawing scale 1:N, one of 5, 10, 20, 25, 50, 100; sets the simplification and plot weights."))] = 20,
+    x_mm: Annotated[float | None, Field(description=(
+        "World X of the front elevation's lower-left corner; default: 1 m right of the block."))] = None,
+    y_mm: Annotated[float | None, Field(description="World Y of that corner; default: the block's lowest Y.")] = None,
+    replace: Annotated[bool, Field(description="Delete this block's earlier drawing first.")] = True,
 ) -> str:
     """
     Draws a placed clean block (from place_clean_block) as architectural
-    linework in the Rhino document: plan, front and side elevation in
+    linework in the Rhino document. Plan, front and side elevation stand in
     third-angle projection, true size, next to the block. It runs Make2D in
     the block's own frame (a rotated block still gets its front elevation),
     then cleans it the way a draughtsperson would: duplicate and overlapping
@@ -4266,19 +4614,6 @@ def draw_clean_block(
     standard.md) when plan, front and side are drawn: AAA and AA are usable
     as drawn, A needs manual cleanup. Takes about 25 s for a box block and
     3-10 minutes for one with fine SubD parts (most of it Make2D in Rhino).
-
-    Args:
-        instance_id: GUID of the block instance. If empty, the one selected
-            clean block is drawn (of asset_id, if given), else the only
-            clean block of asset_id in the document.
-        asset_id: e.g. "gen-dining-chair-1", to find the instance.
-        views: any of "plan", "front", "side", "back", "axon"; default plan,
-            front, side.
-        scale: drawing scale 1:N, one of 5, 10, 20, 25, 50, 100 (ISO 5455).
-            Sets how far the linework is simplified and the plot weights.
-        x_mm, y_mm: lower-left corner of the front elevation in model space;
-            default 1 m right of the block.
-        replace: delete this block's earlier drawing first.
     """
     views = list(views or block_drawing.GRADED_VIEWS)
     bad = [v for v in views if v not in block_drawing.ALL_VIEWS]
@@ -4363,29 +4698,28 @@ def draw_clean_block(
     })
 
 
-@mcp.tool()
-def get_blender_helper_script(action: str, asset_id: str = "", name: str = "",
-                              output_dir: str = "", material_id: str = "",
-                              object_names: list[str] | None = None) -> str:
+@mcp.tool(annotations=READ_ONLY)
+def get_blender_helper_script(
+    action: Annotated[str, one_of(
+        "export: the Blender selection as a GLB and an Almond asset contract. materials: creates Almond library materials "
+        "and assigns them to objects.", "export", "materials")],
+    asset_id: Annotated[str, Field(description=(
+        "export: id for the asset, required: up to 80 letters, digits, dots, dashes and underscores."))] = "",
+    name: Annotated[str, Field(description="export: name for people; default: asset_id.")] = "",
+    output_dir: Annotated[str, Field(description="export: folder for the files; default: Almond's exchange folder.")] = "",
+    material_id: Annotated[str, Field(description="materials: from list_materials, required.")] = "",
+    object_names: Annotated[list[str] | None, Field(description=(
+        "materials: names of the Blender objects, required."))] = None,
+) -> str:
     """
     Returns Python to run inside Blender (via blender-mcp's execute_code) so
     Blender participates in the Almond workflow without a dedicated bridge.
 
-    Actions:
-        "export"    - export the current Blender selection as an Almond asset
-                      contract + GLB (measured from evaluated mesh data,
-                      because Blender inflates curve bounding boxes).
-        "materials" - create Almond library materials in Blender (sRGB values
-                      converted to linear) and assign them to named objects,
-                      tagging both with almond:* properties.
+    An export is measured from evaluated mesh data, because Blender inflates
+    curve bounding boxes. Materials have their sRGB values converted to linear,
+    and both material and objects are tagged with almond:* properties.
 
-    Args:
-        action: "export" or "materials".
-        asset_id, name, output_dir: for "export" (output_dir defaults to the
-            Almond exchange folder).
-        material_id, object_names: for "materials".
-    Returns:
-        JSON with a "script" field to pass to Blender's execute_code.
+    Returns JSON with a "script" field to pass to Blender's execute_code.
     """
     action = action.strip().lower()
     if action == "export":
@@ -4411,8 +4745,12 @@ def get_blender_helper_script(action: str, asset_id: str = "", name: str = "",
     return json.dumps({"status": "error", "message": 'action must be "export" or "materials".'})
 
 
-@mcp.tool()
-def list_capsules(capability: str = "", audited_only: bool = False) -> str:
+@mcp.tool(annotations=READ_ONLY)
+def list_capsules(
+    capability: Annotated[str, one_of("What the capsule does; default: all.",
+                                      "analyze", "generate", "form_find", "aggregate")] = "",
+    audited_only: Annotated[bool, Field(description="Only capsules that run_gh_definition accepts.")] = False,
+) -> str:
     """
     Lists Grasshopper capsules: GH definitions with a typed, audited input/output
     contract that can be executed via run_gh_definition.
@@ -4421,13 +4759,9 @@ def list_capsules(capability: str = "", audited_only: bool = False) -> str:
     Each entry is a compact card with capsule_id, capability, structure_type,
     audited flag, and the reserved ALMOND_IN_* / ALMOND_OUT_* port names. Only
     capsules with audited=true can actually run; audited=false capsules are
-    retrieval context only (read them via get_logic_by_id instead).
+    retrieval context only (read them with get_grasshopper_example instead).
 
-    Args:
-        capability: Optional filter: "analyze", "generate", "form_find", or "aggregate".
-        audited_only: When true, list only capsules that run_gh_definition will accept.
-    Returns:
-        JSON with total and a list of compact capsule cards.
+    Returns JSON with total and a list of compact capsule cards.
     """
     page = retrieval_store.search_capsules(
         capability=capability,
@@ -4442,10 +4776,13 @@ def list_capsules(capability: str = "", audited_only: bool = False) -> str:
 
 @mcp.tool()
 def run_gh_definition(
-    capsule_id: str,
-    inputs: dict,
-    seed: int | None = None,
-    timeout_s: float = 60.0,
+    capsule_id: Annotated[str, Field(description="Audited capsule from list_capsules, e.g. karamba_beam_v1.")],
+    inputs: Annotated[dict, Field(description=(
+        'Values by exact ALMOND_IN_* port name. Geometry ports: {"guids": ["..."]}, objects in the Rhino document; number, '
+        "integer, string and bool ports: the value; their [] forms: a flat list. Use each port's declared units: nothing "
+        "is converted. Optional ports left out take the capsule's defaults."))],
+    seed: Annotated[int | None, Field(description="Random seed, for definitions that use one.")] = None,
+    timeout_s: Annotated[float, Field(gt=0, le=600, description="Time allowed for the solve, s.")] = 60.0,
 ) -> str:
     """
     Runs an audited Grasshopper capsule (GH definition + typed contract) through
@@ -4457,36 +4794,16 @@ def run_gh_definition(
     manifest before anything is sent to Rhino, so errors from this tool name the
     exact port at fault.
 
-    Input value forms (keyed by the exact ALMOND_IN_* port name):
-      - Geometry ports (point/curve/mesh/brep and their [] list forms):
-        {"guids": ["<rhino-object-guid>", ...]} referencing objects already in
-        the Rhino document.
-      - number / integer / string / bool ports: the raw JSON value.
-      - number[] / integer[] / string[] ports: a flat JSON list.
-    Units are declared per port in the manifest — supply values in those units;
-    nothing is guessed or auto-converted client-side. Optional inputs may be
-    omitted; the capsule's declared defaults then apply inside the definition.
-
     Only audited capsules run. audited=false means the GHX has no verified
     ALMOND_IN_*/ALMOND_OUT_* harness params yet; this tool refuses it
     (see capsules/AUTHORING.md for how to harness one).
 
-    The response's "outputs" object is keyed by ALMOND_OUT_* names; interpret
-    each value using the manifest's semantics field (e.g. max_nodal_displacement,
-    per_element_utilization) and declared units. The response also carries
-    analysis_method (api|template|rule_based), confidence (high|medium|low),
-    warnings, and baked_guids — report method and confidence honestly;
-    rule_based/low means an estimate, not FEA.
-
-    Args:
-        capsule_id: Stable capsule identifier from list_capsules (e.g. "karamba_beam_v1").
-        inputs: Object mapping ALMOND_IN_* port names to values (forms above).
-        seed: Optional integer seed for stochastic definitions; omit for deterministic ones.
-        timeout_s: Solver budget in seconds (default 60, max 600).
-    Returns:
-        JSON with status, capsule_id, outputs, baked_guids, analysis_method,
-        confidence, warnings, and error — or a validation error naming the
-        offending input and the valid port names.
+    Returns JSON with status, capsule_id, outputs, baked_guids, analysis_method
+    (api|template|rule_based), confidence (high|medium|low), warnings and error.
+    outputs is keyed by ALMOND_OUT_* names; interpret each value using the
+    manifest's semantics field (e.g. max_nodal_displacement,
+    per_element_utilization) and declared units. Report method and confidence
+    honestly: rule_based/low means an estimate, not FEA.
     """
     manifest = retrieval_store.get_capsule(capsule_id)
     if not manifest:
@@ -4506,7 +4823,7 @@ def run_gh_definition(
             "message": (
                 f"Capsule '{capsule_id}' is not audited: its definition has no verified "
                 "ALMOND_IN_*/ALMOND_OUT_* harness params, so run_gh_definition refuses to "
-                "execute it. It remains available as retrieval context (get_logic_by_id). "
+                "execute it. It remains available as retrieval context (get_grasshopper_example). "
                 "See capsules/AUTHORING.md for how to harness and audit the definition."
                 + (f" Audit note: {audit_note}" if audit_note else "")
             ),
@@ -4594,38 +4911,21 @@ def run_gh_definition(
         return json.dumps({"status": "error", "message": f"Bridge error: {e}"})
 
 
-@mcp.tool()
-def publish_objects_to_chestnut(
+def _publish_objects(
     guids: list[str],
     asset_name: str,
-    asset_id: str = "",
-    body_type: str = "static",
-    collider: str = "box",
-    preserve_scale: bool = True,
-    mass: float = 0.0,
+    asset_id: str,
+    body_type: str,
+    collider: str,
+    preserve_scale: bool,
+    mass: float,
 ) -> str:
     """
     Exports specific Rhino objects as one GLB and publishes them to Chestnut.
 
-    Use this after execute_rhino_script (and optionally validate_structure), passing
-    the returned object GUIDs. Reusing asset_id updates the existing Chestnut asset
-    without changing placements that already reference it.
-
-    Args:
-        guids: Rhino object GUIDs to export. Unrelated document objects are excluded.
-        asset_name: Human-readable name shown in Chestnut.
-        asset_id: Stable optional ID for linked updates. Generated deterministically
-                  from the Rhino document and GUIDs when omitted.
-        body_type: "static" for architecture, "dynamic" for loose props, or
-                   "kinematic" for script-driven objects.
-        collider: Collider intent: "box", "convex", "compound", or "trimesh".
-                  Chestnut currently falls back to a box where needed.
-        preserve_scale: Keep Rhino's real-world dimensions instead of normalizing
-                        the model to a one-metre display prop.
-        mass: Physics mass in kilograms. Static bodies always use zero.
-    Returns:
-        JSON containing the stable Chestnut asset ID, URL, metadata, and whether
-        the operation created or updated the asset.
+    asset_id is the stable link: reusing it updates the asset without changing placements that already
+    reference it; empty derives one from the Rhino document and GUIDs. body_type is static, dynamic or
+    kinematic, collider box, convex, compound or trimesh (Chestnut falls back to a box where needed).
     """
     if not guids:
         return json.dumps({"status": "error", "message": "At least one Rhino object GUID is required."})
@@ -4713,75 +5013,60 @@ def publish_objects_to_chestnut(
             pass
 
 
+CHESTNUT_BEHAVIORS = {
+    "architecture": {"body_type": "static", "mass": 0.0},
+    "object": {"body_type": "dynamic", "mass": 1.0},
+    "animated": {"body_type": "kinematic", "mass": 0.0},
+}
+
+
 @mcp.tool()
 def publish_to_chestnut(
-    guids: list[str],
-    asset_name: str,
-    behavior: str = "auto",
-    asset_id: str = "",
+    guids: Annotated[list[str], Field(description="Rhino object GUIDs; nothing else in the document is exported")],
+    asset_name: Annotated[str, Field(description="Name shown in Chestnut")],
+    behavior: Annotated[str, Field(description="architecture (fixed), object (movable, falls), animated (moved by a "
+                                               "script), or auto")] = "auto",
+    asset_id: Annotated[str, Field(description="Stable link ID; reuse it to update an asset already published")] = "",
+    collider: Annotated[str, Field(description="box, convex, compound or trimesh")] = "box",
+    preserve_scale: Annotated[bool, Field(description="Keep real-world size; false makes a one-metre prop")] = True,
+    mass: Annotated[float, Field(description="kg; 0 = the behavior's own (a fixed object has none)")] = 0.0,
 ) -> str:
     """
-    Publishes Rhino objects to Chestnut using safe semantic defaults.
+    Publishes Rhino objects to Chestnut as one GLB, when the user asks to publish or share there.
 
-    This is the preferred publishing tool for normal use. It hides collider,
-    scale, mass, and rigid-body details. Call it when the user says things such
-    as "publish that to Chestnut".
-
-    Args:
-        guids: Rhino object GUIDs returned by execute_rhino_script.
-        asset_name: Human-readable asset name.
-        behavior: Optional semantic preset:
-            "auto"         — infer architecture versus movable object from name
-            "architecture" — fixed building, terrain, structure, or enclosure
-            "object"       — movable physical prop affected by gravity
-            "animated"     — script-driven door, lift, platform, or mechanism
-        asset_id: Optional stable link ID. Omit for a deterministic Rhino link.
+    With behavior="auto" it guesses fixed or movable from the words in asset_name (a heuristic); the reply says what it
+    chose and why, so set behavior when that is wrong. Returns the Chestnut asset ID and URL.
     """
     behavior = behavior.lower().strip()
-    if behavior not in {"auto", "architecture", "object", "animated"}:
-        return json.dumps({
-            "status": "error",
-            "message": "behavior must be auto, architecture, object, or animated.",
-        })
-
+    basis = "given"
     if behavior == "auto":
         architecture_words = {
             "architecture", "building", "pavilion", "house", "wall", "floor",
             "roof", "terrain", "landscape", "bridge", "structure", "room",
             "facade", "tower", "canopy", "shell", "frame",
         }
-        words = set(re.findall(r"[a-z]+", asset_name.lower()))
-        behavior = "architecture" if words & architecture_words else "object"
-
-    presets = {
-        "architecture": {"body_type": "static", "collider": "box", "mass": 0.0},
-        "object": {"body_type": "dynamic", "collider": "box", "mass": 1.0},
-        "animated": {"body_type": "kinematic", "collider": "box", "mass": 0.0},
-    }
-    preset = presets[behavior]
-    return publish_objects_to_chestnut(
+        found = sorted(set(re.findall(r"[a-z]+", asset_name.lower())) & architecture_words)
+        behavior = "architecture" if found else "object"
+        basis = "heuristic: " + (f"asset_name contains {', '.join(found)}" if found
+                                 else "no architecture word in asset_name")
+    if behavior not in CHESTNUT_BEHAVIORS:
+        return json.dumps({
+            "status": "error",
+            "message": "behavior must be auto, architecture, object, or animated.",
+        })
+    preset = CHESTNUT_BEHAVIORS[behavior]
+    reply = json.loads(_publish_objects(
         guids=guids,
         asset_name=asset_name,
         asset_id=asset_id,
         body_type=preset["body_type"],
-        collider=preset["collider"],
-        preserve_scale=True,
-        mass=preset["mass"],
-    )
-
-
-@mcp.tool()
-def search_asset_repository(query: str = "", kind: str = "all", drawing_ready: bool = False, limit: int = 20) -> dict:
-    """Search the unified model/drawing archive. kind: all, model or element.
-
-    Returns stable IDs, file availability, dimensions and MCP resource URIs.
-    Drawing-ready means a derived projection package is linked to the object.
-    """
-    from almond_mcp.asset_repository import AssetRepository
-    try:
-        return AssetRepository().search(query, kind, drawing_ready, limit)
-    except ValueError as exc:
-        return {"status": "error", "message": str(exc)}
+        collider=collider,
+        preserve_scale=preserve_scale,
+        mass=mass or preset["mass"],
+    ))
+    if reply.get("status") == "success":
+        reply.update(behavior=behavior, behavior_basis=basis)
+    return json.dumps(reply)
 
 
 @mcp.resource("almond://repository/{asset_id}")
@@ -4816,6 +5101,10 @@ from almond_mcp import environment_tools  # noqa: E402  (registers after _send_a
 
 # The sender resolves _send_and_receive at call time, so tests can monkeypatch it on this module.
 globals().update(environment_tools.register(mcp, lambda payload, timeout=60.0: _send_and_receive(payload, timeout)))
+
+from almond_mcp import old_tools  # noqa: E402  (its tools call the current ones above)
+
+globals().update(old_tools.register(mcp, globals()))
 
 
 if __name__ == "__main__":
