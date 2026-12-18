@@ -39,7 +39,7 @@
 - A window drawn on the face of a room volume was reported as "on an opaque surface" (the room's own shell, cut at
   0.5 m cells); the shell is now cut at the window outline.
 - Panel: the structure overlay stayed on screen in a new or opened document; the Site tab forgot the weather file when
-  the panel reloaded or Rhino restarted; a long overlay title shrank to 8 px; the mean daylight factor tile was a plain
+  the panel reloaded or Rhino restarted (Rhino now keeps it in the plug-in's settings, and says when it has moved); a long overlay title shrank to 8 px; the mean daylight factor tile was a plain
   average over rooms (now weighted by area); storey drift had no Results card; support numbers in the diagram and the
   viewport now match the Supports table; library cards show the maker in the docked panel again.
 - The structure panel takes up to 1,000 objects per study (was 200, and Rhino's picker stopped at 200 without a word);

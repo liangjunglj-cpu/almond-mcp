@@ -31,6 +31,9 @@ def test_structure_object_limit_is_stated_and_matches_its_hint_and_docs():
     limit = int(re.search(r"const int MaxObjects=(\d+);", ws).group(1))
     assert limit >= 1000
     assert "GetMultiple(1,0)" in ws and "GetMultiple(1,200)" not in ws
+    # the cancel branch must stay code: a comment before it on the same line once made the picked objects be ignored
+    pick = next(line for line in ws.splitlines() if "GetMultiple(1,0)" in line)
+    assert "//" not in pick and re.search(r"!=GetResult\.Object\)\s*\{_send\(.*return;\}", pick), pick.strip()
     assert "selected.Count>MaxObjects" in ws and "{0:N0} objects selected" in ws
     message = f"1,234 objects selected: select at most {limit:,} structural objects per study."
     hint = re.search(r"\[/(at most[^/]*)/i,", (UI / "karamba.js").read_text(encoding="utf-8")).group(1)
@@ -60,3 +63,21 @@ def test_supports_are_numbered_in_the_viewport_like_the_table():
     ws = (BRIDGE / "AnalysisWorkspace.cs").read_text(encoding="utf-8")
     view = (BRIDGE / "StructureView.cs").read_text(encoding="utf-8")
     assert 'draw["support_rows_m"]' in ws and 'jobj["support_rows_m"]' in view and "Data.SupportNumber(s)" in view
+
+
+def test_weather_file_is_remembered_by_rhino_not_only_by_the_page():
+    """The page's localStorage belongs to the panel's address, whose port changes with every Rhino start, so the Site
+    tab forgot the weather file after a restart. The plug-in keeps it in its settings and answers the page's restore."""
+    ws = (BRIDGE / "EnvironmentWorkspace.cs").read_text(encoding="utf-8")
+    assert "Settings.SetString(WeatherKey" in ws and "Settings.GetString(WeatherKey" in ws
+    browse = ws[ws.index("private void BrowseEpw()"):]
+    assert "RememberWeather(_epw)" in browse[:browse.index("Engine(")]
+    site = ws[ws.index('case "site":'):ws.index('case "climate":')]
+    assert "RememberedWeather()" in site and '"epw_none"' in site and 'RememberWeather("")' in site
+    js = (UI / "environment.js").read_text(encoding="utf-8")
+    assert "p.kind==='epw_none'" in js
+    # Rhino ignores requests from a page that is still loading: the page waits for Rhino's ready event
+    panel = (BRIDGE / "LibraryPanel.cs").read_text(encoding="utf-8")
+    loaded = panel[panel.index("view.DocumentLoaded"):panel.index("view.DocumentLoading")]
+    assert "almond-rhino-ready" in loaded and "if (_ready" in loaded
+    assert "addEventListener('almond-rhino-ready'" in js and "\nrestoreWeather();" not in js

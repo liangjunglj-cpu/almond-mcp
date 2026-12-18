@@ -112,11 +112,13 @@ async function loadCatalogue(){
   showTab(TABS.includes(saved)?saved:'site');
 }
 
-// the weather file chosen last time: the page reloads with the panel and Rhino restarts, the file stays chosen
+// the weather file chosen last time stays chosen when the panel reloads or Rhino restarts. Rhino keeps it in the
+// plug-in's settings: the page's own storage is lost with every restart (the panel's address takes a new port).
+// Rhino answers epw (then the site), epw_missing or epw_none.
 function restoreWeather(){
+  if(!native||state.epw)return;
   const epw=recall('almond-env-epw','');
-  if(!native||!epw||state.epw)return;
-  state.epw=epw;text('env-epw',epw);el('env-epw').classList.remove('need');
+  if(epw){state.epw=epw;text('env-epw',epw);el('env-epw').classList.remove('need');}
   request('site',{epw_path:epw,restore:true});
 }
 
@@ -395,6 +397,7 @@ window.almondEnvironmentReceive=p=>{
     busy=false;checklist();if(p.state==='ok'&&p.part!=='structure')request('rooms',{});return;
   }
   if(p.kind==='epw'){state.epw=p.epw_path;store('almond-env-epw',p.epw_path);text('env-epw',p.epw_path);el('env-epw').classList.remove('need');checklist();return;}
+  if(p.kind==='epw_none'){busy=false;message(FIRST_STEP,'idle');checklist();return;}   // no file chosen before
   if(p.kind==='epw_missing'){
     busy=false;state.epw='';state.site=null;store('almond-env-epw','');el('env-epw').classList.add('need');
     text('env-epw','The weather file '+p.epw_path+' was moved or deleted: choose it again.');
@@ -426,7 +429,10 @@ for(const id of ['env-sun-month','env-sl-month'])monthSelect(id,'',id==='env-sun
 for(const [k,a,b] of [['heat','',''],['cool','',''],['vent','',''],['nv','',''],['comfort','','']]){monthSelect(`env-m-${k}-0`,'All year',a);monthSelect(`env-m-${k}-1`,'—',b);}
 state.cases=recall('almond-env-cases',[]).filter(c=>c&&c.run_id&&c.name);showCases();toggles();
 // the status line is never blank: it says what to do first, as the other workspaces do
-if(native){el('env-native-note').hidden=true;message('Choose a weather file and check the rooms, then pick a study and run it.','idle');}
+const FIRST_STEP='Choose a weather file and check the rooms, then pick a study and run it.';
+if(native){el('env-native-note').hidden=true;message(FIRST_STEP,'idle');}
 else message('Open AlmondEnvironment in Rhino to use this workspace with your model.','info');
-restoreWeather();
+// once Rhino takes requests: it ignores those of a page that is still loading, and the page would wait for ever
+let restoring=false;
+window.addEventListener('almond-rhino-ready',()=>{if(!restoring){restoring=true;restoreWeather();}});
 loadCatalogue();
