@@ -72,15 +72,24 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      # The runner image also carries .NET 11, and LatestMajor would pick that. This step alone sees a .NET root
+      # that holds only the 10.x runtimes; later steps keep the full one (the WKWebView check runs on .NET 7).
       - name: The same bridge code on .NET 10
         env:
           UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/venv
           ALMOND_ARCHIVE_TEST_HOST: ${{ runner.temp }}/host/ArchiveHost
           DOTNET_ROLL_FORWARD: LatestMajor
           ALMOND_TEST_DOTNET: '10'
-        run: >
-          uv run pytest -q -rfE tests/test_macos_runtime.py tests/test_manufacture_panel.py
-          tests/test_archive_distribution.py tests/test_rhino_handoff.py tests/test_laser_cut.py tests/test_print_3d.py
+        run: |
+          FULL="${DOTNET_ROOT:-$(dirname "$(realpath "$(command -v dotnet)")")}"
+          ONLY10="$RUNNER_TEMP/dotnet10"
+          mkdir -p "$ONLY10/shared/Microsoft.NETCore.App"
+          ln -sfn "$FULL/host" "$ONLY10/host"
+          for d in "$FULL"/shared/Microsoft.NETCore.App/10.*; do ln -sfn "$d" "$ONLY10/shared/Microsoft.NETCore.App/"; done
+          ls "$FULL/shared/Microsoft.NETCore.App" "$ONLY10/shared/Microsoft.NETCore.App"
+          export DOTNET_ROOT="$ONLY10"
+          uv run pytest -q -rfE tests/test_macos_runtime.py tests/test_manufacture_panel.py \
+            tests/test_archive_distribution.py tests/test_rhino_handoff.py tests/test_laser_cut.py tests/test_print_3d.py
       - name: Command line as an installed package, without TMPDIR
         env:
           UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/venv
