@@ -114,9 +114,8 @@ jobs:
           uv sync --locked --extra fast
           uv run python -c "from almond_mcp.environment import raytrace; assert raytrace.backend() == 'numba', raytrace.backend()"
           uv run pytest -q -rfE tests/test_environment.py tests/test_macos_support.py -k "compiled"
-      # Not yet seen to pass anywhere: it cannot run on Windows. Remove continue-on-error after its first green run.
+      # Cannot run on Windows. First passed 2026-12-18 (run 50287050472), so a failure now fails the job.
       - name: The panel's page in WKWebView
-        continue-on-error: true
         timeout-minutes: 10
         env:
           UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/venv
