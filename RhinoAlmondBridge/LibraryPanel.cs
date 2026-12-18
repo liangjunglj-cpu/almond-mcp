@@ -142,7 +142,13 @@ namespace RhinoAlmondBridge
                 var view = new WebView(); // Edge WebView2 on Windows, WKWebView on macOS.
                 view.DocumentLoaded += (s, e) => {
                     _ready = e.Uri != null && e.Uri.Scheme == _archive.Scheme && e.Uri.Authority == _archive.Authority && e.Uri.AbsolutePath == "/";
-                    if (_ready) { _lastPalette = null; _lastDisplay = null; AppearanceChanged(s, EventArgs.Empty); SendDisplayMode(); }
+                    if (_ready) {
+                        _lastPalette = null; _lastDisplay = null; AppearanceChanged(s, EventArgs.Empty); SendDisplayMode();
+                        // requests are taken from here on: a page that asks Rhino for something as it opens waits for this
+                        Application.Instance.AsyncInvoke(() => {
+                            if (_ready && _view != null && !_disposed) _view.RunScript("window.dispatchEvent(new Event('almond-rhino-ready'));");
+                        });
+                    }
                 };
                 view.DocumentLoading += (s, e) =>
                 {

@@ -214,7 +214,8 @@ namespace RhinoAlmondBridge
                     get.SetCommandPrompt("Select structural curves, shell surfaces/meshes, and optional support points");
                     get.GeometryFilter=ObjectType.Curve|ObjectType.Surface|ObjectType.Brep|ObjectType.Mesh|ObjectType.Point;
                     get.SubObjectSelect=false;
-                    if(get.GetMultiple(1,0)!=GetResult.Object)   // no maximum: Rhino would stop picking at it without a word {_send(new JObject{["kind"]="notice",["message"]="Selection cancelled."});return;}
+                    // no maximum: Rhino would stop picking at it without a word
+                    if(get.GetMultiple(1,0)!=GetResult.Object) {_send(new JObject{["kind"]="notice",["message"]="Selection cancelled."});return;}
                     selected=get.Objects().Select(r=>r.Object()).ToList();
                 }
             }
