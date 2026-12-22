@@ -320,6 +320,58 @@ def test_pasted_from_another_document(store, rhino, monkeypatch):
     assert [(d["change"], d["pasted_from"]) for d in report["differences"]] == [("added", scene_id)]
     assert other.tags(pasted)["almond:scene_id"] == second
     assert len(rows(store, scene_id)) == 1                              # the scene it came from is untouched
+    in_step(second, other)
+
+
+@pytest.mark.parametrize("own_scene", [True, False])
+def test_a_document_with_pasted_furniture_is_not_the_scenes_document(store, rhino, monkeypatch, own_scene):
+    """A pasted object keeps its Rhino id and its tags, so neither says whose document this is."""
+    scene_id, _, _, [(a, guid), _] = flat(rhino, [(1000, 1000), (3000, 1000)])
+    ok(server.sync_scene, scene_id)
+    proposal = ok(server.propose_scene_edit, scene_id, [{"action": "move", "instance_id": a, "x_mm": 1500}])["proposal_id"]
+    other = FakeRhino(key="file:c:\\work\\other.3dm")
+    use(monkeypatch, other)
+    if own_scene:
+        flat(other, [])
+    before = store.scene_state(scene_id)
+    assert rhino.copy(guid, to=other) == guid
+    there, writes = other.state()[1], other.writes
+    refusal = call(server.sync_scene, scene_id)
+    assert refusal["status"] == "error" and "flat.3dm" in refusal["message"]
+    assert ok(server.validate_scene_layout, scene_id)["checked"] == "ledger_only"
+    assert call(server.commit_scene_edit, proposal)["status"] == "error"
+    assert store.scene_state(scene_id) == before
+    edit = ok(server.upsert_design_room, scene_id, "Hall", [0, 4000, 0, 5000, 6000, 2700])
+    assert not edit["document"]["saved"]
+    assert other.strings == there and other.writes == writes
+
+
+def test_furniture_pasted_into_an_empty_document_starts_a_new_scene(store, rhino, monkeypatch):
+    scene_id, _, _, [(_, guid)] = flat(rhino)
+    other = FakeRhino(key="file:c:\\work\\other.3dm")
+    use(monkeypatch, other)
+    rhino.copy(guid, to=other)
+    report = ok(server.sync_scene)
+    assert report["scene_id"] != scene_id
+    assert [(d["change"], d["pasted_from"]) for d in report["differences"]] == [("added", scene_id)]
+    assert len(rows(store, scene_id)) == len(rows(store, report["scene_id"])) == 1
+    in_step(report["scene_id"], other)
+
+
+def test_a_pasted_copy_does_not_take_over_the_row_it_came_from(store, rhino, monkeypatch):
+    """Ids of found objects derive from the Rhino id, which the pasted object shares with the original."""
+    scene_id, _, _, [(_, guid)] = flat(rhino)
+    copied = rhino.copy(guid, (2000, 0, 0))
+    ok(server.sync_scene, scene_id)
+    before = rows(store, scene_id)
+    other = FakeRhino(key="file:c:\\work\\other.3dm")
+    use(monkeypatch, other)
+    second, *_ = flat(other, [])
+    rhino.copy(copied, to=other)
+    assert changes(ok(server.sync_scene, second)) == ["added"]
+    assert rows(store, scene_id) == before and not set(rows(store, second)) & set(before)
+    use(monkeypatch, rhino)
+    in_step(scene_id, rhino)
 
 
 def test_unknown_assets_drawings_and_block_parts_are_not_furniture(store, rhino):

@@ -1758,8 +1758,9 @@ def sync_scene(
             document = _read_open_document(_linked_guids(state))
         else:
             document = _read_open_document()
-            found = scene_document.scenes_in(document) or retrieval_store.find_scenes(
-                document["document_key"], [o["id"] for o in document["objects"]])
+            found = scene_document.scenes_in(document) or {
+                known for known in retrieval_store.find_scenes(document["document_key"], [o["id"] for o in document["objects"]])
+                if scene_document.holds(retrieval_store.scene_state(known), document) is not False}
             if len(found) > 1:
                 return {"status": "error", "scene_ids": sorted(found), "document": document["name"],
                         "message": "This document holds several scenes; pass one scene_id."}
@@ -1775,8 +1776,9 @@ def sync_scene(
             return {"status": "error", "message": f"Unknown scene_id: {scene_id} (not in the ledger, nor in {document['name']})."}
         if there is False:
             return {"status": "error", "document": document["name"], "message":
-                    f"The open document holds nothing of this scene, which was last read from {state['document_name']}. "
-                    "Nothing was changed. Open that document, or create a scene for this one."}
+                    f"The open document does not hold this scene, which was last read from {state['document_name']} "
+                    "(objects pasted from there do not count). Nothing was changed. Open that document, or call "
+                    "sync_scene without a scene_id for the open one."}
         plan = scene_document.plan_sync(state, document, retrieval_store.get_asset)
         report = {"status": "success", "dry_run": dry_run, "in_sync": not plan["differences"], **_sync_report(plan, detail_limit)}
         if dry_run:

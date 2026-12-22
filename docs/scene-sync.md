@@ -53,13 +53,18 @@ sync, which writes it to the document.
 | hidden or locked | still in the scene; hidden items are listed |
 | grouped into a block made in Rhino | kept at its last known place, with a note |
 | planned, never drawn | kept; linked when the same asset is placed there (within 10 mm) |
-| pasted from another scene's file | `added` with a new id |
+| pasted from another scene's file | `added` with a new id and `pasted_from`; the scene it came from is not touched |
 | placed by an older version (asset id only) | `added`; for a scene made before 0.9, matched to the nearest registered item of the same asset, with a note when that was a guess |
 | asset not in this computer's library | listed, not tracked |
 | scene unknown to this computer | created from the document with the same ids |
 
 Every sync that changes rows writes one `sync_document` revision with the differences
 and each changed row as it was. Nothing is written when nothing differs.
+
+A document is a scene's document when it has the scene's record, or is the file the ledger last read. Objects do not
+decide that: pasted into another document they keep their tags and usually their Rhino id. Only for a scene that no
+document is known for yet, and with an almondbridge older than 0.9 (which cannot show the record), do they count.
+With such a bridge, do not sync a scene while another document with objects pasted from it is open.
 
 Two files saved from one scene share its id. Each is checked as it is; the ledger
 follows the one synced last and names it.
@@ -187,7 +192,8 @@ document in mm with the release build of almondbridge.
 7. With `RHINO_MCP_STATE_DB` pointing to a new file, `sync_scene()` rebuilds the scene
    with the same ids.
 8. Copy an item into a second document that has its own scene: `added`, `pasted_from`.
-9. With the second document open, sync the first scene: refused, nothing written.
+9. With the second document open, sync the first scene: refused, nothing written. The same with an item of the first
+   scene pasted into a new, empty document; there `sync_scene()` without an id starts a new scene with that item.
 10. Repeat 1 to 3 in a document in metres and one in feet.
 11. Place a block with SubD parts (a sofa): `validate_scene_layout` reports no
     `differs_from_library`.

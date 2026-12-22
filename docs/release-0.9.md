@@ -63,6 +63,51 @@
 Full suite on `6ab61f8` (2026-12-17): 2191 passed, 11 skipped (8 runtime and 1 web view check for macOS only, 2 need numba), 10 expected
 failures (the BESTEST results out of range). The changes after it were tested with their own test files.
 
+## Build and Rhino smoke test, first round (2026-12-18): NOT ready
+
+`tools/prepare_release.ps1` on `7f5a3ed`, exit 0: 2211 passed, 11 skipped, 10 xfailed; clean wheel install fetched all
+160 models from the staged release files; both Yaks verified (Windows 898 routes; Mac net7.0, 898 routes).
+`almondbridge-0.9.0-rh8_0-win.yak` sha256 `8bb8e51f08675b0a4e9f5fa7ff962bc199f771f32293c32f716e344449502087`
+(rhp `06183627…`), Mac beta `7550f7bf818882d13196d2c2377653b415fdbc2e815faa7b9e9d7c111c9d1fbe`. Installed with
+`Yak.exe install` in Rhino 8.34.26223.11001 (SR34), Windows 10.0.26200; engine = the release wheel through
+`ALMOND_SOLVER_COMMAND`; tools driven with `almond-mcp read/edit` from the same wheel.
+
+Passed: `doctor` (protocol 2, token accepted); check 5 (model downloaded on a fresh data folder and placed at
+catalogue size); checks 6-7 (`draw_clean_block` AAA at 1:20, Make2D of the block gives lines; `light_section_v1`
+makes 40 ALMOND-DRAW layers, ALMOND linetypes and hatches). [scene-sync.md](scene-sync.md): 1 (clean block: one Undo
+takes back block, tags, definitions and its DocumentText entry), 2, 3, 4, 5, 6, 7, 10, 11, 13, 14, 16, 17, and 18 for
+metres (13 and the Undo of 14).
+
+**Failed (blockers):**
+
+- **9: a sync of scene A with another document open was not refused.** The pasted object kept its Rhino GUID and
+  scene A's tags, so `scene_document.holds()` took the second document for A's: the sync marked every item of A as
+  removed and wrote A's scene entries into the second document. Fix: when the open document holds scene records of
+  other scenes but not this one, it is not this scene's document, whatever tags or GUIDs its objects carry.
+- **8: a chair pasted into a document with its own scene was not `added` with `pasted_from`.** `plan_sync` counts it as
+  "belongs to another scene" because Rhino keeps the GUID on paste and that GUID is in scene A's ledger
+  (`other_guids`). Same root cause as 9: GUIDs are only unique within one document.
+
+**Failed (smaller), to decide:**
+
+- 1: `place_generated_asset` is two Undo steps (first Undo removes only the tags, the second the mesh); the checklist
+  expects one. `place_clean_block` is one.
+- 15: a layer lock does not stop `commit_scene_edit`: Rhino moved the item on a locked layer. An object lock is
+  refused up front ("locked in Rhino"). After that refusal the document's Undo printed "Nothing to undo" and did not
+  take back later script changes (not reproduced yet in a clean document).
+- `place_generated_asset` reports `unknown_material_ids: ["foliage-pine"]` for gen-potted-plant-terracotta-1.
+
+Not run: 12 (needs the 0.8 bridge); Redo of 14 in metres, 18 in feet; checks 1-4 (panel: Models, Structure,
+Supports, Environment) and 8 (icon in the Package Manager): someone else was using the computer.
+
+**Fixed after this round** (8 and 9; tests only so far, to be repeated in Rhino on the next build): only the scene record
+in the document, or the same file, now makes a document the scene's. Pasted objects do not, whatever tags or ids they
+carry. The same mistake was possible in a document without any scene, where `sync_scene()` now starts a new scene
+(`added`, `pasted_from`). A pasted object gets a ledger id of its own, so it cannot take over the row it was copied
+from. The stand-in for Rhino in the tests gave pasted objects a new id, which hid all this; it keeps the id now.
+Only the Python package changed, and the script it sends. With an almondbridge older than 0.9 the record cannot be
+read, so there the mistake remains possible ([scene-sync.md](scene-sync.md)).
+
 ## Before publishing
 
 1. Done: version 0.9.0 in `pyproject.toml`, `almond_mcp/__init__.py`, `uv.lock`, `RhinoAlmondBridge.csproj`, `yak/manifest.yml` (two places).

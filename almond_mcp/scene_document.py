@@ -401,20 +401,31 @@ def _derived(prefix: str, *parts: str) -> str:
 
 
 def scenes_in(document: dict) -> set[str]:
-    """Ids of the scenes this document holds: its records, else the tags on its objects."""
-    return set(document["scenes"]) or {o["tags"]["scene_id"] for o in document["objects"]
-                                       if o["tags"].get("scene_id", NONE) != NONE}
+    """Ids of the scenes this document holds: its records, or for a bridge that cannot show them the tags on its
+    objects (which pasted objects bring along from the document they come from)."""
+    if document["reads_scene_record"]:
+        return set(document["scenes"])
+    return {o["tags"]["scene_id"] for o in document["objects"] if o["tags"].get("scene_id", NONE) != NONE}
 
 
 def holds(state: dict, document: dict) -> bool | None:
     """Whether this is the scene's document: True, False, or None when nothing says so either way (the scene was
-    never saved to a document, or an older bridge cannot show its record)."""
-    scene_id = state["scene_id"]
-    linked = {g for row in state["instances"].values() for g in row["guids"]}
-    if (scene_id in document["scenes"] or document["document_key"] == state["document_key"]
-            or any(o["tags"].get("scene_id") == scene_id or o["id"] in linked for o in document["objects"])):
+    never saved to a document, or an older bridge cannot show its record).
+
+    An object pasted into another document keeps its tags, and its Rhino id too when that is free there. So once a
+    scene has a document, only the scene record (or the same file) shows that it lives here, not its objects.
+    """
+    scene_id, known = state["scene_id"], state["document_key"]
+    if scene_id in document["scenes"] or known is not None and document["document_key"] == known:
         return True
-    return None if state["document_key"] is None or not document["reads_scene_record"] else False
+    linked = {g for row in state["instances"].values() for g in row["guids"]}
+    if not document["reads_scene_record"] or state["exists"] and known is None:
+        here = any(o["tags"].get("scene_id") == scene_id or o["id"] in linked for o in document["objects"])
+    else:       # linked but never tagged: Rhino did not take the tags, and the file was saved under a new name since
+        here = not document["scenes"] and any(o["id"] in linked and "scene_id" not in o["tags"] for o in document["objects"])
+    if here:
+        return True
+    return None if known is None or not document["reads_scene_record"] else False
 
 
 def _json(value: Any) -> str:
@@ -532,6 +543,11 @@ class _Plan:
 
     # placed items ...................................................................................
 
+    def _new_id(self, item: dict) -> str:
+        """The ledger id of an object found in Rhino. A pasted one can share its Rhino id with a row of the scene
+        it came from, so there the scene is part of it."""
+        return _derived("instance", *([self.scene_id] if "pasted_from" in item else []), item["guids"][0])
+
     def match_items(self) -> dict[str, dict]:
         """{instance_id: item} for every placed item of this scene."""
         rows, pending = self.state["instances"], self.pending["instances"]
@@ -542,7 +558,7 @@ class _Plan:
         copies: list[tuple[str, dict]] = []
         untagged, others = [], 0
         for item in items:
-            tags, first = item["tags"], item["guids"][0]
+            tags = item["tags"]
             link = next((by_guid[g] for g in item["guids"] if g in by_guid), None)
             scene, instance_id = tags.get("scene_id"), tags.get("instance_id")
             if link is None and (dropped & set(item["guids"]) or instance_id in pending and instance_id not in rows
@@ -553,7 +569,7 @@ class _Plan:
             if scene == NONE and link is None:
                 continue
             if scene not in (None, NONE, self.scene_id):
-                if scene in self.document["scenes"] or set(self.document["scenes"]) != {self.scene_id}:
+                if not self.document["reads_scene_record"] or not self.alone:
                     others += 1
                     continue
                 instance_id, item["pasted_from"] = None, scene      # its scene stayed in the document it came from
@@ -566,13 +582,13 @@ class _Plan:
             if instance_id in self.state["other_instance_ids"]:
                 instance_id, item["pasted_from"] = None, "another scene"
             # A new id that was saved here but did not reach the document still shows the old tag.
-            if link and (instance_id is None or link in pending or link == _derived("instance", first)):
+            if link and (instance_id is None or link in pending or link == self._new_id(item)):
                 instance_id = link
             if instance_id in pending and instance_id not in rows:
                 copies.append((instance_id, item))          # a copy of an item that was taken out
             elif instance_id:
                 claims.setdefault(instance_id, []).append(item)
-            elif set(item["guids"]) & self.state["other_guids"]:
+            elif "pasted_from" not in item and set(item["guids"]) & self.state["other_guids"]:
                 others += 1
             else:
                 untagged.append(item)
@@ -593,7 +609,7 @@ class _Plan:
             copies += [(instance_id, item) for item in rest]
         for source, item in copies:
             item["copy_of"] = source
-            found[_derived("instance", item["guids"][0])] = item
+            found[self._new_id(item)] = item
         self._match_untagged(untagged, found)
         return found
 
@@ -628,7 +644,7 @@ class _Plan:
                 continue
             furniture = self.get_asset(item["asset_id"]).get("library_id") == "generated_assets"
             if "pasted_from" in item or self.alone and furniture:
-                found[_derived("instance", item["guids"][0])] = item
+                found[self._new_id(item)] = item
             else:
                 unassigned += 1
         if unassigned:
@@ -865,6 +881,7 @@ public static class AlmondScene
             : "session:" + System.Diagnostics.Process.GetCurrentProcess().Id + ":" + doc.RuntimeSerialNumber;
     }
 
+    // By the scene record only: objects pasted from the scene's document bring its tags along.
     public static bool Holds(Rhino.RhinoDoc doc, string sceneId)
     {
         for (int i = 0; i < doc.Strings.Count; i++)
@@ -872,8 +889,6 @@ public static class AlmondScene
             string key = doc.Strings.GetKey(i);
             if (key != null && key.StartsWith("almond:scene:" + sceneId + "\\", System.StringComparison.Ordinal)) return true;
         }
-        foreach (var o in doc.Objects)
-            if (o.Attributes.GetUserString("almond:scene_id") == sceneId) return true;
         return false;
     }
 

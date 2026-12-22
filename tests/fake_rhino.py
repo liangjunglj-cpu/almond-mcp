@@ -79,7 +79,9 @@ class FakeRhino:
         self.objects[guid]["matrix"] = matrix
 
     def copy(self, guid, shift=(0, 0, 0), to=None):
-        target, copied, source = to or self, new_id(), self.objects[guid]
+        """A copy gets a new id, but an object pasted into another document keeps its own when it is free there."""
+        target, source = to or self, self.objects[guid]
+        copied = new_id() if guid in target.objects else guid
         target.objects[copied] = {**source, "matrix": source["matrix"].copy(), "tags": dict(source["tags"])}
         target.transform(copied, shift=shift)
         return copied
@@ -235,8 +237,7 @@ class FakeRhino:
         Path(report).write_text(json.dumps({"instance": guid}), encoding="utf-8")
 
     def _holds(self, scene_id):
-        return (any(k.startswith(f"almond:scene:{scene_id}\\") for k in self.strings)
-                or any(o["tags"].get("almond:scene_id") == scene_id for o in self.objects.values()))
+        return any(k.startswith(f"almond:scene:{scene_id}\\") for k in self.strings)
 
     def record(self, script):
         for scene_id, pairs in re.findall(rf"AlmondScene\.Record\(doc, ({STRING}), (.*)\);", script):
