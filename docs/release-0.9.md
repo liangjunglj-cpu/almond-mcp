@@ -1,6 +1,7 @@
 # Almond 0.9.0 (in preparation)
 
-**almondbridge 0.9.0** (Yak, Rhino 8 / Windows) and **almond-mcp 0.9.0** (PyPI wheel). Not built, not published.
+**almondbridge 0.9.0** (Yak, Rhino 8 / Windows) and **almond-mcp 0.9.0** (PyPI wheel). Built from `08beb4a` and checked in
+Rhino on 2026-12-22; not published.
 0.8.1 (PR #58) was prepared but never published; its contents are part of 0.9.0 ([release-0.8.1.md](release-0.8.1.md)).
 
 ## What is new
@@ -100,7 +101,7 @@ metres (13 and the Undo of 14).
 Not run: 12 (needs the 0.8 bridge); Redo of 14 in metres, 18 in feet; checks 1-4 (panel: Models, Structure,
 Supports, Environment) and 8 (icon in the Package Manager): someone else was using the computer.
 
-**Fixed after this round** (8 and 9; tests only so far, to be repeated in Rhino on the next build): only the scene record
+**Fixed after this round** (8 and 9; repeated in Rhino in the second round below): only the scene record
 in the document, or the same file, now makes a document the scene's. Pasted objects do not, whatever tags or ids they
 carry. The same mistake was possible in a document without any scene, where `sync_scene()` now starts a new scene
 (`added`, `pasted_from`). A pasted object gets a ledger id of its own, so it cannot take over the row it was copied
@@ -108,11 +109,58 @@ from. The stand-in for Rhino in the tests gave pasted objects a new id, which hi
 Only the Python package changed, and the script it sends. With an almondbridge older than 0.9 the record cannot be
 read, so there the mistake remains possible ([scene-sync.md](scene-sync.md)).
 
+## Build and Rhino smoke test, second round (2026-12-22): passed
+
+Built from `08beb4a` with the steps of `tools/prepare_release.ps1`, run in parts: the test suite in six groups with the
+locked build environment (2236 tests: 2215 passed, 11 skipped, 10 xfailed), then build, clean install, Yaks and checksums.
+The clean install first stopped on a certificate error (`UnknownIssuer`); it was resumed from there with
+`UV_SYSTEM_CERTS=1`, same commit and same artifacts, and fetched all 160 models from the staged release files. Both Yaks
+verified (898 routes). Tag **`08beb4a`** as `v0.9.0`: later commits on the branch change this file only.
+
+| File | SHA-256 |
+|---|---|
+| `almondbridge-0.9.0-rh8_0-win.yak` | `a08d7bb8bac76c039ed6fff92929c1afda1142b93bf0e6c5b7d52fecad3196fb` |
+| `almondbridge-0.9.0-beta.1-rh8_0-mac.yak` | `b299609bac3f73c281a21d3078f097fcb78eb6beaa1c76c0761ab2fce4bad3b0` |
+| `almond_mcp-0.9.0-py3-none-any.whl` | `138cd6c08aea626afd17792cb4c15a032018aedf7feff235a22e0cd0bac48fdf` |
+| `almond_mcp-0.9.0.tar.gz` | `0aa4957b9c95f2a27768404a5b9c1e9080ca456f83d694583f46749e036f4acd` |
+| `almondbridge-0.9.0-food4rhino.zip` | `2ce66fe188c55ed5e102fc1171c0a900c3bf497979917f7afbbf69f8722b8970` |
+
+Tested on that Windows Yak in Rhino 8.34.26223.11001, Windows 10.0.26300, with the release wheel as engine. Passed:
+
+- `doctor`: all checks, protocol 2.
+- Scene sync **8 and 9**, 16 of 16 assertions with a chair copied through the clipboard (Rhino kept its id and tags): the
+  sync of A is refused with B open and with an empty document open, nothing is written to either document or to A's
+  record; in B the chair is `added` with `pasted_from`; `sync_scene()` in the empty document starts a new scene; A is
+  complete when opened again.
+- Scene sync **18 in feet**, 13 and 14 with Undo **and Redo** (9 of 9 assertions). Undo also works after an edit refused
+  because of a locked object, so the "Nothing to undo" of the first round did not come back.
+- Check 1, Models: 167 objects (160 models, 7 drawing elements), search, preview rotation, Place, drag. Meshy (office
+  chair), Tripo (vending machine) and Scripted (vending machine row) at catalogue size; the light version of the Tripo
+  model is 3 mm narrower.
+- Check 2, Structure: native engine v0.9.0 ready; tutorial frame 0.46 mm, 3 %, overlay and Results tab; no (BETA) on
+  the native engine, (BETA) on Karamba. The overlay goes when a new document opens.
+- Check 3, Supports: pinned, roller and fixed drawn with their own symbols, numbered as in the table, written to the
+  points as `almond:support`.
+- Check 4, Environment, (BETA) shown: tutorial rooms with a Helsinki weather file; thermal study with cooling, plan
+  headed "Hours above 28 °C"; mean daylight factor 13.2 %, weighted by area. The weather file is kept in a new document.
+- Check 8: icon and version 0.9.0 in the Package Manager.
+
+Not repeated from the first round, because their code did not change: check 5, checks 6-7, and
+scene sync 1-7, 10, 11, 16, 17. Not run in either round: scene sync 12 (needs the 0.8 bridge); Redo in metres.
+
+Small things to fix after 0.9.0, besides the "smaller" ones above:
+
+- The message of **Place tutorial model** also appears on the other workspace ("placed on Almond Tutorial::Structure" on
+  the Environment page).
+- `place_clean_block` reuses the block definition already in the document. After the units of a document with furniture
+  are changed *without* scaling, new pieces come out at the wrong size, like the old ones. `sync_scene` flags them
+  (`differs_from_library`), but the placement itself does not warn.
+
 ## Before publishing
 
 1. Done: version 0.9.0 in `pyproject.toml`, `almond_mcp/__init__.py`, `uv.lock`, `RhinoAlmondBridge.csproj`, `yak/manifest.yml` (two places).
-2. `integrate/0.9` pushed and its CI green, the macOS job included.
-3. `tools/prepare_release.ps1`, then on that exact Yak in Rhino 8: checks 1-5 of [release-0.8.md](release-0.8.md), 6-8 of
+2. `integrate/0.9` pushed and its CI green, the macOS job included. (Green on `ed571f9`; the commits after it are not pushed yet.)
+3. Done on `08beb4a` (second round above): `tools/prepare_release.ps1`, then on that exact Yak in Rhino 8: checks 1-5 of [release-0.8.md](release-0.8.md), 6-8 of
    [release-0.8.1.md](release-0.8.1.md), and all 18 steps of [scene-sync.md](scene-sync.md).
 4. Model files on the v0.9.0 GitHub release **before** the wheel goes to PyPI: installs download from the release of their version.
 5. Order: GitHub release, PyPI, Yak, Food4Rhino. Yak: push `almondbridge-0.9.0-rh8_0-win.yak` and
