@@ -1,7 +1,7 @@
 # Almond 0.9.0 (in preparation)
 
-**almondbridge 0.9.0** (Yak, Rhino 8 / Windows) and **almond-mcp 0.9.0** (PyPI wheel). Third build on 2026-12-24; not published
-yet when this was written.
+**almondbridge 0.9.0** (Yak, Rhino 8 / Windows) and **almond-mcp 0.9.0** (PyPI wheel). Built from `539c1d8` and checked in
+Rhino on 2026-12-24; not published yet when this was written.
 0.8.1 (PR #58) was prepared but never published; its contents are part of 0.9.0 ([release-0.8.1.md](release-0.8.1.md)).
 
 ## What is new
@@ -166,14 +166,33 @@ once a version is published:
 - The README, which is the PyPI page, called 0.9 the next release and gave 144 models in one place.
 
 `tests/test_release_texts.py` now compares the model counts and versions in these texts with the catalogue and the
-package version. The commit that holds this section is the one to build from and to tag as `v0.9.0`. Its checksums and
-Rhino check are recorded here by a later commit that changes this file only.
+package version.
+
+Built from `539c1d8`, with `UV_SYSTEM_CERTS=1`. Tag **`539c1d8`** as `v0.9.0`: later commits on the branch change this
+file only. Model files: the same 320 as in the second build.
+
+| File | SHA-256 |
+|---|---|
+| `almondbridge-0.9.0-rh8_0-win.yak` | `6d5876b678f1e39b355f95c68d11aa82984a7f8b0cdfb2df0e9da59b0c377635` |
+| `almondbridge-0.9.0-beta.1-rh8_0-mac.yak` | `25114d4fecfc626d656076bad71ebd1e74da86742ea177691caab171f6722a40` |
+| `almond_mcp-0.9.0-py3-none-any.whl` | `194c9bcc62028a2d2ddcf09052907bc533b59d7bb83a2109babf46eab9360514` |
+| `almond_mcp-0.9.0.tar.gz` | `26bb67f8cf3ec9cc6efff635988211aaa80068942d91c2d62300488e36b1062f` |
+| `almondbridge-0.9.0-food4rhino.zip` | `5c0799db034327d20a2e2b4b4aff362839392d712c3418f35d7e1db7a69096e7` |
+
+- **Tests:** 2245, of which 2223 passed, 11 skipped, 10 xfailed and **1 failed**:
+  `test_changed_settings_restart_it_and_it_closes_when_idle`. It passed when repeated: four times alone, once with its
+  whole file (32 of 32). It gives the background process 1.2 s of idle time (30 minutes in real use), so on a loaded
+  machine the process can close before the command reaches it. Give the test more time after 0.9.0.
+- Clean wheel install with all 160 models from the staged files, and both Yaks (898 routes): verified.
+- **Rhino** 8.34, on this Windows Yak with this wheel: `doctor`; scene sync 8 and 9 (16 of 16 assertions); 18 in feet, 13,
+  14 with Undo and Redo, 15 for a locked object (9 of 9); the installed description names 160 models and
+  `almond-mcp==0.9.0`. The panel checks 1-4 and 8 were done on the second build and not repeated.
 
 ## Before publishing
 
 1. Done: version 0.9.0 in `pyproject.toml`, `almond_mcp/__init__.py`, `uv.lock`, `RhinoAlmondBridge.csproj`, `yak/manifest.yml` (two places).
-2. `integrate/0.9` pushed and its CI green, the macOS job included. (Green on `ed571f9`; the commits after it are not pushed yet.)
-3. Done on `08beb4a` (second round above): `tools/prepare_release.ps1`, then on that exact Yak in Rhino 8: checks 1-5 of [release-0.8.md](release-0.8.md), 6-8 of
+2. `integrate/0.9` pushed and its CI green, the macOS job included. (Green on `0844450`; also needed on the commit with the third build.)
+3. Done on `539c1d8` (third build above): `tools/prepare_release.ps1`, then on that exact Yak in Rhino 8: checks 1-5 of [release-0.8.md](release-0.8.md), 6-8 of
    [release-0.8.1.md](release-0.8.1.md), and all 18 steps of [scene-sync.md](scene-sync.md).
 4. Model files on the v0.9.0 GitHub release **before** the wheel goes to PyPI: installs download from the release of their version.
 5. Order: GitHub release, PyPI, Yak, Food4Rhino. Yak: push `almondbridge-0.9.0-rh8_0-win.yak` and
