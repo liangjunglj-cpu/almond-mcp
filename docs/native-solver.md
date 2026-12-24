@@ -249,7 +249,10 @@ axes polygonized identically. `almond_mcp/native_structure.py` then applies:
   and the ECCS load-height formula, χ_LT and M_b,Rd end to end, Table B.2 k_zy).
 - `tools/mutation_check.py` plants known engineering errors one at a time (wrong factors,
   wrong curve, unscaled class limits, buckling length of one analysis element, ...) and
-  reports whether the tests catch each.
+  reports whether the tests catch each. 2026-12-17: all 74 caught. Eleven were new (geometric stiffness,
+  second order, environment engine); three of those got past the tests at first and now have their own:
+  torsional buckling, axial forces that settle in the second-order analysis, the lowest α_cr of several
+  combinations.
 - Before October 2026 the member check combined compression and bending with k = 1 (up to
   ~15 % unconservative against Annex B), used curve a for every hollow section (cold-formed
   sections ~23 % unconservative at λ̄ = 1), did not scale class limits by f_y, and — with the
@@ -264,7 +267,12 @@ With `stability="auto"` (the default), every ULS combination gets:
   the consistent geometric stiffness from the first-order axial forces (compression softens,
   tension stiffens; Wagner term in torsion). Solved as a symmetric eigenproblem through the
   Cholesky factor of K. Compression members are split into 4 elements first — one element
-  per member overstates α_cr by ~22 % for a pin-ended column; four are within ~0.05 %.
+  per member overstates α_cr by ~22 % for a pin-ended column; four are within ~0.05 %. Between stiff joints
+  (a brace in a gridshell) the error is larger: +1.3 % with two, +2.2 % with three, +0.75 % with four, always from
+  above (`tests/test_gridshell_buckling.py`, against mesh-free stability functions).
+  **Open sections:** there is no warping term in the torsional stiffness, so an I-section frame (model JSON
+  only; the bridge exports none) can show a torsional mode that is too low: 11.2 against 16.4 in OpenSees on the
+  benchmark frame. It errs on the safe side and can trigger the second-order route or a false instability.
 - **Sway imperfections** (5.3.2): φ = φ₀·α_h·α_m with φ₀ = 1/200, α_h = 2/√h (⅔…1),
   α_m = √(0.5(1 + 1/m)), h the height of the structure, applied as horizontal forces φ·V at
   every loaded node in +x, −x, +y and −y; the member checks take the worst direction. No

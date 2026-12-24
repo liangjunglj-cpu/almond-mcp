@@ -1,0 +1,13 @@
+/* Manufacture workspace: laser-cut sheets and the 3D-print preview. It reuses the analysis workspaces'
+   fields, tabs and tables; only what is its own is here. */
+.make-page .analysis-fields{align-items:end}
+.make-page .analysis-step input[type=number]{display:block;width:100%;min-width:0;box-sizing:border-box}
+.make-page .analysis-step select{display:block;width:100%;min-width:0}
+.make-result{border-top:1px solid var(--line);margin-top:14px}
+.make-result .env-table td:last-child{word-break:break-word}
+.make-swatch{display:inline-block;width:10px;height:10px;margin-right:6px;border:1px solid var(--line);vertical-align:-1px;background:var(--muted)}
+.make-show{margin:4px 0 10px}
+.make-show label{margin:4px 0}
+.rhino-panel .make-result{margin-top:8px}
+.rhino-panel .make-page .pane-subhead{font-size:12px;margin:10px 0 4px}
+.rhino-panel .make-show label{font-size:12px}

@@ -52,7 +52,10 @@ def test_climate_and_setpoints(temperate):
     assert 18 < sp["heating_setpoint_c"] < sp["cooling_setpoint_c"] < 30
     out = io.StringIO()
     panel.main(io.StringIO(json.dumps({"action": "setpoints", "met": 9})), out)
-    assert json.loads(out.getvalue())["status"] == "error"
+    bad = json.loads(out.getvalue())
+    assert bad["status"] == "error"
+    # the panel shows the message as it is: a sentence, without the Python class name in front
+    assert not bad["message"].startswith("ValueError") and bad["message"][0].isupper() and bad["message"].endswith(".")
 
 
 def test_panel_thermal_settings_reach_the_rooms(temperate):
@@ -184,3 +187,32 @@ def test_cooled_rooms_report_hours_above_28_not_their_setpoint(temperate):
     free = _run(temperate.source_path, "thermal", cooling=False)
     assert "h > 26 degC" in free["result"]["headline"]
     assert "max h &gt; 26" in free["tiles_svg"].lower()
+
+
+def test_page_remembers_the_weather_file():
+    """Carried over from the 0.8.0 captures: the Site tab forgot the weather file when the panel page reloaded
+    or Rhino restarted. The page keeps the path and loads it again; a file that has gone is asked for again."""
+    import shutil
+    import subprocess
+    from pathlib import Path
+    node = shutil.which("node")
+    assert node, "Node is required for the panel page checks"
+    script = Path(__file__).with_name("env_panel_page.test.mjs")
+    result = subprocess.run([node, "--test", str(script)], capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_mean_daylight_factor_is_weighted_by_room_area():
+    """0.8.0 captures: the Results tile's "mean daylight factor" was a plain average over rooms, so a small
+    bright loggia counted as much as a large dark room."""
+    rows = [{"room": "Big", "average_df_pct": 1.0, "grid_area_m2": 90.0}, {"room": "Small", "average_df_pct": 10.0, "grid_area_m2": 10.0}]
+    assert panel.area_mean(rows, "average_df_pct") == pytest.approx(1.9)
+    assert panel.area_mean([{"sda_pct": 40.0, "floor_area_m2": 0.0}], "sda_pct") == 40.0
+    assert panel.area_mean([{"room": "x"}], "sda_pct") is None
+    reply = _panel({"action": "run", "study": "daylight", "export": _model(),
+                    "settings": {"daylight_study": "daylight_factor", "quality": "draft", "spacing_m": 1.0}})
+    rows = reply["result"]["rooms"]
+    weighted = sum(r["average_df_pct"] * r["grid_area_m2"] for r in rows) / sum(r["grid_area_m2"] for r in rows)
+    plain = sum(r["average_df_pct"] for r in rows) / len(rows)
+    assert abs(weighted - plain) > 0.5                      # the model tells the two apart
+    assert f"{weighted:.1f} %" in reply["tiles_svg"] and f"{plain:.1f} %" not in reply["tiles_svg"]

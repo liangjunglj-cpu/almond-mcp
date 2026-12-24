@@ -1,5 +1,5 @@
-import {finite,metricState,utilizationFor,utilizationColour,projectPoint,engineLabel,stabilityState,
-  SUPPORT_TYPES,splitSupportSpec,supportSpec,supportGlyph,supportSymbol} from './analysis-view.mjs';
+import {finite,metricState,utilizationFor,utilizationColour,projectPoint,engineLabel,stabilityState,driftState,
+  SUPPORT_TYPES,splitSupportSpec,supportSpec,supportGlyph,supportSymbol,supportNumber,supportTag} from './analysis-view.mjs';
 const el=id=>document.getElementById(id);
 const token=new URLSearchParams(location.search).get('bridge')||'';
 const native=/^[a-f0-9]{32}$/.test(token) && new URLSearchParams(location.search).get('panel')==='1';
@@ -30,7 +30,7 @@ const HINTS=[
   [/^Springs:|type for springs|support '.*' not understood|not a Rhino point object/i,
    'Supports tab: pick a type, then springs as key=value pairs in global axes, e.g. kz=50000 (soil) or rx=8000 ry=8000 (semi-rigid base).'],
   [/support point is not in the current study/i,'Model tab: Use Rhino selection again, including the support points.'],
-  [/at most 200/i,'Join short segments into continuous curves (Almond splits them at every crossing), or check part of the structure.'],
+  [/at most [\d,]+ structural objects/i,'Join short segments into continuous curves (Almond splits them at every crossing), or check part of the structure.'],
   [/library blocks/i,'Select the structural centre lines and support points, not furniture blocks.'],
   [/finish the current rhino command|rhino was busy/i,'Press Esc in Rhino to end the running command, then try again.'],
   [/still running/i,'Wait for the current run to finish.'],
@@ -332,6 +332,10 @@ function renderResult(){
   el('deflection-meter').hidden=s.deflection==null||!s.limit;
   el('utilization-meter').value=s.utilization==null?0:Math.min(s.utilization,2);
   el('utilization-meter').hidden=s.utilization==null;
+  const dr=driftState(r);                                  // a frame's storey drift can govern (0.8.0 captures)
+  el('drift-block').hidden=!dr;
+  if(dr){el('drift-value').textContent=dr.value;el('drift-basis').textContent=dr.basis;
+    el('drift-meter').value=dr.ratio==null?0:Math.min(dr.ratio,2);el('drift-meter').hidden=dr.ratio==null||!dr.checked;}
   el('stability-block').hidden=!st;
   if(st){el('stability-value').textContent=st.value;el('stability-basis').textContent=st.basis;}
   const facts=nat?nativeFacts(r,nat):[];
@@ -380,8 +384,9 @@ function draw() {
   }
   const unique=ps=>[...new Map(ps.map(p=>[p.join(','),p])).values()];
   if(el('toggle-supports').checked)unique(supports).forEach(p=>{const q=xy(p);if(!q)return;const [x,y]=q;
-    const label=labels.get(p.join(','));
-    svg.push('<g>'+supportSymbol(supportGlyph(label,input.fixed_rotations),x,y)+'<title>'+esc(label||(input.fixed_rotations?'fixed':'pinned')+' (default)')+'</title></g>');
+    const label=labels.get(p.join(',')),n=supportNumber(p,source.supports);    // the row number in the Supports table
+    svg.push('<g>'+supportSymbol(supportGlyph(label,input.fixed_rotations),x,y)+supportTag(n,x,y)+'<title>'+
+      esc((n?'Support '+n+' · ':'')+(label||(input.fixed_rotations?'fixed':'pinned')+' (default)'))+'</title></g>');
   });
   if(el('toggle-loads').checked)unique(loads).slice(0,80).forEach(p=>{const q=xy(p);if(!q)return;const [x,y]=q;
     svg.push('<path d="M '+x+' '+(y-27)+' v 22 m -4 -5 l 4 5 l 4 -5" fill="none" stroke="var(--diagram-load,#df432c)" stroke-width="2"/>');

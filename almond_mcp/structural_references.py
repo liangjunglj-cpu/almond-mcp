@@ -486,6 +486,8 @@ def _planar_support(restraint, springs):
     if not any(r) and not any(springs):
         return None, None
     r[1] = True
+    if all(r[:3]) and r[4]:
+        r = [True] * 6                  # clamped in the plane: a fixed base in 3D, with the same in-plane statics
     return tuple(r), tuple(springs)
 
 
@@ -756,7 +758,20 @@ def _nearest(frame: fs.Frame, point) -> int:
     return int(np.argmin(np.linalg.norm(X - np.asarray(point, float), axis=1)))
 
 
+def _arch_shortening(frame, nodes, thrust: float, fixed: bool) -> tuple[float, float]:
+    """(thrust lost, largest moment) because the rib of a funicular arch shortens under its axial force: force method
+    with the thrust at the elastic centre, which lies at the springings (pinned) or at the rib's mean height (fixed)."""
+    X = np.array([frame.nodes[n] for n in nodes], dtype=float)
+    ds, sec = np.linalg.norm(np.diff(X, axis=0), axis=1), frame.elements[0].section
+    z = X[:, 2] - (float(np.sum(ds * (X[:-1, 2] + X[1:, 2]) / 2) / ds.sum()) if fixed else X[0, 2])
+    bending = float(np.sum(ds * (z[:-1] ** 2 + z[:-1] * z[1:] + z[1:] ** 2) / 3)) / sec.Iy
+    axial = float(np.sum(np.diff(X[:, 0]) ** 2 / ds)) / sec.A
+    lost = thrust * float(ds.sum()) / sec.A / (bending + axial)
+    return lost, lost * float(np.abs(z).max())
+
+
 def _check(quantity, method, expected, almond, unit, tol):
+    expected, almond = float(expected), float(almond)       # a NumPy number makes "ok" a NumPy bool, which is not JSON
     rel = abs(almond - expected) / max(abs(expected), 1e-12)
     return {"quantity": quantity, "method": method, "expected": expected, "almond": almond, "unit": unit,
             "rel_error": rel, "tolerance": tol, "ok": bool(rel <= tol)}
@@ -798,12 +813,15 @@ def closed_form_checks(entry: dict, built: dict, model: dict, material: str, fix
         out.append(_check("eaves moment", "force method", cf["eaves_moment"], abs(float(res.elements[0].My[-1])), "kNm", 5e-3))
     elif kind == "arch":
         n0 = _nearest(frame, b.nodes[built["nodes"][0]])
-        out.append(_check("horizontal thrust", "funicular statics: M0 of the equivalent beam / rise",
-                          built["thrust"], abs(float(res.reactions[n0, 0])), "kN", 1e-3))
+        lost, M = _arch_shortening(b, built["nodes"], built["thrust"], fixed=bool(b.supports[built["nodes"][0]][4]))
+        out.append(_check("horizontal thrust", "funicular statics (M0 of the equivalent beam / rise), less what the rib's "
+                          "shortening takes off", built["thrust"] - lost, abs(float(res.reactions[n0, 0])), "kN", 1e-3))
         mmax = max(float(np.max(np.abs(er.My))) for er in res.elements)
-        out.append(_check("largest bending moment / M0 (funicular: ~0)", "funicular statics", 0.0,
-                          mmax / built["M0"], "relative", 1e-3))
-        out[-1]["rel_error"], out[-1]["ok"] = out[-1]["almond"], out[-1]["almond"] <= 1e-3
+        # compared with M0: for the funicular load both moments are close to nothing beside it
+        check = _check("largest bending moment / M0 (funicular: ~0)", "force method: the moment the shortening causes",
+                       M / built["M0"], mmax / built["M0"], "relative", 1e-3)
+        check["rel_error"] = abs(check["almond"] - check["expected"])
+        out.append({**check, "ok": check["rel_error"] <= 1e-3})
     elif kind == "l_bracket":
         tip = _nearest(frame, b.nodes[built["tip"]])
         out.append(_check("tip deflection", "cantilever bending of both arms + torsion of the first (PL^3/3EI, PL^2a/GJ)",

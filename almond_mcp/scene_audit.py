@@ -12,6 +12,10 @@ from collections import Counter
 
 SCHEMA = 1
 MAX_OBJECTS = 500
+# Tags the scene ledger writes (scene_document.py). Two are its own bookkeeping; the others count only once the
+# baseline has them, so linking a model to a scene later does not read as a change by the user.
+BOOKKEEPING_KEYS = {'almond:instance_guid', 'almond:pose_ref'}
+LEDGER_KEYS = {'almond:scene_id', 'almond:instance_id', 'almond:room_id', 'almond:locked'}
 
 
 def _number(value):
@@ -148,6 +152,8 @@ def compare(baseline, current, absolute_mm=0.1, relative=1e-6, detail_limit=100)
                         add('geometry_changed','Geometry checksum changed',before=old['geometry_crc'],after=new['geometry_crc'])
             for key in sorted(set(old['metadata']) | set(new['metadata'])):
                 av,bv = old['metadata'].get(key),new['metadata'].get(key)
+                if key in BOOKKEEPING_KEYS or key in LEDGER_KEYS and 'almond:scene_id' not in old['metadata']:
+                    continue
                 if av != bv:
                     code = 'metadata_removed' if bv is None else 'metadata_added' if av is None else 'metadata_changed'
                     add(code,f'Object user text changed: {key}',key=key,before=av,after=bv)

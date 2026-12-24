@@ -1,6 +1,7 @@
 """Stability: geometric stiffness, alpha_cr, second-order P-Delta, sway imperfections, tools."""
 import json
 import math
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -36,6 +37,49 @@ def test_euler_pinned_column_converges():
     exact = math.pi ** 2 * EI / L ** 2 / P
     assert fs.critical_load_factor(column(1)[0], {"Q": 1})[0] == pytest.approx(12 / math.pi ** 2 * exact, rel=1e-9)
     assert fs.critical_load_factor(column(8)[0], {"Q": 1})[0] == pytest.approx(exact, rel=1e-4)
+
+
+def test_second_order_axial_forces_have_settled():
+    """Sway moves axial force from one column to the other, so K_G must follow it: the reported displacements and
+    axial forces satisfy (K + K_G(N)) u = F together. One pass with the first-order forces does not."""
+    f = fs.Frame()
+    n, leg = 4, {}
+    for x in (0.0, 2.0):
+        leg[x] = [f.add_node((x, 0, 4.0 * i / n)) for i in range(n + 1)]
+        for a, b in zip(leg[x], leg[x][1:]):
+            f.add_element(a, b, SEC, STEEL)
+        f.fix(leg[x][0])
+    f.add_element(leg[0.0][-1], leg[2.0][-1], SEC, STEEL)
+    for ids in leg.values():
+        f.load(ids[-1], fz=-120.0)
+    f.load(leg[0.0][-1], fx=12.0)
+    for node in range(len(f.nodes)):
+        f.supports.setdefault(node, (False, True, False, True, False, True))       # plane frame
+    m = fs.prepare(f)
+    r = fs.solve_second_order(m, {"Q": 1})
+    first, N = fs.axial_forces(m, {"Q": 1}), np.array([e.end_forces[6] for e in r.elements])
+    assert r.converged and np.abs(N - first).max() > 0.05 * np.abs(first).max()     # the case needs the update
+    residual = (m.K + fs._kg_global(m, N)) @ r.displacements.ravel() - m.F["Q"]
+    assert np.abs(residual[m.free]).max() < 1e-4 * 120
+
+
+@pytest.mark.parametrize("n,L", [(1, 1.5), (4, 1.5), (4, 3.0)])
+def test_torsional_buckling_without_warping(n, L):
+    """N_cr,T = G J A / (Iy + Iz), whatever the length or the mesh (EN 1993-1-3 6.2.3 with I_w = 0): a section of
+    little torsional stiffness twists about its axis before it bends."""
+    wanted = 400.0                                              # kN, far below the flexural loads
+    sec = replace(SEC, J=wanted * (SEC.Iy + SEC.Iz) / (STEEL.G * SEC.A))
+    f = fs.Frame()
+    ids = [f.add_node((0, 0, L * i / n)) for i in range(n + 1)]
+    for a, b in zip(ids, ids[1:]):
+        f.add_element(a, b, sec, STEEL)
+    f.fix(ids[0])
+    f.fix(ids[-1], (True, True, False, True, True, False))      # guided, free to twist
+    f.load(ids[-1], fz=-100.0)
+    alpha, mode = fs.critical_load_factor(f, {"Q": 1})
+    assert alpha == pytest.approx(wanted / 100, rel=1e-6)
+    mode = mode.reshape(-1, 6)
+    assert np.abs(mode[:, 5]).max() > 1e3 * np.abs(mode[:, :5]).max()
 
 
 def test_cantilever_column_effective_length_2L():

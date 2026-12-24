@@ -364,3 +364,35 @@ def test_resources_and_annotations(server):
             data = json.loads(model[0].text)
             assert len(data["members"]) == 2 and data["loads"][0]["force_kn"][2] == pytest.approx(-0.8)
     asyncio.run(check())
+
+
+def test_every_reference_and_choice_works_through_mcp(server):
+    """Called as a client calls it: a NumPy value in the answer fails there, not in a direct call."""
+    from fastmcp import Client
+    calls = [(entry["id"], {}) for entry in lib.entries]
+    calls += [(entry["id"], {p["name"]: choice}) for entry in lib.entries for p in entry["parameters"]
+              for choice in p.get("choices", ()) if choice != p["default"]]
+
+    async def check():
+        async with Client(server.mcp) as client:
+            for reference_id, parameters in calls:
+                reply = await client.call_tool("analyze_structural_reference",
+                                               {"reference_id": reference_id, "parameters": parameters})
+                result = json.loads(reply.content[0].text)
+                assert result["status"] in ("pass", "fail"), (reference_id, parameters, result)
+                assert all(c.get("ok") for c in result["reference"]["checks"]), (reference_id, parameters)
+    asyncio.run(check())
+
+
+def test_the_arch_note_says_where_it_buckles():
+    note = next(t for t in lib.entry("arch")["teaching"] if "alpha_cr" in t)
+    assert "5.8" in note and "29 kN/m" in note
+    alpha = {w: sr.analyze(lib, "arch", {"w": w}) for w in (5.0, 28.0, 30.0)}
+    assert alpha[5.0]["results"]["stability"]["min_alpha_cr"] == pytest.approx(5.8, abs=0.1)
+    assert alpha[28.0]["status"] == "pass" and alpha[30.0]["status"] == "fail"
+
+
+@pytest.mark.parametrize("parameters", [{}, {"ends": "fixed"}, {"rise": 3.0}, {"rise": 3.0, "ends": "fixed"}])
+def test_the_arch_check_includes_the_shortening_of_the_rib(parameters):
+    thrust, moment = sr.analyze(lib, "arch", parameters)["reference"]["checks"][1:]
+    assert thrust["rel_error"] < 1e-9 and moment["rel_error"] < 1e-9 and moment["expected"] > 0

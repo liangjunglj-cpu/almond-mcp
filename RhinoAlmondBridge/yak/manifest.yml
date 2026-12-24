@@ -1,11 +1,11 @@
 name: almondbridge
-version: 0.8.0
+version: 0.9.0
 authors:
   - LiangJung
 description: >
-  Almond for Rhino 8: an offline architectural Object Archive, a structural
-  analysis workspace and an MCP bridge for AI-assisted modelling. Run Almond
-  for the Models and Structural Validation menu.
+  Almond for Rhino 8: an offline architectural Object Archive, workspaces for
+  structural analysis, climate and comfort (BETA) and manufacture, and an MCP
+  bridge for AI-assisted modelling. Run Almond for the menu.
 
   AlmondStructure checks frames drawn as centre lines with Almond's built-in
   3D frame solver: floor and placed-model loads, EN 1990 combinations, rigid
@@ -21,7 +21,7 @@ description: >
   browser view. Compact thumbnails offer native placement as shared blocks,
   with optional lighter meshes. Browsing and placement require no Python or AI client.
 
-  Includes 50 generated GLB models with embedded metadata and source records,
+  Includes 160 generated GLB models with embedded metadata and source records,
   10 linked drawing packages (60 SVG/DXF view-scale pairs and 20 A3 SVG sheets),
   and an offline interactive 3D viewer. Models and derived drawings are
   attributed to Almond generated asset library under CC BY 4.0; code is MIT.
@@ -33,8 +33,13 @@ description: >
   from their original sources under the applicable terms.
 
   The MCP bridge listens on 127.0.0.1:5000. For AI workflows, install uv and
-  register uvx --from almond-mcp==0.8.0 almond-mcp with your MCP client.
-  Windows only; supports Rhino 8.0 and later Rhino 8 service releases.
+  register uvx --from almond-mcp==0.9.0 almond-mcp with your MCP client.
+  Supports Rhino 8.0 and later Rhino 8 service releases on Windows.
+  Rhino 8 for Mac: BETA. The Mac package is a pre-release (tick Include
+  pre-releases in the Package Manager): its build and engine are tested on a
+  Mac, but it has not yet been tried in Rhino for Mac by hand. Please report
+  problems on GitHub. On Mac the Karamba3D path is not available, and
+  dragging a thumbnail into a viewport becomes a pick of the insertion point.
 url: https://github.com/liangjunglj-cpu/almond-mcp
 icon: icon.png
 keywords:

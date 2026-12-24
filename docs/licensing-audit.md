@@ -14,6 +14,7 @@ user-facing summary; this file is the reasoning.
 | Library manifests (IKEA, drawing, diagram) | self-authored metadata | MIT; facts about products/models are not copies of them | yes — bundled in wheel as `almond_mcp/data/` |
 | Spatial contracts, generation plans, `SPATIAL_GENERATION_PLAN.md` | self-authored | MIT | yes |
 | Karamba capsule manifests (`karamba_*.capsule.json`), capsule schema, AUTHORING.md | self-authored contracts | MIT | yes |
+| 3D-print engine (`almond_mcp/manufacture/print_3d.py`, `infill.py`, `timeline.py`, `gcode.py`) and the panel's tool-path viewer (`print-viewer.js`, `print-timeline.mjs`) | self-authored, clean room from public documentation (`docs/research-2026-12-fdm-slicers.md`): no code, profile or binary of Bambu Studio, OrcaSlicer, PrusaSlicer or Cura (all AGPL) was read, copied or linked; infill pattern geometry and the G-code dialects from public descriptions | MIT (this repo); the viewer is plain WebGL with no third-party code | yes |
 | Drawing recipes (`technical_axon.json`, `light_section.json`, `light_section.pat`) | self-authored | MIT | yes |
 | IKEA/context `.skp` model files | 3D Warehouse community uploads | 3DW ToU forbids stand-alone redistribution and aggregation for redistribution | **no** — gitignored, excluded from wheel/sdist |
 | Drawing/diagram model files (`.svg`, `.skp`, `.png`) | manifests mark them `downloaded_asset`; three have no recorded source URL | provenance partly unknown → treat as non-redistributable | **no** — same exclusions |
@@ -267,6 +268,8 @@ Goal: the Python package and the Rhino plugin can be sold without third-party IP
 | Environment engine (`almond_mcp/environment/*.py`), panel workspace (`library_ui/environment.*`, `EnvironmentWorkspace.cs`) | self-authored; methods implemented from cited papers and standards (no code from Ladybug/Honeybee, Radiance, EnergyPlus, ClimateStudio) | MIT | yes |
 | Material λ/ρ/c, glass optics | EnergyPlus v26.2.0 `datasets/` (ASHRAE HOF, WINDOW glass library) | EnergyPlus licence, BSD-style: redistribution permitted with the notice; the name EnergyPlus may not be used for the product | yes, with `LICENSES/EnergyPlus.txt` and the notice |
 | Generic reflectances | honeybee-standards v2.0.7 | MIT | yes, with notice |
+| Denver TMY3 weather file used by `tests/test_bestest.py` and `test_real_epw.py` | NREL TMY3, served from the EnergyPlus weather bucket | free download; no licence text permitting redistribution was found | **no** - fetched at test time and checked by SHA-256, or the test is skipped; the hand-made EPW in the tests has invented data |
+| BESTEST / ASHRAE 140 case data (`tests/bestest.py`, ranges in `test_bestest.py`) | ANL-20/26 report (doi 10.2172/1643690); ASHRAE 140 addenda and example results | numbers and citation only, no text or tables copied | yes, cited |
 | DE age-band U-values | BAnz AT 04.12.2020 B1 | official work, Section 5 UrhG (no copyright) | yes, cited |
 | EU stock U-values | Hotmaps building-stock (TABULA-based) | CC BY 4.0 | yes, attributed |
 | England AD L limits / notional fabric | Approved Document L 2021 (2023 amendments) | OGL v3.0 (licence statement in the document) | yes, attributed |

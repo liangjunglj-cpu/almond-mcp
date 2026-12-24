@@ -1,0 +1,15 @@
+/* The laser tab's sheet maps, legend and settings (laser.js). Light drawing: pale tints, thin dark outlines. */
+.laser-maps{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:6px 0 10px}
+.laser-maps figure{margin:0}
+.laser-maps figcaption{font-size:11px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
+.laser-map{display:block;width:100%;height:auto;background:#fff;border:1px solid var(--line)}
+.laser-sheet{fill:#fafaf8;stroke:#b4b4b4;stroke-width:.6}
+.laser-part{stroke:#333;stroke-width:.35;vector-effect:non-scaling-stroke}
+.laser-label{fill:#333;text-anchor:middle;dominant-baseline:central;font-family:system-ui,sans-serif;pointer-events:none}
+.laser-legend{list-style:none;padding:0;margin:4px 0 8px;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px}
+.laser-legend li{white-space:nowrap}
+.laser-layers{list-style:none;padding:0;margin:4px 0;font-size:12px}
+.laser-layers li{margin:2px 0}
+.laser-layers b{display:inline-block;width:18px;height:3px;background:currentColor;outline:1px solid var(--line);vertical-align:middle;margin-right:6px}
+#mk-laser-settings td:first-child{font-weight:600}
+.rhino-panel .laser-maps{grid-template-columns:1fr}

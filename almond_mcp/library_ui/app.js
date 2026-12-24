@@ -65,6 +65,11 @@ function render() {
   assets.sort((a,b) => $('sort').value === 'az' ? a.name.localeCompare(b.name) : $('sort').value === 'za' ? b.name.localeCompare(a.name) : order(a) - order(b) || a.name.localeCompare(b.name));
   $('result-count').textContent = `${String(assets.length).padStart(2,'0')} OF ${data.counts.assets} OBJECTS${filter === 'saved' ? ' / SAVED IN THIS BROWSER' : ''}`;
   $('empty').hidden = assets.length > 0;
+  // An empty Saved list is not a search that found nothing: say how objects get there.
+  const nothingSaved = filter === 'saved' && !terms.length && $('category').value === 'all' && ![...saved].some(id => data.assets.some(a => a.id === id));
+  $('empty-title').textContent = nothingSaved ? 'Nothing saved yet.' : 'No objects found.';
+  $('empty-hint').textContent = nothingSaved ? 'Press + on an object, or Save to your collection in its record, to keep it here.' : 'Try a broader search or another category.';
+  $('reset-filters').textContent = nothingSaved ? 'Show all objects ↗' : 'Reset filters ↗';
   $('grid').innerHTML = assets.map(a => `<article class="card">
     <button class="card-save" data-save="${esc(a.id)}" aria-label="${saved.has(a.id) ? 'Unsave' : 'Save'} ${esc(a.name)}" aria-pressed="${saved.has(a.id)}">${saved.has(a.id) ? '−' : '+'}</button>
     <button class="card-open" data-open="${esc(a.id)}" aria-label="Explore ${esc(a.name)}">
@@ -150,13 +155,14 @@ function renderViewer() {
 function renderSources() {
   $('source-list').innerHTML = data.sources.map((s,i) => `<article class="source-row"><span>${String(i+1).padStart(2,'0')}</span><div><h2>${esc(s.title)}</h2><p class="source-meta">${esc(s.formats.join(' / ').toUpperCase())}</p></div><div><p>${esc(s.notes)}</p><p class="source-meta">ACCESS / ${esc(s.access)}<br>REUSE / ${esc(s.redistribution)}</p></div><div class="source-links">${external(s.url) ? `<a href="${esc(external(s.url))}" target="_blank" rel="noopener noreferrer">Visit source ↗</a>` : ''}${external(s.terms_url) ? `<a href="${esc(external(s.terms_url))}" target="_blank" rel="noopener noreferrer">Source terms ↗</a>` : ''}</div></article>`).join('');
 }
+const PAGES = ['home','library','karamba','environment','manufacture','sources','about'];
 function route() {
-  const hash = location.hash.slice(1), page = ['home','library','karamba','environment','sources','about'].includes(hash) ? hash : hash.startsWith('asset=') || hash === 'collection' ? 'library' : 'home';
-  for(const name of ['home','library','karamba','environment','sources','about']) $(name+'-page').hidden = name !== page;
+  const hash = location.hash.slice(1), page = PAGES.includes(hash) ? hash : hash.startsWith('asset=') || hash === 'collection' ? 'library' : 'home';
+  for(const name of PAGES) $(name+'-page').hidden = name !== page;
   document.querySelectorAll('[data-page]').forEach(a => { if(a.dataset.page === page) a.setAttribute('aria-current','page');else a.removeAttribute('aria-current'); });
   if(data && hash.startsWith('asset=')) { let id;try{id=decodeURIComponent(hash.slice(6));}catch{return;}openObject(id); }
   else if($('object-dialog').open) $('object-dialog').close();
-  if(['home','library','karamba','environment','sources','about'].includes(hash)) window.scrollTo(0,0);
+  if(PAGES.includes(hash)) window.scrollTo(0,0);
 }
 async function load() {
   $('load-error').hidden=true;

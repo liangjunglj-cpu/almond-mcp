@@ -14,20 +14,72 @@
   <script type="module" src="/karamba-help.js"></script>
   <script type="module" src="/environment.js"></script>
   <link rel="stylesheet" href="/environment.css">
+  <script type="module" src="/manufacture.js"></script>
+  <link rel="stylesheet" href="/manufacture.css">
+  <script type="module" src="/print-viewer.js"></script>
+  <link rel="stylesheet" href="/print-viewer.css">
+  <link rel="stylesheet" href="/laser.css">
 </head>
 <body>
+<!-- icons:start (tools/build_panel_icons.py) -->
+<svg class="icon-sprite" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<symbol id="i-models" viewBox="0 0 24 24"><path d="M3 7 9 3.5 15 7 9 10.5Z" fill="#c9a27e" stroke="none"/><path d="M16 14.5 19.5 12.5 23 14.5 19.5 16.5Z" fill="#c9a27e" stroke="none"/>
+<path d="M3 7 9 3.5 15 7v7l-6 3.5L3 14ZM3 7l6 3.5L15 7M9 10.5v7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M16 14.5l3.5-2 3.5 2v5l-3.5 2-3.5-2ZM16 14.5l3.5 2 3.5-2M19.5 16.5v5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-structure" viewBox="0 0 24 24"><path d="M5 20V9h14v11M12 9v11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 14.5h14" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M12 2.5v5M9.8 5.5 12 7.7l2.2-2.2" fill="none" stroke="#e5533d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 20l-2.3 2.8h4.6Z M19 20l-2.3 2.8h4.6Z" fill="#e5533d" stroke="none"/></symbol>
+<symbol id="i-environment" viewBox="0 0 24 24"><circle cx="18" cy="6" r="2.6" fill="#f0a030" stroke="none"/><path d="M18 1.2v1.1M22.8 6h-1.1M21.4 2.6l-.8.8M14.6 2.6l.8.8" fill="none" stroke="#f0a030" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="9" y="14.5" width="4" height="3.5" fill="#4b8fd1" stroke="none" fill-opacity="0.85"/><path d="M2 21h20M5 21v-8.5l6-5 6 5V21" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-make" viewBox="0 0 24 24"><rect x="15.5" y="12.5" width="6" height="8" fill="#ff6fa8" stroke="none" fill-opacity="0.9"/><path d="M15.5 20.5v-8h6v8M15.5 15.2h6M15.5 17.9h6" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M2.5 9.5h11v11h-11Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.8 12.2h3.6v6.2H4.8ZM10 12.2h1.8v2.6H10ZM10 16.2h1.8v2.2H10Z" fill="none" stroke="#e5533d" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 20.5h20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-s-model" viewBox="0 0 24 24"><path d="M3.5 19 12 5l8.5 14ZM7.7 12h8.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="3.5" cy="19" r="1.8" fill="#e5533d" stroke="none"/><circle cx="12" cy="5" r="1.8" fill="#e5533d" stroke="none"/><circle cx="20.5" cy="19" r="1.8" fill="#e5533d" stroke="none"/><circle cx="7.7" cy="12" r="1.5" fill="#e5533d" stroke="none"/><circle cx="16.3" cy="12" r="1.5" fill="#e5533d" stroke="none"/></symbol>
+<symbol id="i-s-loads" viewBox="0 0 24 24"><path d="M3 18h18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 21h16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M6 4h12M6 4v10M12 4v10M18 4v10M4.2 12.2 6 14l1.8-1.8M10.2 12.2 12 14l1.8-1.8M16.2 12.2 18 14l1.8-1.8" fill="none" stroke="#e5533d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-s-supports" viewBox="0 0 24 24"><path d="M2.5 10h19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 10.6l-2.6 4.6h5.2Z" fill="#e5533d" stroke="none"/><circle cx="18" cy="12.7" r="2.2" fill="#e5533d" stroke="none"/>
+<path d="M2.5 17.5h7M14.5 17.5h7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.5 20l1.6-2.5M6 20l1.6-2.5M8.5 20l1-1.6M15.5 20l1.6-2.5M18 20l1.6-2.5M20.5 20l1-1.6" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-s-code" viewBox="0 0 24 24"><path d="M6 2.8h9l4 4v14.4H6ZM15 2.8v4h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M8.6 9.8h7.4M8.6 12.6h5" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M8.6 17.2l2.2 2.2 4.8-4.8" fill="none" stroke="#3f9b72" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-s-results" viewBox="0 0 24 24"><path d="M5 20V9.5" fill="none" stroke="#4b8fd1" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 9.5h7" fill="none" stroke="#f4c542" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 9.5h7" fill="none" stroke="#e5533d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 9.5V20" fill="none" stroke="#f0a030" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M5 9.5Q12 16 19 9.5" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="1.6 1.6"/><path d="M2.5 20h19" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-e-site" viewBox="0 0 24 24"><path d="M2.5 18.5h19M3.5 18.5a8.5 8.5 0 0 1 17 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.5 18.5a5.5 4 0 0 1 11 0" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="1.4 1.6"/>
+<circle cx="15.8" cy="10.6" r="2.4" fill="#f0a030" stroke="none"/><path d="M12 21.8v-3.3" fill="none" stroke="#e5533d" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-e-rooms" viewBox="0 0 24 24"><rect x="12.8" y="4.8" width="7.4" height="7.4" fill="#4b8fd1" stroke="none" fill-opacity="0.45"/><rect x="3.8" y="13.8" width="7.4" height="5.4" fill="#3f9b72" stroke="none" fill-opacity="0.4"/>
+<path d="M3 4h18v16H3ZM12 4v9M3 13h18M12 16.5V20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-e-constructions" viewBox="0 0 24 24"><rect x="8.5" y="3" width="5" height="18" fill="#f4c542" stroke="none" fill-opacity="0.75"/><rect x="13.5" y="3" width="2.5" height="18" fill="#c9a27e" stroke="none"/>
+<path d="M5 3v18M8.5 3v18M13.5 3v18M16 3v18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M8.5 5l5 2-5 2 5 2-5 2 5 2-5 2 5 2" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 7.5l3.5-3.5M5 12l3.5-3.5M5 16.5 8.5 13M5 21l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-e-study" viewBox="0 0 24 24"><path d="M3.5 6h17M3.5 12h17M3.5 18h17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="9" cy="6" r="2.3" fill="#f0a030" stroke="none"/><circle cx="15.5" cy="12" r="2.3" fill="#4b8fd1" stroke="none"/><circle cx="7" cy="18" r="2.3" fill="#3f9b72" stroke="none"/></symbol>
+<symbol id="i-e-results" viewBox="0 0 24 24"><rect x="3.5" y="4.0" width="4.3" height="4.3" fill="#4b8fd1" stroke="none"/><rect x="7.8" y="4.0" width="4.3" height="4.3" fill="#2fa39a" stroke="none"/><rect x="12.1" y="4.0" width="4.3" height="4.3" fill="#3f9b72" stroke="none"/><rect x="3.5" y="8.3" width="4.3" height="4.3" fill="#2fa39a" stroke="none"/><rect x="7.8" y="8.3" width="4.3" height="4.3" fill="#f4c542" stroke="none"/><rect x="12.1" y="8.3" width="4.3" height="4.3" fill="#f0a030" stroke="none"/><rect x="3.5" y="12.6" width="4.3" height="4.3" fill="#f4c542" stroke="none"/><rect x="7.8" y="12.6" width="4.3" height="4.3" fill="#f0a030" stroke="none"/><rect x="12.1" y="12.6" width="4.3" height="4.3" fill="#e5533d" stroke="none"/><rect x="18.8" y="4.0" width="1.8" height="2.58" fill="#e5533d" stroke="none"/><rect x="18.8" y="6.58" width="1.8" height="2.58" fill="#f0a030" stroke="none"/><rect x="18.8" y="9.16" width="1.8" height="2.58" fill="#f4c542" stroke="none"/><rect x="18.8" y="11.74" width="1.8" height="2.58" fill="#3f9b72" stroke="none"/><rect x="18.8" y="14.32" width="1.8" height="2.58" fill="#4b8fd1" stroke="none"/><path d="M3.5 4h12.9v12.9H3.5Z" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 20.5h18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-e-compare" viewBox="0 0 24 24"><rect x="4" y="12" width="3" height="8" fill="#4b8fd1" stroke="none"/><rect x="8" y="8" width="3" height="12" fill="#4b8fd1" stroke="none" fill-opacity="0.6"/>
+<rect x="13" y="10" width="3" height="10" fill="#f0a030" stroke="none"/><rect x="17" y="5" width="3" height="15" fill="#f0a030" stroke="none" fill-opacity="0.6"/><path d="M2.5 20.5h19M12 3.5v17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-st-thermal" viewBox="0 0 24 24"><path d="M2 21h11.5M3.5 21v-8.5l5-4.2 5 4.2V21" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.3 8.3c-.8-1-.8-2 0-3s.8-2 0-3M9.8 7c-.8-1-.8-2 0-3" fill="none" stroke="#f0a030" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M16.4 14.8V4.2a1.6 1.6 0 0 1 3.2 0v10.6a3.3 3.3 0 1 1-3.2 0Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="17.35" y="8" width="1.3" height="9" rx=".6" fill="#e5533d" stroke="none"/><circle cx="18" cy="17.8" r="1.9" fill="#e5533d" stroke="none"/></symbol>
+<symbol id="i-st-daylight" viewBox="0 0 24 24"><path d="M5 6.5 14 21h-4.2L5 12.2Z" fill="#f4c542" stroke="none" fill-opacity="0.8"/><path d="M5 2.5v4M5 12.2V21h16.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 6.5v5.7" fill="none" stroke="currentColor" stroke-width=".8" stroke-dasharray="1 1"/>
+<circle cx="8" cy="18" r="1.1" fill="#e5533d" stroke="none"/><circle cx="11.2" cy="18" r="1.1" fill="#f0a030" stroke="none"/><circle cx="14.4" cy="18" r="1.1" fill="#f4c542" stroke="none"/><circle cx="17.6" cy="18" r="1.1" fill="#3f9b72" stroke="none"/><circle cx="20.8" cy="18" r="1.1" fill="#4b8fd1" stroke="none"/></symbol>
+<symbol id="i-st-view_out" viewBox="0 0 24 24"><rect x="3.75" y="3.75" width="16.5" height="7.5" fill="#4b8fd1" stroke="none" fill-opacity="0.45"/><path d="M3.75 13.5l4-2.6 3.5 1.6 4.2-3 4.8 3.2v4.55H3.75Z" fill="#3f9b72" stroke="none" fill-opacity="0.7"/>
+<path d="M3 3h18v14H3ZM12 3v14M1.8 20.5h20.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-st-sunlight" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3" fill="#f0a030" stroke="none"/><path d="M6 .9v1.1M.9 6H2M2.4 2.4l.8.8M9.6 2.4l-.8.8M2.4 9.6l.8-.8" fill="none" stroke="#f0a030" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M9.3 9.3 13 13M7.2 11.4l3 3M11.4 7.2l3 3" fill="none" stroke="#f4c542" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M11.5 11.5h9.5v9.5h-9.5ZM16.25 11.5V21M11.5 16.25H21" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-m-laser" viewBox="0 0 24 24"><path d="M9 2.5h6v4H9Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 6.5v8" fill="none" stroke="#e5533d" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="15.3" r="1.3" fill="#e5533d" stroke="none"/>
+<path d="M2.5 14h15.5l3.5 6H6Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M8.2 16.5H15l1.2 2H9.4Z" fill="none" stroke="#e5533d" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-m-print" viewBox="0 0 24 24"><path d="M8.5 2.5h7v3l-2.2 3.2h-2.6L8.5 5.5Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 8.7v1.6" fill="none" stroke="#ff6fa8" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="8" y="11.5" width="8" height="2.6" rx=".6" fill="#ff6fa8" stroke="none" fill-opacity="0.65"/><rect x="6.5" y="14.4" width="11" height="2.6" rx=".6" fill="#ff6fa8" stroke="none" fill-opacity="0.8"/><rect x="5" y="17.3" width="14" height="2.6" rx=".6" fill="#ff6fa8" stroke="none"/>
+<path d="M2.5 21h19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+<!-- icons:end -->
 <a class="skip" href="#collection">Skip to collection</a>
 <header class="masthead">
   <a class="wordmark" href="#home" aria-label="Almond home"><span class="brand-mark" aria-hidden="true">a</span>almond<span class="wordmark-dot">↗</span></a>
   <div class="mast-label">OBJECT ARCHIVE<br>MODELS & DRAWING ELEMENTS</div>
-  <nav aria-label="Main"><a href="#library" data-page="library">Models</a><a href="#karamba" data-page="karamba">Structure</a><a href="#environment" data-page="environment">Environment</a></nav>
+  <nav aria-label="Main"><a href="#library" data-page="library"><svg class="nav-icon" aria-hidden="true"><use href="#i-models"/></svg>Models</a><a href="#karamba" data-page="karamba"><svg class="nav-icon" aria-hidden="true"><use href="#i-structure"/></svg>Structure</a><a href="#environment" data-page="environment"><svg class="nav-icon" aria-hidden="true"><use href="#i-environment"/></svg>Environment</a><a href="#manufacture" data-page="manufacture"><svg class="nav-icon" aria-hidden="true"><use href="#i-make"/></svg>Make</a></nav>
   <div class="panel-tools" hidden><a id="panel-browser" href="/" target="_blank" rel="noopener" title="Open in browser" aria-label="Open in browser">↗</a><button id="panel-reload" type="button" title="Reload Almond" aria-label="Reload Almond">↻</button></div>
   <span class="local-label"><i></i> LOCAL COLLECTION</span>
 </header>
 <main>
 <section id="home-page" class="workbench-home">
   <p class="eyebrow">ALMOND / WORKSPACE</p><h1>Make.<br>Understand.</h1>
-  <p class="home-intro">Models for your scene.<br>Analysis for your structure and its climate.</p>
+  <p class="home-intro">Models for your scene.<br>Analysis for your structure and its climate.<br>Sheets and prints to build it.</p>
   <a class="workspace-card" href="#library"><span class="workspace-number">01</span>
     <svg viewBox="0 0 240 100" aria-hidden="true"><path d="M50 70V32l40-20 40 20v38L90 90Zm0-38 40 20 40-20M90 52v38" fill="none" stroke="currentColor" stroke-width="2"/><path d="M155 75V50l28-14 28 14v25l-28 14Zm0-25 28 14 28-14M183 64v25" fill="none" stroke="#e94329" stroke-width="2"/></svg>
     <span class="workspace-title">Models <span>↗</span></span><span class="workspace-copy">Browse, inspect and drag into Rhino.</span><span id="home-model-count" class="workspace-meta">MODELS · LINKED DRAWINGS · SOURCE RECORDS</span>
@@ -40,6 +92,10 @@
     <svg viewBox="0 0 240 100" aria-hidden="true"><path d="M40 88h160M70 88V48h100v40M70 48l50-26 50 26" fill="none" stroke="currentColor" stroke-width="2"/><path d="M84 62h26v16H84z" fill="none" stroke="#237963" stroke-width="2"/><circle cx="200" cy="20" r="9" fill="none" stroke="#e94329" stroke-width="2"/><path d="M190 28 112 66" stroke="#e94329" stroke-width="1.5" stroke-dasharray="4 3"/><path d="M80 80h60" stroke="#e94329" stroke-width="1.5" stroke-dasharray="2 3"/></svg>
     <span class="workspace-title">Climate, Rooms &amp; Comfort <span class="beta-tag" title="Still under test: results are indicative">(BETA)</span> <span>↗</span></span><span class="workspace-copy">Rooms, constructions and the climate: daylight, energy and comfort.</span><span class="workspace-meta">SITE · ROOMS · CONSTRUCTIONS · STUDY · RESULTS</span>
   </a>
+  <a class="workspace-card" href="#manufacture"><span class="workspace-number">04</span>
+    <svg viewBox="0 0 240 100" aria-hidden="true"><path d="M30 20h90v62H30z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M40 30h28v20H40zM76 30h34v12H76zM40 58h18v16H40zM66 50h44v24H66z" fill="none" stroke="#e94329" stroke-width="2"/><path d="M150 82h60M155 74h50M160 66h40M165 58h30M170 50h20M175 42h10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M180 12v20m-5-6 5 6 5-6" fill="none" stroke="#237963" stroke-width="2"/></svg>
+    <span class="workspace-title">Manufacture <span>↗</span></span><span class="workspace-copy">Laser-cut sheets and a sliced 3D-print preview, made from your model.</span><span class="workspace-meta">LASER CUT · 3D PRINT · FILES</span>
+  </a>
   <p class="beta-note">Climate, Rooms &amp; Comfort and the Karamba3D route of Structural Validation are in beta: they are still under test, and their results are indicative design-stage checks.</p>
   <div class="workspace-links"><a href="#sources">Sources ↗</a><a href="#about">About Almond ↗</a></div>
 </section>
@@ -50,7 +106,7 @@
   <p id="analysis-native-note" class="analysis-note">Open <strong>AlmondStructure</strong> in Rhino to connect this workspace to your geometry.</p>
   <div class="tutorial-row"><button type="button" class="analysis-button" data-tutorial="structure">Place tutorial model</button><span class="field-help">An annotated frame in Rhino: what an analysis needs and the steps to run it.</span></div>
   <p class="tutorial-status field-help" data-tutorial-status role="status" aria-live="polite" hidden></p>
-  <nav class="analysis-tabs" role="tablist" aria-label="Structure workspace"><button type="button" role="tab" id="tab-model" data-tab="model" aria-controls="pane-model" aria-selected="false" tabindex="-1"><svg class="tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 14 5v6l-6 3.5L2 11V5zM2 5l6 3.5L14 5M8 8.5V15"/></svg><span>Model</span><i class="tab-need" hidden title="Needs input">!</i></button><button type="button" role="tab" id="tab-loads" data-tab="loads" aria-controls="pane-loads" aria-selected="false" tabindex="-1"><svg class="tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5v7M1.8 6.3 4 8.5l2.2-2.2M12 1.5v7M9.8 6.3 12 8.5l2.2-2.2M1.5 11.5h13M3 14.5h10"/></svg><span>Loads</span><i class="tab-need" hidden title="Needs input">!</i></button><button type="button" role="tab" id="tab-supports" data-tab="supports" aria-controls="pane-supports" aria-selected="false" tabindex="-1"><svg class="tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5h13M8 3.5v4M8 7.5l-4.5 5.5h9zM3 15h10"/></svg><span>Supports</span><i class="tab-need" hidden title="Needs input">!</i></button><button type="button" role="tab" id="tab-code" data-tab="code" aria-controls="pane-code" aria-selected="false" tabindex="-1"><svg class="tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9zM9.5 1.5v3h3M5.5 9.6l1.8 1.8 3.2-3.4"/></svg><span>Code</span><i class="tab-dot" hidden></i></button><button type="button" role="tab" id="tab-results" data-tab="results" aria-controls="pane-results" aria-selected="false" tabindex="-1"><svg class="tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 14.5h13M4 12.5V8M8 12.5V3.5M12 12.5V6.5"/></svg><span>Results</span><i class="tab-dot" hidden></i></button></nav>
+  <nav class="analysis-tabs" role="tablist" aria-label="Structure workspace"><button type="button" role="tab" id="tab-model" data-tab="model" aria-controls="pane-model" aria-selected="false" tabindex="-1"><svg class="tab-icon" aria-hidden="true"><use href="#i-s-model"/></svg><span>Model</span><i class="tab-need" hidden title="Needs input">!</i></button><button type="button" role="tab" id="tab-loads" data-tab="loads" aria-controls="pane-loads" aria-selected="false" tabindex="-1"><svg class="tab-icon" aria-hidden="true"><use href="#i-s-loads"/></svg><span>Loads</span><i class="tab-need" hidden title="Needs input">!</i></button><button type="button" role="tab" id="tab-supports" data-tab="supports" aria-controls="pane-supports" aria-selected="false" tabindex="-1"><svg class="tab-icon" aria-hidden="true"><use href="#i-s-supports"/></svg><span>Supports</span><i class="tab-need" hidden title="Needs input">!</i></button><button type="button" role="tab" id="tab-code" data-tab="code" aria-controls="pane-code" aria-selected="false" tabindex="-1"><svg class="tab-icon" aria-hidden="true"><use href="#i-s-code"/></svg><span>Code</span><i class="tab-dot" hidden></i></button><button type="button" role="tab" id="tab-results" data-tab="results" aria-controls="pane-results" aria-selected="false" tabindex="-1"><svg class="tab-icon" aria-hidden="true"><use href="#i-s-results"/></svg><span>Results</span><i class="tab-dot" hidden></i></button></nav>
   <form id="analysis-form">
     <fieldset id="analysis-settings"><legend class="sr-only">Analysis settings</legend>
     <section id="pane-model" class="analysis-step analysis-pane" role="tabpanel" aria-labelledby="tab-model" data-pane="model"><h2>Select the structure</h2>
@@ -117,6 +173,7 @@
     <p id="analysis-method" class="analysis-meta"></p><h3 id="analysis-outcome"></h3>
     <div class="metric-block"><span>Maximum deflection</span><strong id="deflection-value">—</strong><meter id="deflection-meter" min="0" max="2" low="0.8" high="1" optimum="0" value="0" aria-label="Deflection relative to limit"></meter><small id="deflection-basis"></small></div>
     <div class="metric-block"><span>Maximum utilization</span><strong id="utilization-value">—</strong><meter id="utilization-meter" min="0" max="2" low="0.8" high="1" optimum="0" value="0" aria-label="Utilization relative to 100 percent"></meter><small id="utilization-basis">100% is the configured utilization threshold.</small></div>
+    <div id="drift-block" class="metric-block" hidden><span>Storey drift</span><strong id="drift-value">—</strong><meter id="drift-meter" min="0" max="2" low="0.8" high="1" optimum="0" value="0" aria-label="Storey drift relative to its limit"></meter><small id="drift-basis"></small></div>
     <div id="stability-block" class="metric-block" hidden><span>Stability · αcr</span><strong id="stability-value">—</strong><small id="stability-basis"></small></div>
     <ul id="native-facts" class="native-facts" hidden></ul>
     <p id="overlay-note" class="field-help">Bars are capped visually at 200%; numerical values remain uncapped. Maximum deflection is shown numerically. A deformed shape is unavailable.</p>
@@ -139,7 +196,7 @@
   <p class="tutorial-status field-help" data-tutorial-status role="status" aria-live="polite" hidden></p>
   <div id="env-strip" class="env-strip" aria-hidden="true"></div>
   <nav class="analysis-tabs env-tabs" role="tablist" aria-label="Environment workspace">
-    <button type="button" role="tab" id="etab-site" data-etab="site" aria-controls="epane-site" aria-selected="true"><svg class="tab-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 2.5 10 9 8 8 6 9z"/></svg><span>Site</span><i class="tab-need" hidden>!</i></button><button type="button" role="tab" id="etab-rooms" data-etab="rooms" aria-controls="epane-rooms" aria-selected="false" tabindex="-1"><svg class="tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 2.5h13v11h-13zM8 2.5V9h6.5"/></svg><span>Rooms</span><i class="tab-need" hidden>!</i></button><button type="button" role="tab" id="etab-constructions" data-etab="constructions" aria-controls="epane-constructions" aria-selected="false" tabindex="-1"><svg class="tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2v12M13 2v12M6 2v12M9.5 2v12M6 5l3.5-2L6 8l3.5-2L6 11l3.5-2"/></svg><span>Constructions</span></button><button type="button" role="tab" id="etab-study" data-etab="study" aria-controls="epane-study" aria-selected="false" tabindex="-1"><svg class="tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 9 4 4.5 8 2.5l4 2L14.5 9M3 9h10v5H3z"/></svg><span>Study</span></button><button type="button" role="tab" id="etab-results" data-etab="results" aria-controls="epane-results" aria-selected="false" tabindex="-1"><svg class="tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 14.5h13M4 12.5V8M8 12.5V3.5M12 12.5V6.5"/></svg><span>Results</span></button><button type="button" role="tab" id="etab-compare" data-etab="compare" aria-controls="epane-compare" aria-selected="false" tabindex="-1"><svg class="tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 14.5h13M3.5 12.5V6M6 12.5V9M10 12.5V4M12.5 12.5V7.5"/></svg><span>Compare</span></button>
+    <button type="button" role="tab" id="etab-site" data-etab="site" aria-controls="epane-site" aria-selected="true"><svg class="tab-icon" aria-hidden="true"><use href="#i-e-site"/></svg><span>Site</span><i class="tab-need" hidden>!</i></button><button type="button" role="tab" id="etab-rooms" data-etab="rooms" aria-controls="epane-rooms" aria-selected="false" tabindex="-1"><svg class="tab-icon" aria-hidden="true"><use href="#i-e-rooms"/></svg><span>Rooms</span><i class="tab-need" hidden>!</i></button><button type="button" role="tab" id="etab-constructions" data-etab="constructions" aria-controls="epane-constructions" aria-selected="false" tabindex="-1"><svg class="tab-icon" aria-hidden="true"><use href="#i-e-constructions"/></svg><span>Constructions</span></button><button type="button" role="tab" id="etab-study" data-etab="study" aria-controls="epane-study" aria-selected="false" tabindex="-1"><svg class="tab-icon" aria-hidden="true"><use href="#i-e-study"/></svg><span>Study</span></button><button type="button" role="tab" id="etab-results" data-etab="results" aria-controls="epane-results" aria-selected="false" tabindex="-1"><svg class="tab-icon" aria-hidden="true"><use href="#i-e-results"/></svg><span>Results</span></button><button type="button" role="tab" id="etab-compare" data-etab="compare" aria-controls="epane-compare" aria-selected="false" tabindex="-1"><svg class="tab-icon" aria-hidden="true"><use href="#i-e-compare"/></svg><span>Compare</span></button>
   </nav>
 
   <section id="epane-site" class="analysis-step env-pane" role="tabpanel" aria-labelledby="etab-site" data-epane="site">
@@ -263,7 +320,7 @@
       <label>Grid <span class="unit-label">m</span><input id="env-view-spacing" type="number" min="0.2" max="5" step="any" value="0.6"></label></div>
       <p class="field-help">Each viewpoint gets the lowest of three levels: horizontal sight angle through the windows, distance to the first obstruction outside, and layers seen (sky, landscape, ground). Thresholds 14 / 28 / 54°, 6 / 20 / 50 m.</p></details>
     <details data-for="sunlight" class="analysis-details advanced" hidden><summary>Sunlight settings</summary><div class="analysis-fields"><label>Date<span class="env-date"><select id="env-sl-month" aria-label="Month"></select><input id="env-sl-day" type="number" min="1" max="31" value="21" aria-label="Day"></span></label>
-      <label>Lowest sun <span class="unit-label">°</span><input id="env-sl-alt" type="number" min="0" max="59" step="any" value="10"></label></div>
+      <label>Lowest sun <span class="unit-label">°</span><input id="env-sl-alt" type="number" min="0" max="60" step="any" value="10"></label></div>
       <label class="analysis-toggle"><input id="env-sl-range" type="checkbox" checked><span>Also scan 1 February – 21 March and report the best day</span></label>
       <p class="field-help">Hours of direct sun at the centre of each window, inside the pane. Levels 1.5 / 3 / 4 h. The lowest sun altitude depends on the site's latitude: set the value that applies.</p></details>
   </section>
@@ -294,6 +351,7 @@
     <p>Keep a result as a case, change the model or the settings, run again and keep that too. Cases of one study type are compared side by side.</p>
     <table id="env-case-table" class="env-table"><thead><tr><th>Case</th><th>Study</th><th>Kept</th><th></th></tr></thead><tbody></tbody></table>
     <p id="env-cases-empty" class="field-help">No cases kept yet.</p>
+    <p id="env-cases-undo" class="field-help" role="status" hidden><span></span> <button type="button" class="env-link" data-env-undo>Undo</button></p>
     <div class="analysis-fields"><label>Room<select id="env-compare-room"><option value="">All rooms</option></select></label>
       <button type="button" class="analysis-button primary" data-env="compare">Compare cases ↗</button></div>
     <table id="env-compare-table" class="env-table" hidden><thead></thead><tbody></tbody></table>
@@ -319,10 +377,125 @@
     <div id="placement-tools" class="placement-tools" hidden><span>Drag a thumbnail into Rhino</span><label>Detail <select id="placement-detail" aria-label="Placement detail"><option value="clean">Clean block</option><option value="light">Light · 20k target</option><option value="original">Original</option></select></label></div>
     <div class="preview-controls"><label>Preview <select id="preview-display" aria-label="Preview display mode"><option value="auto">Follow Rhino viewport</option><option value="material">Material colours</option><option value="rendered">Rendered</option><option value="ghosted">Ghosted</option><option value="arctic">Arctic</option><option value="shaded">Shaded</option></select></label><span id="preview-display-status" role="status"></span><details><summary aria-label="About preview display modes">?</summary><p>Previews approximate the display mode of the active Rhino viewport. Arctic uses white surfaces and soft shadows; Ghosted uses translucent surfaces; Shaded uses neutral surfaces; Rendered uses the model's material colours.</p><p>Scene lighting, backgrounds, edge settings, custom modes and ray tracing are not reproduced. Unsupported modes use material colours. Thumbnails use simplified styling while their 3D previews load. Placed objects use Rhino's actual display mode.</p></details></div>
     <div id="grid" class="grid"></div>
-    <div id="empty" class="empty" hidden><span>Ø</span><h2>No objects found.</h2><p>Try a broader search or another category.</p><button id="reset-filters" class="solid-button">Reset filters ↗</button></div>
+    <div id="empty" class="empty" hidden><span>Ø</span><h2 id="empty-title">No objects found.</h2><p id="empty-hint">Try a broader search or another category.</p><button id="reset-filters" class="solid-button">Reset filters ↗</button></div>
     <div id="load-error" class="empty" hidden><h2>The archive could not load.</h2><p id="error-message"></p><button id="retry" class="solid-button">Try again ↗</button></div>
   </section>
   <aside class="archive-note"><span class="eyebrow">A MODEL IS ONLY THE BEGINNING.</span><p>Geometry, drawings, and the story behind them.<br>Open any object to see what is recorded.</p><a href="#sources">Explore source directories ↗</a></aside>
+</section>
+<section id="manufacture-page" class="analysis-page make-page" hidden>
+  <p class="eyebrow">04 / MANUFACTURE WORKSPACE</p><h1>Manufacture<span class="red">.</span></h1>
+  <p class="analysis-note" id="mk-native-note">Open <strong>AlmondManufacture</strong> in Rhino to connect this workspace to your model.</p>
+  <nav class="analysis-tabs make-tabs" role="tablist" aria-label="Manufacture workspace">
+    <button type="button" role="tab" id="mtab-laser" data-mtab="laser" aria-controls="mpane-laser" aria-selected="true"><svg class="tab-icon" aria-hidden="true"><use href="#i-m-laser"/></svg><span>Laser cut</span></button><button type="button" role="tab" id="mtab-print" data-mtab="print" aria-controls="mpane-print" aria-selected="false" tabindex="-1"><svg class="tab-icon" aria-hidden="true"><use href="#i-m-print"/></svg><span>3D print</span></button>
+  </nav>
+
+  <section id="mpane-laser" class="analysis-step make-pane" role="tabpanel" aria-labelledby="mtab-laser" data-mpane="laser">
+    <h2>Laser-cut sheets</h2>
+    <p>Select solids in Rhino. They are split into boards in the real sheet thickness, numbered by storey and type (L1-W03), and nested on sheets: in Rhino beside the model, as DXF and SVG files, and as a cut list to print with a label for each sheet.</p>
+    <div class="analysis-fields">
+      <label>Material<select id="mk-laser-material"><option value="Board">Board · any sheet</option><option value="Plywood">Plywood</option><option value="MDF">MDF</option><option value="Basswood">Basswood</option><option value="Balsa">Balsa</option><option value="Acrylic">Acrylic</option><option value="Greyboard">Greyboard</option><option value="Cardboard">Cardboard</option><option value="FoamBoard">Foam board</option><option value="Card">Card</option></select></label>
+      <label>Thickness <span class="unit-label">mm</span><input id="mk-laser-thickness" type="number" value="3" min="0.2" max="50" step="any"></label>
+      <label>Model scale <span class="unit-label">1 to</span><input id="mk-laser-scale" type="number" value="1" min="0.01" max="10000" step="any"></label>
+    </div>
+    <p class="field-help">Scale 100 makes a 1:100 model of a building drawn at full size. Scale 1 cuts at the size drawn.</p>
+    <details class="analysis-details advanced"><summary>Sheet size, spacing and kerf</summary>
+      <div class="analysis-fields">
+        <label>Sheet width <span class="unit-label">mm</span><input id="mk-laser-width" type="number" value="600" min="20" max="10000" step="any"></label>
+        <label>Sheet height <span class="unit-label">mm</span><input id="mk-laser-height" type="number" value="300" min="20" max="10000" step="any"></label>
+        <label>Gap between parts <span class="unit-label">mm</span><input id="mk-laser-spacing" type="number" value="2" min="0" max="100" step="any"></label>
+        <label>Laser kerf <span class="unit-label">mm</span><input id="mk-laser-kerf" type="number" value="0" min="0" max="2" step="any"></label>
+      </div>
+      <p class="field-help">Kerf is the width the laser burns away. Leave it at 0 unless you have measured it for your machine and material.</p>
+    </details>
+    <details class="analysis-details advanced"><summary>Hinges, marks and assembly</summary>
+      <label class="analysis-toggle"><input id="mk-laser-hinges" type="checkbox" checked><span>Living hinges for curved parts</span></label>
+      <label class="analysis-toggle"><input id="mk-laser-marks" type="checkbox" checked><span>Score where parts meet</span></label>
+      <label class="analysis-toggle"><input id="mk-laser-assembly" type="checkbox" checked><span>Add a 3D copy of the cut boards</span></label>
+    </details>
+    <details class="analysis-details advanced"><summary>Labels, grain and laser</summary>
+      <div class="analysis-fields">
+        <label>Labels<select id="mk-laser-labels"><option value="engrave">Engrave (black layer)</option><option value="score">Score with the marks</option><option value="off">None</option></select></label>
+        <label>Label style<select id="mk-laser-format"><option value="auto">By storey if any</option><option value="level">Storey and type · L1-W03</option><option value="type">Type · W3</option><option value="number">Number · 1, 2, 3</option></select></label>
+        <label>Parts turn<select id="mk-laser-rotation"><option value="free">Freely</option><option value="grain">Keep the grain</option></select></label>
+        <label>Colour boards by<select id="mk-laser-colour"><option value="level">Storey</option><option value="material">Material</option></select></label>
+        <label>Laser power <span class="unit-label">W</span><input id="mk-laser-power" type="number" value="60" min="10" max="400" step="any"></label>
+      </div>
+      <p class="field-help">Laser power picks the suggested settings (40, 60 or 100 W class). They are starting points: cut a test grid on an offcut first.</p>
+    </details>
+    <div id="mk-laser-result" class="make-result" hidden>
+      <h3 class="pane-subhead">Sheets</h3>
+      <dl id="mk-laser-facts" class="env-facts"></dl>
+      <div id="mk-laser-maps" class="laser-maps" hidden></div>
+      <ul id="mk-laser-legend" class="laser-legend" hidden></ul>
+      <table id="mk-laser-sheets" class="env-table"><thead><tr><th>Sheet</th><th>Size</th><th>Used</th><th>Parts</th></tr></thead><tbody></tbody></table>
+      <dl id="mk-laser-totals" class="env-facts" hidden></dl>
+      <div id="mk-laser-settings-block" hidden>
+        <h3 class="pane-subhead">Laser settings to start from</h3>
+        <table id="mk-laser-settings" class="env-table"><thead><tr><th>Board</th><th>Cut</th><th>Score</th><th>Labels</th></tr></thead><tbody></tbody></table>
+        <p id="mk-laser-settings-note" class="field-help"></p>
+      </div>
+      <ul class="laser-layers"><li><b style="color:#ff0000"></b>CUT · red · cut through</li><li><b style="color:#0000ff"></b>SCORE · blue · where parts land</li><li><b style="color:#000000"></b>LABEL · black · labels</li></ul>
+      <p id="mk-laser-hint" class="analysis-meta need" hidden>Most solids are far thicker than the sheet. If the model is drawn at full size, set Model scale (100 for a 1:100 model) and run again.</p>
+      <div id="mk-laser-flagged" hidden><h3 class="pane-subhead">Needs attention</h3><ul id="mk-laser-flags" class="env-warnings"></ul></div>
+      <details class="analysis-details advanced"><summary>What was decided</summary><ul id="mk-laser-decisions" class="env-warnings env-plain"></ul></details>
+      <p class="field-help">The colours are LightBurn's first layers, so it sorts the lines itself. The sheets are in front of the model on ALMOND-LASER layers. The folder has cut_list.html to print: boards to buy, every part, and a label to tape on each sheet.</p>
+      <div class="analysis-fields"><button type="button" class="analysis-button" data-make="open_folder" data-kind="laser">Open files and cut list ↗</button><button type="button" class="analysis-button" data-make="clear" data-kind="laser">Remove sheets from Rhino</button></div>
+    </div>
+  </section>
+
+  <section id="mpane-print" class="analysis-step make-pane" role="tabpanel" aria-labelledby="mtab-print" data-mpane="print" hidden>
+    <h2>3D-print preview</h2>
+    <p>Select solids or meshes in Rhino. They are sliced into layers and previewed beside the model with supports and tool paths, with the print time and filament, and written as STL and 3MF files.</p>
+    <div class="analysis-fields">
+      <label>Printer<select id="mk-print-printer"><option value="A1mini">Bambu Lab A1 mini · 180 mm</option><option value="A1" selected>Bambu Lab A1 · 256 mm</option><option value="P1S">Bambu Lab P1S · 256 mm</option><option value="X1C">Bambu Lab X1 Carbon · 256 mm</option><option value="P2S">Bambu Lab P2S · 256 mm</option><option value="H2S">Bambu Lab H2S · 340 mm</option><option value="H2D">Bambu Lab H2D · 325 mm</option><option value="Generic">Generic · 220 mm</option></select></label>
+      <label>Filament<select id="mk-print-filament"><option value="PLA">PLA</option><option value="PETG">PETG</option><option value="ABS">ABS</option><option value="TPU">TPU 95A</option></select></label>
+      <label>Layer height <span class="unit-label">mm</span><input id="mk-print-layer" type="number" value="0.2" min="0.04" max="0.32" step="0.04"></label>
+      <label>Model scale <span class="unit-label">1 to</span><input id="mk-print-scale" type="number" value="1" min="0.001" max="100000" step="any"></label>
+      <label>Supports<select id="mk-print-supports"><option value="Normal">Normal · under every overhang</option><option value="BuildPlate">From the bed only</option><option value="Tree">Tree · thin branches</option><option value="Off">Off</option></select></label>
+    </div>
+    <p class="field-help">Scale 100 prints a 1:100 model of a building drawn at full size. Thinner layers look smoother and take longer.</p>
+    <details class="analysis-details advanced"><summary>Walls and infill</summary>
+      <div class="analysis-fields">
+        <label>Wall loops<input id="mk-print-walls" type="number" value="2" min="1" max="20" step="1"></label>
+        <label>Infill <span class="unit-label">%</span><input id="mk-print-infill" type="number" value="15" min="0" max="100" step="any"></label>
+        <label>Infill pattern<select id="mk-print-pattern"><option value="Concentric">Concentric</option><option value="Rectilinear">Rectilinear</option><option value="AlignedRectilinear">Aligned rectilinear</option><option value="Grid" selected>Grid</option><option value="Line">Line</option><option value="Cubic">Cubic</option><option value="AdaptiveCubic">Adaptive cubic</option><option value="Triangles">Triangles</option><option value="TriHexagon">Tri-hexagon</option><option value="Gyroid">Gyroid</option><option value="Honeycomb">Honeycomb</option><option value="Honeycomb3D">3D honeycomb</option><option value="HilbertCurve">Hilbert curve</option><option value="ArchimedeanChords">Archimedean chords</option><option value="OctagramSpiral">Octagram spiral</option><option value="CrossHatch">Cross hatch</option><option value="Lightning">Lightning · tops only</option></select></label>
+      </div>
+      <div id="mk-print-patterns" class="pv-patterns" role="group" aria-label="Infill patterns"></div>
+      <p class="field-help">The infill percentage is the share of the inside that is filled, for every pattern. Adaptive cubic is denser only near walls and tops; lightning fills only under tops.</p>
+    </details>
+    <details class="analysis-details advanced"><summary>Support angle and brim</summary>
+      <div class="analysis-fields">
+        <label>Support angle <span class="unit-label">degrees</span><input id="mk-print-angle" type="number" value="30" min="0" max="89" step="any"></label>
+        <label>Brim<select id="mk-print-brim"><option value="Auto">Auto</option><option value="On">On</option><option value="Off">Off</option></select></label>
+      </div>
+      <p class="field-help">Overhangs flatter than the support angle get supports. A brim is a flat rim that holds a small footprint on the bed.</p>
+    </details>
+    <details class="analysis-details advanced"><summary>Tool paths in the preview</summary>
+      <label>Draw<select id="mk-print-paths"><option value="Auto">Auto · thinned to stay light</option><option value="All">Every layer</option><option value="None">None</option></select></label>
+    </details>
+    <details class="analysis-details advanced"><summary>G-code · EXPERIMENTAL</summary>
+      <label class="analysis-toggle"><input id="mk-print-gcode" type="checkbox"><span>Also write G-code (EXPERIMENTAL)</span></label>
+      <label>Firmware<select id="mk-print-flavour"><option value="Marlin">Marlin</option><option value="Klipper">Klipper</option></select></label>
+      <p class="field-help">For Marlin and Klipper printers only, uncalibrated, at your own risk: read it before you print. Almond never sends anything to a printer. Bambu Lab printers: open the 3MF in Bambu Studio and print from there.</p>
+    </details>
+    <div id="mk-print-result" class="make-result" hidden>
+      <h3 class="pane-subhead">Tool paths</h3>
+      <div id="mk-print-viewer" class="pv" hidden></div>
+      <h3 class="pane-subhead">Print estimate</h3>
+      <dl id="mk-print-facts" class="env-facts"></dl>
+      <table id="mk-print-lines" class="env-table"><thead><tr><th>Line type</th><th>Length</th><th>Filament</th><th>Time</th></tr></thead><tbody></tbody></table>
+      <p id="mk-print-note" class="field-help" hidden></p>
+      <h3 class="pane-subhead">Show in Rhino</h3>
+      <div class="diagram-toggles make-show"><label><input type="checkbox" data-show="body" checked>Printed body</label><label><input type="checkbox" data-show="lines" checked>Layer lines</label><label><input type="checkbox" data-show="support" checked>Supports</label><label><input type="checkbox" data-show="paths" checked>Tool paths</label><label><input type="checkbox" data-show="bed" checked>Bed</label></div>
+      <div id="mk-print-flagged" hidden><h3 class="pane-subhead">Needs attention</h3><ul id="mk-print-flags" class="env-warnings"></ul></div>
+      <details class="analysis-details advanced"><summary>What was decided</summary><ul id="mk-print-decisions" class="env-warnings env-plain"></ul></details>
+      <p class="field-help">An estimate, not a promise. Slice the STL or 3MF in the printer's own software to print; the experimental G-code, when asked for, is uncalibrated.</p>
+      <div class="analysis-fields"><button type="button" class="analysis-button" data-make="open_folder" data-kind="print">Open STL and 3MF folder ↗</button><button type="button" class="analysis-button" data-make="clear" data-kind="print">Remove preview from Rhino</button></div>
+    </div>
+  </section>
+
+  <div class="analysis-runbar"><button id="mk-run" class="analysis-button primary" type="button">Make sheets from Rhino selection ↗</button>
+    <div id="mk-status" class="status" data-state="idle" role="status" aria-live="polite"><span class="st-icon" aria-hidden="true"></span><div class="st-text"><p id="mk-message"></p></div></div></div>
 </section>
 <section id="sources-page" class="secondary-page" hidden><p class="eyebrow">02 / REFERENCE DESK</p><h1>Know the<br>source<span class="red">.</span></h1><p class="page-intro">A directory for architectural details and drafting references. These are research leads; they are not recorded inputs to the existing library models. Each object carries its own source history.</p><div id="source-list"></div><p class="footnote">Access and reuse vary by source. The directory links to external resources; their drawings are not bundled in this archive.</p></section>
 <section id="about-page" class="secondary-page" hidden><p class="eyebrow">03 / ABOUT THE ARCHIVE</p><h1>One object.<br>A connected record<span class="red">.</span></h1><div class="about-grid"><p class="page-intro">Almond brings generated 3D models, architectural drawing elements, and derived linework together. A stable object ID connects every representation to its dimensions, metadata, and source evidence.</p><div><h2>Built for a working practice.</h2><p>Search by name, category, tag, or drawing role. Rotate a model, inspect available plan and elevation silhouettes, then take a GLB, SVG, DXF, or A3 sheet into your workflow.</p><h2>Evidence stays with the object.</h2><p>Generated GLBs embed an Almond passport. Object records include generation prompts, task identifiers, measured bounds, and known evidence gaps. Reference directories remain separate from actual generation inputs.</p><h2>Local, and connected to MCP.</h2><p>The archive reads the canonical Almond libraries on this computer. Saved objects stay in this browser. The MCP repository search uses the same catalogue, and drawings remain linked to their source mesh.</p><p class="technical">Run <code>almond-mcp library --open</code> to open the archive. Restart the server after adding assets to the manifests.</p><h2>Representation has limits.</h2><p>Generated geometry is a design aid. Derived views are projected silhouettes; they do not establish construction assemblies, product specifications, or internal and hidden edges. Drawing elements may have estimated dimensions and separate source terms.</p><a href="/api/catalogue?download=1" download="almond-object-archive.json" class="solid-button">Download catalogue JSON ↙</a></div></div></section>

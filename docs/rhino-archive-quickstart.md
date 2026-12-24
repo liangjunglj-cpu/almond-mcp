@@ -1,12 +1,12 @@
 # Almond workspace for Rhino 8
 
-Install **almondbridge 0.8.0** from Rhino's Package Manager (search
-`almondbridge`), or install the supplied **almondbridge-0.8.0-rh8_0-win.yak**.
+Install **almondbridge 0.9.0** from Rhino's Package Manager (search
+`almondbridge`), or install the supplied **almondbridge-0.9.0-rh8_0-win.yak**.
 Save your work, restart Rhino, and run **Almond**. Windows / Rhino 8.0+.
 
 Browsing and placing the included library models need neither Python nor an
 MCP client. The structural engine and the optional AI workflow use the matching
-`almond-mcp 0.8.0` Python package through uv (see below).
+`almond-mcp 0.9.0` Python package through uv (see below).
 
 The archive opens in a dockable **Almond** panel inside Rhino. Its background,
 text, controls and font follow Rhino appearance settings, including theme changes.
@@ -19,7 +19,7 @@ Source links and download links open in your browser. The archive runs locally w
 open; no Python, Meshy login, AI subscription or Internet connection is needed
 to browse the included files after installation. Rhino's licence is separate.
 
-Search and rotate 144 generated models, inspect the 10 linked drawing packages,
+Search and rotate 160 generated models, inspect the 10 linked drawing packages,
 and download GLB, SVG, DXF and A3 SVG sheets. Choose 1:50 or 1:100 drawing views;
 DXF geometry uses full-size millimetres. Viewports fit drawings to the screen,
 so screen size is not print scale. Import downloaded DXFs into Rhino using
@@ -47,7 +47,7 @@ records, original checksums, full passports and a derivation record containing
 actual triangle counts, geometry fingerprint, units and reduction method.
 Undo removes a placement. Use Explode only when you need independent geometry.
 
-Placement is available for the 144 included generated GLBs, inside the Rhino
+Placement is available for the 160 included generated GLBs, inside the Rhino
 panel. Browser downloads and the seven community catalogue entries do not have
 native placement. Imported models use the current Rhino layer.
 
@@ -74,7 +74,7 @@ Choose **Structure** from the Almond menu, or run **AlmondStructure** (the older
 **AlmondKaramba** still works). The step-by-step guide is the
 [Structure workspace tutorial](https://github.com/liangjunglj-cpu/almond-mcp/blob/master/docs/structural-tutorial.md).
 
-**Almond native** is built in. Rhino runs `uvx almond-mcp@0.8.0 solve`, so uv
+**Almond native** is built in. Rhino runs `uvx almond-mcp@0.9.0 solve`, so uv
 must be installed (`winget install astral-sh.uv`); the first run downloads the
 engine, later runs take a few seconds. It analyses frames drawn as centre lines:
 
@@ -93,7 +93,7 @@ engine, later runs take a few seconds. It analyses frames drawn as centre lines:
 Concrete, timber and aluminium results are indicative: forces, deflection and
 stability are computed, but EN 1992/1995/1999 are not applied, so there is no
 capacity pass/fail. Prismatic solids are read as their centre lines; other solids
-are skipped with a warning. One study takes at most 200 selected objects.
+are skipped with a warning. One study takes at most 1,000 selected objects.
 **Karamba3D** needs its own installation and licence and also handles shells.
 Developers can point the panel at a checkout with `ALMOND_SOLVER_COMMAND`
 (for example `"<repo>\.venv\Scripts\python.exe" -m almond_mcp`).
@@ -108,7 +108,7 @@ Install [uv](https://docs.astral.sh/uv/getting-started/installation/). Configure
 your MCP client with command `uvx` and these arguments:
 
 ```json
-["--from", "almond-mcp==0.8.0", "almond-mcp"]
+["--from", "almond-mcp==0.9.0", "almond-mcp"]
 ```
 
 The MCP client launches its own stdio server. It connects to the Rhino bridge

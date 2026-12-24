@@ -53,9 +53,9 @@ class Quality:
 
 
 QUALITY = {
-    "draft": Quality(rays=64, bounces=3, patch_samples=2, ground_samples=12, cache_cell=0.5, mf=1, cache_rays=32),
-    "medium": Quality(rays=256, bounces=5, patch_samples=3, ground_samples=24, cache_cell=0.3, mf=1, cache_rays=128),
-    "high": Quality(rays=1024, bounces=6, patch_samples=6, ground_samples=48, cache_cell=0.2, mf=2, cache_rays=256),
+    "draft": Quality(rays=64, bounces=3, patch_samples=2, ground_samples=36, cache_cell=0.5, mf=1, cache_rays=32),
+    "medium": Quality(rays=256, bounces=5, patch_samples=3, ground_samples=48, cache_cell=0.3, mf=1, cache_rays=128),
+    "high": Quality(rays=1024, bounces=6, patch_samples=6, ground_samples=96, cache_cell=0.2, mf=2, cache_rays=256),
 }
 
 
@@ -68,6 +68,9 @@ def quality(name: str | Quality) -> Quality:
 
 
 # ── sampling helpers ─────────────────────────────────────────────────────────
+
+GOLDEN = (math.sqrt(5) - 1) / 2
+
 
 def _basis(n: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     a = np.where(np.abs(n[:, :1]) < 0.9, np.array([[1.0, 0, 0]]), np.array([[0, 1.0, 0]]))
@@ -127,8 +130,11 @@ def patch_sample_directions(p: skymod.Patches, k: int, k_ground: int, rng: np.ra
         pid.append(np.repeat(idx, k))
         wts.append(np.repeat(p.solid_angle[idx] / k, k))
     if k_ground:
-        m = int(math.isqrt(k_ground))
-        u1, u2 = stratified_uniforms(1, max(k_ground, m * m), rng)
+        # A randomly shifted golden-ratio lattice, not jittered pairs: every sensor shares these directions,
+        # so an uneven set is a bias between orientations, not noise (12 jittered pairs gave one wall 35 %
+        # too much ground light and the opposite wall 33 % too little).
+        u1 = (np.arange(k_ground) + rng.random()) / k_ground
+        u2 = np.mod(np.arange(k_ground) * GOLDEN + rng.random(), 1.0)
         z = -u1                                   # uniform in the lower hemisphere: -cos uniform on [0,1]
         rr = np.sqrt(np.maximum(0.0, 1 - z * z))
         phi = 2 * np.pi * u2
