@@ -131,7 +131,10 @@ Two pieces work together:
 
 ## What's new
 
-### Next release (0.9)
+### 0.9.0
+
+- **Rhino 8 for Mac, as a beta.** `almondbridge 0.9.0-beta.1` in the Package Manager, with *Include pre-releases* ticked.
+- **Manufacture workspace.** Laser-cut sheets and a sliced 3D-print preview, made from your model.
 
 - **Fewer overlapping tools.** Seventeen tools that repeated others or gave fixed advice are no longer listed: listing
   and searching are one tool in each library, and drawing and diagram assets share theirs. The old names can still
@@ -150,7 +153,7 @@ Two pieces work together:
 
 ### 0.8.1
 
-A small release: what was merged since 0.8.0, a new icon and a README you can see.
+Not published on its own: it is part of 0.9.0.
 
 - **Compact mode: far fewer tokens in AI apps that load every tool.** `almond-mcp serve --compact` lists 15
   tools instead of 94 and lets the AI look up the rest: about 4,000 to 5,000 tokens instead of 27,000.
@@ -272,7 +275,7 @@ one searchable catalogue. An AI reads the same records as
 `search_generated_assets` (models) and `search_drawing_assets` (drawing elements).
 See the [Object Archive guide](docs/object-archive-0.6-rc3.md).
 
-All 144 generated
+All 160 generated
 models now carry embedded asset passports. The Python package ships their
 catalogue and previews; each model file (GLB + sidecar contract) downloads from
 the matching GitHub release the first time it is used. MCP tools recommend assets

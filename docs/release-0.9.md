@@ -1,7 +1,7 @@
 # Almond 0.9.0 (in preparation)
 
-**almondbridge 0.9.0** (Yak, Rhino 8 / Windows) and **almond-mcp 0.9.0** (PyPI wheel). Built from `08beb4a` and checked in
-Rhino on 2026-12-22; not published.
+**almondbridge 0.9.0** (Yak, Rhino 8 / Windows) and **almond-mcp 0.9.0** (PyPI wheel). Third build on 2026-12-24; not published
+yet when this was written.
 0.8.1 (PR #58) was prepared but never published; its contents are part of 0.9.0 ([release-0.8.1.md](release-0.8.1.md)).
 
 ## What is new
@@ -115,7 +115,7 @@ Built from `08beb4a` with the steps of `tools/prepare_release.ps1`, run in parts
 locked build environment (2236 tests: 2215 passed, 11 skipped, 10 xfailed), then build, clean install, Yaks and checksums.
 The clean install first stopped on a certificate error (`UnknownIssuer`); it was resumed from there with
 `UV_SYSTEM_CERTS=1`, same commit and same artifacts, and fetched all 160 models from the staged release files. Both Yaks
-verified (898 routes). Tag **`08beb4a`** as `v0.9.0`: later commits on the branch change this file only.
+verified (898 routes). **These files were not published:** the third build below replaces them.
 
 | File | SHA-256 |
 |---|---|
@@ -155,6 +155,19 @@ Small things to fix after 0.9.0, besides the "smaller" ones above:
 - `place_clean_block` reuses the block definition already in the document. After the units of a document with furniture
   are changed *without* scaling, new pieces come out at the wrong size, like the old ones. `sync_scene` flags them
   (`differs_from_library`), but the placement itself does not warn.
+
+## Third build (2026-12-24): corrected texts
+
+The code is the same as in the second build. The texts that ship with the packages were out of date and cannot be changed
+once a version is published:
+
+- The Yak description said 50 models (since 0.6.0) and did not mention the climate and manufacture workspaces.
+- The quickstart in the Yak told people to install `almondbridge 0.8.1` and `almond-mcp==0.8.1`, which were never published.
+- The README, which is the PyPI page, called 0.9 the next release and gave 144 models in one place.
+
+`tests/test_release_texts.py` now compares the model counts and versions in these texts with the catalogue and the
+package version. The commit that holds this section is the one to build from and to tag as `v0.9.0`. Its checksums and
+Rhino check are recorded here by a later commit that changes this file only.
 
 ## Before publishing
 

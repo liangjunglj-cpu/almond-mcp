@@ -24,17 +24,17 @@ previous Windows download. Publish the GitHub release, PyPI and Yak first ([rele
 
 ## Short description
 
-Almond for Rhino 8: an offline library of 144 generated 3D models with linked drawings, a built-in structural
+Almond for Rhino 8: an offline library of 160 generated 3D models with linked drawings, a built-in structural
 analysis engine with Eurocode steel checks, and (beta) climate, daylight and thermal studies. Optional MCP
 bridge for AI-assisted modelling. Windows; Mac in beta. Free and open source.
 
 ## Description
 
 Almond is a working library for architecture inside Rhino 8. Install almondbridge, restart Rhino and run
-**Almond**: one docked panel with three workspaces, Models, Structure and Environment, that follows Rhino's
+**Almond**: one docked panel with four workspaces, Models, Structure, Environment and Manufacture, that follows Rhino's
 appearance. Browsing models and running the structural engine need no AI subscription.
 
-**Models.** 144 generated 3D models: furniture, people, plants and trees, street furniture, building services,
+**Models.** 160 generated 3D models: furniture, people, plants and trees, street furniture, building services,
 vehicles and boats, ornament, and a Blender-scripted street and services kit. Every model carries an embedded
 passport, real-world dimensions, an Almond material, a preview and its source record (how it was generated or
 built, with checksums and known evidence gaps). Search, rotate, Place or drag into the viewport; ten models
@@ -88,6 +88,7 @@ report problems at https://github.com/liangjunglj-cpu/almond-mcp/issues. Karamba
 - **Rhino 8 for Mac, beta**: a separate pre-release download (see above). Windows stays the stable release.
 - Furnished scenes live in the Rhino file: moving, copying or deleting furniture in Rhino is followed, and AI edits
   are checked for collisions before anything changes, then made as one undo step.
+- 16 new furniture models: the library has 160 models.
 - Manufacture workspace: laser-cut sheets and a 3D-print preview.
 - Environment (still beta): rooms next to fins or screens keep their walls in daylight studies; ground-reflected
   light is now even across wall directions. Daylight, radiation and thermal results can differ from 0.8.
@@ -116,7 +117,7 @@ in Rhino 8 (dark theme, the tester's setting). Files are in `dist/release-0.8.0/
 | # | File | Caption |
 |---|---|---|
 | 1 | `harbour-street-1200x800.png` | A waterfront street furnished from the library: fishing boats, street furniture, people and trees |
-| 2 | `library-lineup-1200x800.png` | 40 of the 144 library models at true relative scale |
+| 2 | `library-lineup-1200x800.png` | 40 of the library models at true relative scale |
 | 3 | `panel-models.png` | The Models workspace in Rhino: search, previews, Place and drag |
 | 4 | `structure-overlay.png` | The native structural engine: deflected shape and member utilisation in the viewport |
 | 5 | `structure-results.png` | Almond Results: every member, combination and check, with CSV export |

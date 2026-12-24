@@ -3,9 +3,9 @@ version: 0.9.0
 authors:
   - LiangJung
 description: >
-  Almond for Rhino 8: an offline architectural Object Archive, a structural
-  analysis workspace and an MCP bridge for AI-assisted modelling. Run Almond
-  for the Models and Structural Validation menu.
+  Almond for Rhino 8: an offline architectural Object Archive, workspaces for
+  structural analysis, climate and comfort (BETA) and manufacture, and an MCP
+  bridge for AI-assisted modelling. Run Almond for the menu.
 
   AlmondStructure checks frames drawn as centre lines with Almond's built-in
   3D frame solver: floor and placed-model loads, EN 1990 combinations, rigid
@@ -21,7 +21,7 @@ description: >
   browser view. Compact thumbnails offer native placement as shared blocks,
   with optional lighter meshes. Browsing and placement require no Python or AI client.
 
-  Includes 50 generated GLB models with embedded metadata and source records,
+  Includes 160 generated GLB models with embedded metadata and source records,
   10 linked drawing packages (60 SVG/DXF view-scale pairs and 20 A3 SVG sheets),
   and an offline interactive 3D viewer. Models and derived drawings are
   attributed to Almond generated asset library under CC BY 4.0; code is MIT.
