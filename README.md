@@ -62,6 +62,13 @@ weather file.
 The parametric teaching library opens annotated Grasshopper definitions in Rhino; here four
 sliders rebuild a timber canopy.
 
+### Work from a terminal
+
+<img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/cli.jpg" width="720" alt="A terminal running almond-mcp read and edit commands that place 40 library models">
+
+`almond-mcp read` and `almond-mcp edit` call Almond's tools from a terminal,
+for AI apps that work best with short commands.
+
 ### In development (not in a release yet)
 
 <img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/wind-live.webp" width="900" alt="Live wind study: wind speed at pedestrian height around a long steel shed, updating in the Rhino viewport">
@@ -74,13 +81,9 @@ wind-tunnel case for a single building.
 
 <img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/laser-stack-guide.jpg" width="560" alt="Stacking guide for a laser-cut topographic model: 19 numbered layers and a 3D view of the stacked model">
 
-**Laser cut and 3D print.** Sheets for laser cutting, including stacked layers for
-topographic models with a numbered stacking guide, and a 3D-print preview.
-
-<img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/cli.jpg" width="720" alt="A terminal running almond-mcp read and edit commands that place 40 library models">
-
-**Command line.** `almond-mcp read` and `almond-mcp edit` call Almond's tools from a terminal,
-for AI apps that work best with short commands.
+**Stacked layers for laser cutting.** Topographic models cut as numbered layers, with a
+stacking guide. Laser-cut sheets and the 3D-print preview are already released: see
+[Manufacture](#manufacture-laser-cut-and-3d-print).
 
 ## What Almond is
 
