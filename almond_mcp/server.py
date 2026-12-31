@@ -31,7 +31,7 @@ from almond_mcp.tool_params import (
     FloorLoad, GeneratedAssetId, Guids, LateralRestraint, LoadsScene, OutputDir, ReferenceId, ReferenceParameters,
     ReplaceEarlier, SelfWeight, Stability, StructureEngine, StructureMaterial, StructureType, TotalLoad,
     UlsCombination, UseClearances, listed, one_of)
-from almond_mcp import asset_passport, asset_loads, block_drawing, bridge_client, clean_blocks, conditioning, drawing_style, exchange, paths, drafting, native_structure, structure_study, design_codes, model_store, structural_references, parametric_library, scene_audit, scene_document, scene_edit
+from almond_mcp import asset_passport, asset_loads, block_drawing, bridge_client, clean_blocks, conditioning, drawing_style, drawn_loads, exchange, paths, drafting, native_structure, structure_study, design_codes, model_store, structural_references, parametric_library, scene_audit, scene_document, scene_edit
 
 # ── Constants ────────────────────────────────────────────────────────────────
 
@@ -1263,15 +1263,15 @@ def place_structural_reference(
     layer: Annotated[str, Field(description="Top-level layer, no ::; default: Almond Reference <id>.")] = "",
     lateral_restraints: Annotated[bool, Field(description=(
         "Planar references (Pratt truss, portal, arch, Vierendeel): also place the points that hold them sideways. "
-        "Needs almondbridge 0.8.0; an older one makes every point a full support."))] = False,
+        "Without them nothing stops the 3D model from falling over. Needs almondbridge 0.8.0; an older one makes every "
+        "point a full support."))] = True,
 ) -> dict:
     """Draw a structural reference in Rhino: one line per member and one point per support, on its
-    own layer, in the document's units. Sections, releases and support types are user text
-    on the objects (almond:section, almond:release, almond:support), which validate_structure
-    reads (support types from almondbridge 0.8.0).
+    own layer, in the document's units. Sections, releases, loads and support types are user text
+    on the objects (almond:section, almond:release, almond:load, almond:support), which
+    validate_structure reads (support types from almondbridge 0.8.0).
     Returns the GUIDs (members first, in the reference's member order, then supports) and
-    rhino.validate_structure, the nearest validate_structure arguments: the bridge does not
-    export loads, so the reference's variable loads become one load_kn."""
+    rhino.validate_structure, the arguments that check it with the reference's own loads."""
     err = _reference_guard()
     if err:
         return err
@@ -1301,7 +1301,7 @@ def place_structural_reference(
             "layer": (layer or f"Almond Reference {entry['id']}").strip(),
             "guids": guids, "member_guids": guids[:n_members], "support_guids": guids[n_members:],
             "members": n_members, "supports": n_supports, "objects_created": len(guids),
-            "support_types": report["supports"], "loads_not_drawn": report["loads"],
+            "support_types": report["supports"], "loads_drawn": report["loads"],
             "rhino": structural_references.rhino_study(entry, report, study),
             "next": "validate_structure(guids=member_guids + support_guids, **rhino.validate_structure), or "
                     "visualize_structure on the same GUIDs; compare with analyze_structural_reference."}
@@ -2976,6 +2976,10 @@ def validate_structure(
         "error"          — bad input or no bridge; see message.
     Runs with status pass, fail or indicative are recorded for export_structural_report.
 
+    Loads: load_kn is shared by the free joints. A curve can also carry its own loads as
+    almond:load user text: "Q 0 0 -12" (kN/m, world directions; G for permanent) or
+    "Q start 0 0 -15" (kN at an end), several separated by ";". Native engine only.
+
     Native results: max_deflection_mm is the governing member's deflection relative to its
     supports (the largest deflection / limit); governing_deflection {member, kind
     (member|global|local), span_m, limit_mm} names it, and a frame working as a surface (vault,
@@ -3198,6 +3202,7 @@ def _native_validation(guids, structure_type, load_kn, material, fixed_supports,
     if not reply["members"]:
         return unavailable("No line members found for the given GUIDs.")
     try:
+        drawn = drawn_loads.attach(reply, _send_and_receive)
         result = native_structure.validate(reply, structure_type.lower(), load_kn, material,
                                            fixed_supports=fixed_supports, self_weight=self_weight, span_m=span_m,
                                            asset_loads=asset_spec, floor_loads=floor_spec,
@@ -3206,6 +3211,9 @@ def _native_validation(guids, structure_type, load_kn, material, fixed_supports,
                                            fabrication=fabrication, lateral_restraint=lateral_restraint)
     except ValueError as e:
         return json.dumps({"status": "error", "message": str(e)}), None
+    if drawn:
+        result["drawn_loads"] = drawn
+        result["assumptions"] = [*(result.get("assumptions") or []), drawn_loads.note(drawn)]
     return result, None
 
 
@@ -3455,6 +3463,7 @@ def _native_view(request: dict, guids, required: bool, asset_spec=None, floor_sp
     if not model["members"]:
         return json.dumps({"status": "error", "message": "No curve members found for the given GUIDs."}), None
     try:
+        drawn = drawn_loads.attach(model, _send_and_receive)
         result, span = native_structure.view_result(
             model, request["load_kn"], request["material"], fixed_supports=request["fixed_rotations"],
             self_weight=request["self_weight"], diameter_mm=request.get("beam_diameter_mm"),
@@ -3471,6 +3480,8 @@ def _native_view(request: dict, guids, required: bool, asset_spec=None, floor_sp
                            "mechanism_nodes": len(e.nodes)}), None
     except ValueError as e:
         return json.dumps({"status": "error", "message": str(e)}), None
+    if drawn:
+        result["drawn_loads"] = drawn
     draw, reports = structure_study.draw_message(request, result, span)
     report, floor_report, combos = reports["asset_loads"], reports["floor_loads"], reports["combinations"]
     conn_report, stab_report, buckling = reports["connections"], reports["stability"], reports["buckling"]
@@ -3487,6 +3498,8 @@ def _native_view(request: dict, guids, required: bool, asset_spec=None, floor_sp
             parsed["asset_loads"] = report
         if floor_report is not None:
             parsed["floor_loads"] = floor_report
+        if drawn:
+            parsed["drawn_loads"] = drawn
         if combos:
             parsed["combinations"] = combos
         if conn_report:

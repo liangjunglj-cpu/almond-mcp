@@ -389,7 +389,7 @@ only, the out-of-plane bracing a planar truss or frame relies on.
 `place_structural_reference` expose twelve benchmarked typologies (the models of
 `benchmarks/` and `tests/test_structural_typologies.py`) as parametric line models:
 analysed here with their benchmark loads and compared with the textbook closed form, or
-drawn in Rhino with `almond:section`, `almond:release` and `almond:support` user text for
+drawn in Rhino with `almond:section`, `almond:release`, `almond:load` and `almond:support` user text for
 `validate_structure`. See [StructuralReferences/README.md](../StructuralReferences/README.md).
 
 ## Load combinations (EN 1990)

@@ -131,6 +131,13 @@ Two pieces work together:
 
 ## What's new
 
+### 0.9.1
+
+- **Fixed: structural references could get a wrong verdict in Rhino.** Their loads were spread evenly over the joints, so
+  a diagrid that fails at 113 % passed at 7 %. The loads are now drawn on the members and used by the AI tools and by
+  **Run** in the panel. Place references again that were drawn with an older version, and update both Almond in Rhino
+  and `almond-mcp`. Any curve can carry such a load: see [docs/structural-tutorial.md](docs/structural-tutorial.md).
+
 ### 0.9.0
 
 - **Rhino 8 for Mac, as a beta.** `almondbridge 0.9.0-beta.1` in the Package Manager, with *Include pre-releases* ticked.
@@ -366,7 +373,7 @@ for Mac (beta), see [macOS](#macos-rhino-8-for-mac-beta) below.
 ### macOS (Rhino 8 for Mac, beta)
 
 **The Mac version is a beta.** almondbridge for Mac is published as a
-pre-release (`0.9.0-beta.1`): its build, engine and command line are tested
+pre-release (`0.9.1-beta.1`): its build, engine and command line are tested
 on a Mac by CI, but nobody has yet worked through it in Rhino for Mac by hand
 ([docs/macos-test-checklist.md](docs/macos-test-checklist.md)). Please report
 what you find in [GitHub issues](https://github.com/liangjunglj-cpu/almond-mcp/issues).

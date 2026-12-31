@@ -56,6 +56,7 @@ Almond analyses **centre lines**: one curve for each beam and each column, meeti
 |---|---|---|
 | `almond:section` | `rect W x D`, `box W x D x t` or `chs D x t`, in mm unless a unit follows | `rect 300x640`, `rect 30x64 cm`, `chs 219.1x8` |
 | `almond:release` | `pinned`, `pinned_start`, `pinned_end` or `rigid`; `bar` (a pin-jointed truss bar) or `hinged` (pinned in its vertical plane, continuous in plan) | `pinned` for a simply supported beam |
+| `almond:load` | `G` (permanent) or `Q` (variable) and a load in world X Y Z: in kN/m along the curve, or in kN after `start` or `end`. Separate several with `;`. Added to the panel's total load; Almond's own engine only | `Q 0 0 -12`, `G 0 0 -5; Q end 0 0 -15` |
 
 The panel's **Override beam section** sets one tube size for every member and takes precedence over both.
 

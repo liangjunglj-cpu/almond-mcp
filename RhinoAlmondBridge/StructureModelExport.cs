@@ -4,6 +4,7 @@ using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Rhino;
+using Rhino.DocObjects;
 using Rhino.Geometry;
 
 namespace RhinoAlmondBridge
@@ -17,6 +18,11 @@ namespace RhinoAlmondBridge
     public static class StructureModelExport
     {
         private static readonly string[] ReleaseKeys = { "almond:release", "Almond.Release" };
+        private static readonly string[] LoadKeys = { "almond:load", "Almond.Load" };
+
+        /// <summary>The loads a curve carries as user text (read by almond_mcp/drawn_loads.py), or null.</summary>
+        internal static string DrawnLoad(RhinoObject obj) =>
+            LoadKeys.Select(k => obj?.Attributes.GetUserString(k)).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))?.Trim();
 
         public static string Handle(JObject jobj)
         {
@@ -50,13 +56,14 @@ namespace RhinoAlmondBridge
                     }
                     var sec = beam.Section ?? SectionSpec.DefaultBeam(s);
                     // designer's connection intent on the source curve, and that curve's own ends
-                    string release = null, name = null, layer = null;
+                    string release = null, load = null, name = null, layer = null;
                     double[] curveStart = null, curveEnd = null;
                     Guid gid;
                     var src = beam.SourceGuids.Count > 0 && Guid.TryParse(beam.SourceGuids[0], out gid) ? doc.Objects.FindId(gid) : null;
                     if (src != null)
                     {
                         release = ReleaseKeys.Select(k => src.Attributes.GetUserString(k)).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))?.Trim();
+                        load = DrawnLoad(src);
                         if (src.Geometry is Curve crv) { curveStart = M(crv.PointAtStart); curveEnd = M(crv.PointAtEnd); }
                         name = string.IsNullOrWhiteSpace(src.Attributes.Name) ? null : src.Attributes.Name.Trim();
                         layer = src.Attributes.LayerIndex >= 0 && src.Attributes.LayerIndex < doc.Layers.Count
@@ -67,6 +74,7 @@ namespace RhinoAlmondBridge
                         source_guids = beam.SourceGuids,
                         points = pts.Select(M).ToList(),
                         release,
+                        load,
                         name,
                         layer,
                         curve_start_m = curveStart,

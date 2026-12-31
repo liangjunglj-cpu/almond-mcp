@@ -263,14 +263,13 @@ def test_stability_runs_and_the_arch_goes_unstable_when_overloaded():
     assert bad["status"] == "fail" and "Instability" in bad["verdict"]
 
 
-def test_rhino_study_names_the_nearest_validate_call():
+def test_rhino_study_leaves_the_loads_to_the_drawing():
     entry, params, model, report = sr.reference_model(lib, "canopy", {"n": 2})
     study = sr.study_settings(entry)
     rs = sr.rhino_study(entry, report, study)
     args = rs["validate_structure"]
     assert args["structure_type"] == "canopy" and args["fixed_supports"] is True
-    assert args["load_kn"] == pytest.approx(report["loads"]["total_vertical_kn"]["Q"], abs=0.1)
-    assert any("permanent" in n for n in rs["notes"])
+    assert args["load_kn"] == 0 and any("almond:load" in n for n in rs["notes"])
 
 
 # ── Rhino placement script ───────────────────────────────────────────────────
@@ -332,14 +331,15 @@ def test_place_tool_sends_the_script_and_maps_guids(server, monkeypatch):
     assert r["member_guids"] == guids[:13] and r["support_guids"] == guids[13:]
     (payload, _), = mock.payloads
     assert payload["type"] == "execute" and 'almond:support' in payload["script"] and "500.0 * mm" in payload["script"]
-    assert r["rhino"]["validate_structure"]["load_kn"] == pytest.approx(216.0)
+    assert r["rhino"]["validate_structure"]["load_kn"] == 0 and "almond:load" in payload["script"]
+    assert r["loads_drawn"]["total_vertical_kn"]["Q"] == pytest.approx(216.0)
     assert _call(server.place_structural_reference, reference_id="nope")["status"] == "error"
     assert len(mock.payloads) == 1
-    planar = _call(server.place_structural_reference, reference_id="portal")
+    planar = _call(server.place_structural_reference, reference_id="portal", lateral_restraints=False)
     assert planar["supports"] == 2 and any("lateral" in n for n in planar["rhino"]["notes"])
     (_, _), (payload2, _) = mock.payloads
     assert "const int Supports = 2;" in payload2["script"]
-    laterals = _call(server.place_structural_reference, reference_id="portal", lateral_restraints=True)
+    _call(server.place_structural_reference, reference_id="portal")
     assert "const int Supports = 5;" in mock.payloads[-1][0]["script"]
 
 

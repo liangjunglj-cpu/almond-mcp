@@ -298,6 +298,7 @@ function nativeFacts(r,nat){
   if(code)facts.push('Design code: '+code.name+(code.unverified?.length?' (unverified: '+code.unverified.join(', ')+')':''));
   if(m.connections)facts.push(m.connections.mode==='simple'?'Simple connections · '+m.connections.pinned_ends+' pinned member ends':'Rigid joints');
   if(r.floor_loads)facts.push('Floor '+(r.floor_loads.imposed_kn_m2+r.floor_loads.dead_kn_m2)+' kN/m² over '+r.floor_loads.area_m2.toFixed(1)+' m² · '+r.floor_loads.total_kn.toFixed(1)+' kN');
+  if(r.drawn_loads)facts.push('Loads drawn on '+r.drawn_loads.members+' members · '+(r.drawn_loads.total_kn.G+r.drawn_loads.total_kn.Q).toFixed(1)+' kN');
   if(r.asset_loads)facts.push(r.asset_loads.applied+' placed model'+(r.asset_loads.applied===1?'':'s')+' as loads · '+r.asset_loads.total_kn.toFixed(1)+' kN');
   if(m.deflection_combination)facts.push('Deflection at '+m.deflection_combination+' · members checked at '+(m.combinations||[]).slice(1).map(c=>c.name).join(', '));
   if(finite(m.reactions_kn))facts.push('Support reactions '+m.reactions_kn.toFixed(1)+' kN (SLS) · '+m.nodes+' nodes · '+m.elements+' elements · '+m.solve_ms+' ms');
@@ -397,6 +398,7 @@ function draw() {
     'Selection preview · support and load locations are provisional until solved';
   const extra=input.engine==='native'&&(input.floor_imposed_kn_m2||input.floor_dead_kn_m2)?' · Floor '+(input.floor_imposed_kn_m2+input.floor_dead_kn_m2)+' kN/m²':'';
   el('diagram-load-note').textContent='Total imposed load '+input.load_kn+' kN ↓'+extra+(input.asset_loads?' · Placed models':'')+
+    (model?.drawn_loads?' · plus loads drawn on '+model.drawn_loads+' members'+(input.engine==='native'?'':' (ignored by Karamba)'):'')+
     ' · Self-weight '+(input.self_weight?'on':'off')+' · '+(labels.size?labels.size+' typed supports, default '+
       (input.fixed_rotations?'fixed':'pinned'):(input.fixed_rotations?'Fixed':'Pinned')+' supports');
   el('result-legend').hidden=!el('toggle-utilization').checked||!report||dirty;

@@ -13,7 +13,7 @@ import json
 import math
 from pathlib import Path
 
-from almond_mcp import __version__, asset_loads, design_codes, native_structure, paths
+from almond_mcp import __version__, asset_loads, design_codes, drawn_loads, native_structure, paths
 
 PROTOCOL = 1
 
@@ -81,7 +81,7 @@ def draw_message(request: dict, result: dict, span: float) -> tuple[dict, dict]:
     ``request`` carries the display options (load_kn, material, self_weight, fixed_rotations, title,
     color_by, scale, ...); keys that only steer the analysis are not forwarded."""
     reports = {k: result.pop(k, None) for k in
-               ("asset_loads", "floor_loads", "combinations", "connections", "stability", "buckling",
+               ("asset_loads", "floor_loads", "drawn_loads", "combinations", "connections", "stability", "buckling",
                 "design_code", "deflection_limit_ratio", "indicative", "verdict")}
     draw = {k: v for k, v in request.items() if k not in ("guids", "reanalyze", "clear", "structure_type")}
     draw.update({"type": "structure_draw", "engine": "native", "span_m": span, "result": result})
@@ -99,9 +99,11 @@ def draw_message(request: dict, result: dict, span: float) -> tuple[dict, dict]:
         draw["title"] = "ALMOND  //  NATIVE FEA  ·  u: " + " / ".join(combos["utilization"]) + "  ·  d: SLS G + Q"
     if reports["indicative"]:
         draw["verdict_label"] = "INDICATIVE"            # no pass/fail without the material's design code
-    report, floor_report = reports["asset_loads"], reports["floor_loads"]
-    if report is not None or floor_report is not None:
+    report, floor_report, drawn = reports["asset_loads"], reports["floor_loads"], reports["drawn_loads"]
+    if report is not None or floor_report is not None or drawn:
         parts = [f"load {request['load_kn']:.0f} kN"] if request["load_kn"] >= 0.5 else []
+        if drawn:
+            parts.append(f"{sum(drawn['total_kn'].values()):.0f} kN drawn on members")
         if floor_report is not None:
             parts.append(f"floor {floor_report['imposed_kn_m2'] + floor_report['dead_kn_m2']:g} kN/m2 "
                          f"x {floor_report['area_m2']:.0f} m2")
@@ -132,6 +134,7 @@ def run(request: dict) -> dict:
         floor = ({"imposed": s["floor_imposed_kn_m2"], "dead": s["floor_dead_kn_m2"]}
                  if s["floor_imposed_kn_m2"] or s["floor_dead_kn_m2"] else None)
         assets = _asset_spec(list(request.get("placements") or [])) if s["asset_loads"] else None
+        drawn = drawn_loads.attach(model)
     except (ValueError, TypeError, KeyError, OSError) as e:
         out["message"] = str(e)
         return out
@@ -147,6 +150,9 @@ def run(request: dict) -> dict:
     if validation["status"] == "error":
         out["message"] = validation.get("verdict", "The native check could not run.")
         return out
+    if drawn:
+        validation["drawn_loads"] = drawn
+        validation["assumptions"] = [*(validation.get("assumptions") or []), drawn_loads.note(drawn)]
     # only the user's span: the validated span_m is the governing member's own span, which as a fixed span
     # would judge every other member against it (view_result finds the same governing span itself)
     try:
@@ -165,6 +171,8 @@ def run(request: dict) -> dict:
     display = {"load_kn": s["load_kn"], "material": s["material"], "self_weight": s["self_weight"],
                "fixed_rotations": s["fixed_rotations"], "color_by": "utilization",
                "deflection_limit_ratio": limit_ratio}
+    if drawn:
+        result["drawn_loads"] = drawn
     draw, reports = draw_message(display, result, span)
     out["draw"] = draw
     if reports["buckling"]:
