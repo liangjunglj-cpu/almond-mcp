@@ -45,7 +45,9 @@ before the version number and the documentation changed; the tests that read tho
 
 ## Before publishing
 
-1. Commit, then `tools/prepare_release.ps1` (builds the wheel, both Yaks and the checksums).
+1. Run `tools/prepare_release.ps1` (builds the wheel, both Yaks and the checksums).
 2. Install the Yak and try it by hand in Rhino: Run in the panel on the diagrid, the overlay's load line, the Results panel.
 3. The Karamba warning compiles but was not run: Karamba opens its licence window on first use.
-4. Update `docs/food4rhino-listing.md`, then publish in the 0.9.0 order: GitHub release with the models, PyPI, Yak, Food4Rhino.
+4. Open the pull request and wait for its Windows and Mac checks: the listing says the Mac beta was built and tested
+   on a Mac by automated checks, which is only true for 0.9.1 after that run.
+5. Publish in the 0.9.0 order: GitHub release with the models, PyPI, Yak, Food4Rhino.
