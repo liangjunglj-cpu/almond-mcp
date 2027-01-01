@@ -63,9 +63,10 @@ validate_structure(guids=<member_guids + support_guids>, **rhino.validate_struct
 block: parameters, counts, loads applied, support types, conversion notes and `checks`
 (the run against the benchmark frame and, where one exists, the textbook value).
 `place_structural_reference` draws members with `almond:section`, `almond:release` and
-support points with `almond:support` user text, and names the nearest `validate_structure`
-call: the bridge exports geometry, sections, releases and support points but not loads, so
-the reference's variable loads become one `load_kn`. Resources:
+`almond:load` user text and support points with `almond:support`, so `validate_structure` and
+the panel's Run check the reference with its own loads: keep `load_kn` at 0 (in the panel, set
+the total load to 0). Rhino joins members where they cross, so the warehouse's crossing braces
+hold each other and read lower than in the benchmark. Resources:
 `almond://structural/catalogue` and `almond://structural/{id}/model`.
 
 Some references fail honestly at their defaults: the canopy (deflection) and diagrid

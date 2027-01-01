@@ -178,6 +178,8 @@ function renderLoads() {
     ['ULS expression', code?.uls_expression], ['Structure', s.structure], ['Material', s.material],
     ['Imposed point load', finite(s.load_kn) ? s.load_kn + ' kN over the free nodes' : null],
     ['Floor load', s.floor_imposed_kn_m2 || s.floor_dead_kn_m2 ? s.floor_imposed_kn_m2 + ' imposed + ' + s.floor_dead_kn_m2 + ' build-up kN/m²' : 'none'],
+    ['Loads drawn on members', r.drawn_loads ? r.drawn_loads.members + ' members, ' + fmt(r.drawn_loads.total_kn.G, 1) + ' G + ' +
+      fmt(r.drawn_loads.total_kn.Q, 1) + ' Q kN' : null],
     ['Placed models as loads', s.asset_loads ? 'yes' : 'no'], ['Self-weight', s.self_weight ? 'included' : 'excluded'],
     ['Supports', (s.fixed_rotations ? 'fixed' : 'pinned') + (s.explicit_supports ? ', selected points only' : '')],
     ['Connections', s.connections], ['Stability', s.stability],

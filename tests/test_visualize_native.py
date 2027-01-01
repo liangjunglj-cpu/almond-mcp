@@ -35,8 +35,8 @@ def test_native_view_sends_solved_result(server, monkeypatch):
     sent = bridge(server, monkeypatch, PORTAL)
     out = json.loads(server.visualize_structure(guids=["c1", "c2", "b"], load_kn=10, color_by="utilization",
                                                 scale=20, span_m=4.0, title="Portal"))
-    assert [m["type"] for m in sent] == ["structure_model", "structure_draw"]
-    draw = sent[1]
+    assert [m["type"] for m in sent] == ["structure_model", "scene_inventory", "structure_draw"]
+    draw = sent[2]
     assert draw["engine"] == "native" and draw["span_m"] == 4.0 and draw["scale"] == 20 and draw["title"] == "Portal"
     res = draw["result"]
     assert {g for e in res["elements"] for g in e["source_guids"]} == {"c1", "c2", "b"}

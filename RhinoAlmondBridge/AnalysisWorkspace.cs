@@ -232,11 +232,11 @@ namespace RhinoAlmondBridge
             _report=null;_reportFingerprint=null;
             _send(new JObject {["kind"]="capture",["model"]=Snapshot(doc),["settings"]=settings.ToJson()});
         }
-        // a support point's almond:support text is part of the model: editing it in Rhino makes the results stale
+        // a support point's almond:support and a curve's almond:load are part of the model: editing one makes the results stale
         private string Fingerprint(RhinoDoc doc) => doc.ModelUnitSystem + ":" + doc.ModelAbsoluteTolerance.ToString("R",System.Globalization.CultureInfo.InvariantCulture) + ":" +
             string.Join("|",_ids.Select(id => {
                 var obj=doc.Objects.FindId(Guid.Parse(id));
-                return obj==null ? id+":missing" : id+":"+obj.Geometry.DataCRC(0)+(obj.Geometry is Point ? ":"+SupportSpec.Read(obj) : "");
+                return obj==null ? id+":missing" : id+":"+obj.Geometry.DataCRC(0)+(obj.Geometry is Point ? ":"+SupportSpec.Read(obj) : obj.Geometry is Curve ? ":"+StructureModelExport.DrawnLoad(obj) : "");
             }));
 
         /// <summary>The panel's support-type picker: write (or clear) almond:support on one captured support point,
@@ -279,6 +279,7 @@ namespace RhinoAlmondBridge
                     ["anchors"]=new JArray(model.AnchorPoints.Select(p=>(JToken)Point(p,model.UnitScaleToMeters))),
                     ["supports"]=new JArray(model.Supports.Select(sp=>(JToken)new JObject {["point"]=Point(sp.Location,model.UnitScaleToMeters),
                         ["spec"]=sp.Spec,["guid"]=sp.SourceGuid})),
+                    ["drawn_loads"]=_ids.Count(id=>doc.Objects.FindId(Guid.Parse(id)) is RhinoObject o && o.Geometry is Curve && StructureModelExport.DrawnLoad(o)!=null),
                     ["default_sections"]=model.Beams.Count(b=>b.Section?.Source=="default"),
                     ["warnings"]=new JArray(model.Warnings),["geometry_fingerprint"]=_fingerprint};
             }

@@ -37,7 +37,7 @@ def bridge(server, monkeypatch, model_reply):
 def test_auto_uses_native_for_line_models(server, monkeypatch):
     calls = bridge(server, monkeypatch, PORTAL)
     out = json.loads(server.validate_structure(guids=["c1", "c2", "b"], structure_type="frame", load_kn=10))
-    assert calls == ["structure_model"]
+    assert calls == ["structure_model", "scene_inventory"]              # the model, then the loads drawn on it
     assert out["results"]["analysis_method"] == "native" and out["status"] in ("pass", "fail")
     assert out["verdict"].startswith("[ALMOND NATIVE FEA")
     assert "construction_check" in out

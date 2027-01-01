@@ -62,6 +62,13 @@ weather file.
 The parametric teaching library opens annotated Grasshopper definitions in Rhino; here four
 sliders rebuild a timber canopy.
 
+### Work from a terminal
+
+<img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/cli.jpg" width="720" alt="A terminal running almond-mcp read and edit commands that place 40 library models">
+
+`almond-mcp read` and `almond-mcp edit` call Almond's tools from a terminal,
+for AI apps that work best with short commands.
+
 ### In development (not in a release yet)
 
 <img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/wind-live.webp" width="900" alt="Live wind study: wind speed at pedestrian height around a long steel shed, updating in the Rhino viewport">
@@ -74,13 +81,9 @@ wind-tunnel case for a single building.
 
 <img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/laser-stack-guide.jpg" width="560" alt="Stacking guide for a laser-cut topographic model: 19 numbered layers and a 3D view of the stacked model">
 
-**Laser cut and 3D print.** Sheets for laser cutting, including stacked layers for
-topographic models with a numbered stacking guide, and a 3D-print preview.
-
-<img src="https://raw.githubusercontent.com/liangjunglj-cpu/almond-mcp/master/assets/media/cli.jpg" width="720" alt="A terminal running almond-mcp read and edit commands that place 40 library models">
-
-**Command line.** `almond-mcp read` and `almond-mcp edit` call Almond's tools from a terminal,
-for AI apps that work best with short commands.
+**Stacked layers for laser cutting.** Topographic models cut as numbered layers, with a
+stacking guide. Laser-cut sheets and the 3D-print preview are already released: see
+[Manufacture](#manufacture-laser-cut-and-3d-print).
 
 ## What Almond is
 
@@ -130,6 +133,13 @@ Two pieces work together:
   the server sends. Starts automatically with Rhino.
 
 ## What's new
+
+### 0.9.1
+
+- **Fixed: structural references could get a wrong verdict in Rhino.** Their loads were spread evenly over the joints, so
+  a diagrid that fails at 113 % passed at 7 %. The loads are now drawn on the members and used by the AI tools and by
+  **Run** in the panel. Place references again that were drawn with an older version, and update both Almond in Rhino
+  and `almond-mcp`. Any curve can carry such a load: see [docs/structural-tutorial.md](docs/structural-tutorial.md).
 
 ### 0.9.0
 
@@ -366,7 +376,7 @@ for Mac (beta), see [macOS](#macos-rhino-8-for-mac-beta) below.
 ### macOS (Rhino 8 for Mac, beta)
 
 **The Mac version is a beta.** almondbridge for Mac is published as a
-pre-release (`0.9.0-beta.1`): its build, engine and command line are tested
+pre-release (`0.9.1-beta.1`): its build, engine and command line are tested
 on a Mac by CI, but nobody has yet worked through it in Rhino for Mac by hand
 ([docs/macos-test-checklist.md](docs/macos-test-checklist.md)). Please report
 what you find in [GitHub issues](https://github.com/liangjunglj-cpu/almond-mcp/issues).

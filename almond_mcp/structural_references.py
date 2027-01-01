@@ -28,6 +28,7 @@ from pathlib import Path
 
 import numpy as np
 
+from almond_mcp import drawn_loads
 from almond_mcp import frame_solver as fs
 from almond_mcp import native_structure as ns
 
@@ -870,29 +871,24 @@ def analyze(library: ReferenceLibrary, reference_id: str, parameters: dict | Non
 
 
 def rhino_study(entry: dict, report: dict, study: dict) -> dict:
-    """The nearest ``validate_structure`` call for the reference once placed in Rhino: the bridge exports
-    geometry, sections, releases and support points, but not loads, so the variable loads become one
-    ``load_kn`` shared over the free nodes and permanent member loads are named for a floor-load equivalent."""
-    totals = report["loads"]["total_vertical_kn"]
+    """The ``validate_structure`` call for the reference once placed in Rhino. Its loads are drawn on the members
+    (drawn_loads), so the call adds none of its own."""
     args = {"structure_type": entry["structure_type"], "material": study["material"],
-            "load_kn": round(totals.get("Q", 0.0), 1), "self_weight": bool(study["self_weight"]),
+            "load_kn": 0.0, "self_weight": bool(study["self_weight"]),
             "fixed_supports": bool(study["fixed_supports"]), "connections": study["connections"],
             "stability": study["stability"]}
     if study.get("span_m"):
         args["span_m"] = study["span_m"]
-    notes = ["load_kn is the reference's total variable load, shared equally over the free nodes by "
-             "validate_structure (the reference itself applies it as the catalogue's loads)."]
-    if totals.get("G"):
-        notes.append(f"The reference also carries {totals['G']:.1f} kN of permanent load on members (finishes, "
-                     "build-up); approximate it with floor_dead_kn_m2 on a frame with floor bays, or accept the "
-                     "difference.")
+    notes = ["The reference's own loads are user text on the members (almond:load), which validate_structure adds to "
+             "load_kn: keep load_kn at 0 to compare with analyze_structural_reference.",
+             "Rhino joins members where they cross, so crossing braces hold each other and can show a lower "
+             "utilization than in the reference, where they pass by."]
     if report["supports_mode"] == "typed":
         notes.append("Support points carry almond:support user text, which the bridge reads (almondbridge 0.8.0 "
                      "and later); an older bridge applies the fixed/pinned default to every point.")
     if entry.get("planar"):
-        notes.append("Planar reference: without its lateral-y restraints (lateral_restraints=True places them as points) "
-                     "the 3D model can buckle out of its plane, so the stability check may fail; the textbook "
-                     "statics are those of analyze_structural_reference.")
+        notes.append("Planar reference: the points named lateral hold it sideways, as its neighbours would. Without "
+                     "them (lateral_restraints=False) the 3D model has nothing to stop it from falling over.")
     return {"validate_structure": args, "notes": notes}
 
 
@@ -918,6 +914,7 @@ def place_script(entry: dict, model: dict, built: dict, x_mm: float = 0.0, y_mm:
     if "::" in layer or not layer:
         raise ValueError("layer must be a single layer name (no '::').")
     rows, sections, releases, names = [], [], [], []
+    loads = [_cstr(text) for text in drawn_loads.member_text(model)]
     for i, m in enumerate(model["members"]):
         (a, b) = m["points"]
         rows.append("{" + ", ".join(_cs(v) for v in (*a, *b)) + "}")
@@ -940,6 +937,7 @@ public class Script
     static readonly string[] S = {{ {", ".join(sections)} }};
     static readonly string[] R = {{ {", ".join(releases)} }};
     static readonly string[] N = {{ {", ".join(names)} }};
+    static readonly string[] L = {{ {", ".join(loads)} }};
     static readonly double[,] P = {{ {", ".join(s_rows) if s_rows else "{0, 0, 0}"} }};
     static readonly string[] T = {{ {", ".join(s_specs) if s_specs else '""'} }};
     const int Supports = {len(supports)};
@@ -962,6 +960,7 @@ public class Script
             var a = new ObjectAttributes {{ LayerIndex = layerIndex, Name = N[i] }};
             a.SetUserString("almond:section", S[i]);
             if (R[i].Length > 0) a.SetUserString("almond:release", R[i]);
+            if (L[i].Length > 0) a.SetUserString("{drawn_loads.KEY}", L[i]);
             a.SetUserString("almond:reference", {_cstr(entry['id'])});
             a.SetUserString("almond:member", (i + 1).ToString());
             var id = doc.Objects.AddLine(new Line(Pt(M[i, 0], M[i, 1], M[i, 2]), Pt(M[i, 3], M[i, 4], M[i, 5])), a);
