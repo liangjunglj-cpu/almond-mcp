@@ -1,6 +1,14 @@
-# Almond 0.9.1 (in preparation, not published)
+# Almond 0.9.1 (published 1 January 2027)
 
-One fix on top of 0.9.0 (`master` 23d4e83).
+One fix on top of 0.9.0 (`master` 23d4e83). Released from `0b97ee1` (pull request
+[#65](https://github.com/liangjunglj-cpu/almond-mcp/pull/65)).
+
+| Where | Version |
+| --- | --- |
+| [GitHub release](https://github.com/liangjunglj-cpu/almond-mcp/releases/tag/v0.9.1) | v0.9.1, with the packages, checksums and 320 model files |
+| [PyPI](https://pypi.org/project/almond-mcp/0.9.1/) | `almond-mcp` 0.9.1 |
+| Yak (Rhino Package Manager) | `almondbridge` 0.9.1 for Windows, 0.9.1-beta.1 for Mac (pre-release) |
+| [Food4Rhino](https://www.food4rhino.com/en/app/almond-mcp) | both downloads, as links to the GitHub release |
 
 ## Fixed: structural references could get a wrong verdict in Rhino
 
@@ -43,12 +51,15 @@ The warehouse and the tower differ because Rhino joins their crossing braces whe
 Full suite on 2026-12-31, in six groups: 2,255 passed, 11 skipped, 10 expected failures (BESTEST cooling, as in 0.9.0). It ran
 before the version number and the documentation changed; the tests that read those were repeated afterwards and passed.
 
-## Before publishing
+## Checked before and after publishing
 
-1. Run `tools/prepare_release.ps1` (builds the wheel, both Yaks and the checksums).
-2. Done on 1 January 2027 in Rhino 8 on Windows with the plug-in installed: Run in the panel gives the diagrid 112.9 % (fail),
-   9193.3 kN drawn on 48 members; the overlay and the Results panel agree.
-3. The Karamba warning compiles but was not run: Karamba opens its licence window on first use.
-4. Wait for the Windows and Mac checks of pull request 65: the listing says the Mac beta was built and tested
-   on a Mac by automated checks, which is only true for 0.9.1 after that run.
-5. Publish in the 0.9.0 order: GitHub release with the models, PyPI, Yak, Food4Rhino.
+- In Rhino 8 on Windows with the plug-in installed (1 January 2027): Run in the panel gives the diagrid 112.9 % (fail),
+  9193.3 kN drawn on 48 members; the overlay and the Results panel agree.
+- The Windows and Mac checks of pull request 65 passed.
+- The files on GitHub, PyPI and Yak have the same SHA-256 as the local build. A fresh install from PyPI fails the diagrid
+  at 1.13.
+
+## Not tested
+
+- The Karamba warning compiles but was not run: Karamba opens its licence window on first use.
+- The Mac beta has not been tried by hand in Rhino for Mac.
