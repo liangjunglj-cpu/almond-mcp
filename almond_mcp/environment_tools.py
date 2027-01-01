@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import math
+import tempfile
 import threading
 import time
 import uuid
@@ -63,8 +64,11 @@ def _job_status(job_id: str) -> dict | None:
         if job is None:
             return None
         if job["state"] == "running":
-            return {"status": "running", "job_id": job_id, "kind": job["kind"],
-                    "elapsed_s": round(time.time() - job["started"], 1)}
+            out = {"status": "running", "job_id": job_id, "kind": job["kind"],
+                   "elapsed_s": round(time.time() - job["started"], 1)}
+            if job.get("progress"):
+                out["progress"] = job["progress"]
+            return out
         out = dict(job["result"])
         out["job_id"] = job_id
         return out
@@ -152,7 +156,9 @@ def _draw(send: Sender, run_id: str, metric: str = "", vmin=None, vmax=None, uni
     quads, labels = render.legend_geometry(arrays["cells"], lo, hi, unit, title, ramp, normals=arrays.get("normals"))
     scale = units_to_m or float(result.get("inputs", {}).get("units_to_m") or 1.0)
     text = rhino.draw_file(arrays["cells"], colors, scale, labels, quads)
-    f = paths.user_data_dir() / "environment" / "exports" / f"draw-{uuid.uuid4().hex}.txt"
+    # the temp folder, not Almond's data folder: an MCP server started by a packaged (MSIX) app such as Claude
+    # Desktop writes to %LOCALAPPDATA% through a private copy that Rhino cannot read
+    f = Path(tempfile.gettempdir()) / "almond-exchange" / f"draw-{uuid.uuid4().hex}.txt"
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(text, encoding="utf-8")
     try:
@@ -1195,7 +1201,9 @@ def register(mcp, send: Sender) -> dict:
         except INPUT_ERRORS as exc:
             return _bridge_errors(exc)
 
-    return {"climate_summary": climate_summary, "sun_path": sun_path, "analyze_daylight": analyze_daylight,
+    from almond_mcp.environment.wind import tools as wind_tools
+    wind = wind_tools.register(mcp, send)
+    return {**wind, "climate_summary": climate_summary, "sun_path": sun_path, "analyze_daylight": analyze_daylight,
             "analyze_solar_radiation": analyze_solar_radiation, "analyze_thermal": analyze_thermal,
             "thermal_comfort": thermal_comfort, "show_environment_result": show_environment_result,
             "list_environment_runs": list_environment_runs, "get_environment_run": get_environment_run,

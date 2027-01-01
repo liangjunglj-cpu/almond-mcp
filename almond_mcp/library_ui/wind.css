@@ -1,0 +1,13 @@
+/* Wind workspace: the Environment workspace's tables and diagrams, plus the rose, the progress bar and the colour key
+   (the same stops as WindView.cs and the "wind" ramp of almond_mcp/environment/render.py). */
+#wd-rose svg{max-width:260px;margin:0 auto}
+#wd-rose .wd-sector{cursor:pointer}
+#wd-rose .wd-sector:hover{fill:#21231f;fill-opacity:.08}
+#wd-progress progress{display:block;width:100%;height:6px;margin:8px 0;accent-color:var(--red)}
+.rhino-panel #wd-progress progress{accent-color:var(--accent)}
+.wd-headline{font-size:15px;line-height:1.45}
+.rhino-panel .analysis-step .wd-headline{font-size:13px;font-weight:600}
+.wd-key{margin:10px 0}
+.wd-key i{display:block;height:10px;border:1px solid var(--line);background:linear-gradient(90deg,#1e46ff,#00b4ff,#00dcb4,#50dc50,#c8e600,#ffdc00,#ff8c00,#f02820)}
+.wd-key span{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px}
+.wind-row{margin:10px 0}

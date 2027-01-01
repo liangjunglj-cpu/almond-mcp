@@ -40,6 +40,8 @@ DISPLAY = {   # metric -> (unit, vmin, vmax, ramp, title)
     "view_level": ("level", 0, 3, "viridis", "EN 17037 view out level (0 none, 1 min, 2 medium, 3 high)"),
     "sight_angle_deg": ("deg", 0, 90, "viridis", "EN 17037 horizontal sight angle"),
     "outside_distance_m": ("m", 0, 60, "viridis", "EN 17037 outside distance"),
+    "wind_ratio": ("-", 0, 2, "wind", "Wind speed ratio at pedestrian height (1 = open ground)"),
+    "wind_speed": ("m/s", 0, None, "wind", "Mean wind speed at pedestrian height"),
 }
 # CIE skies whose luminance pattern does not depend on the sun (gradation only)
 SUNLESS_SKIES = {"cie_overcast", "uniform", "cie_1", "cie_3", "cie_5"}

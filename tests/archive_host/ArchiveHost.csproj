@@ -7,4 +7,6 @@
   <ItemGroup><Compile Include="../../RhinoAlmondBridge/NativeSolver.cs" Link="NativeSolver.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../../RhinoAlmondBridge/ManufactureEngine.cs" Link="ManufactureEngine.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../../RhinoAlmondBridge/ManufacturePanel.cs" Link="ManufacturePanel.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../RhinoAlmondBridge/WindEngine.cs" Link="WindEngine.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../RhinoAlmondBridge/WindPanel.cs" Link="WindPanel.cs" /></ItemGroup>
 </Project>

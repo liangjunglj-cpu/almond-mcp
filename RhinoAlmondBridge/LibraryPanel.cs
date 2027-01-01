@@ -25,6 +25,7 @@ namespace RhinoAlmondBridge
         private readonly AnalysisWorkspace _analysis;
         private readonly EnvironmentWorkspace _environment;
         private readonly ManufactureWorkspace _manufacture;
+        private readonly WindWorkspace _wind;
         private bool _disposed;
         private string _lastPalette;
         private string _lastDisplay;
@@ -49,6 +50,11 @@ namespace RhinoAlmondBridge
                     JsonConvert.SerializeObject(reply,new JsonSerializerSettings{StringEscapeHandling=StringEscapeHandling.EscapeHtml}) + ");";
                 Eto.Forms.Application.Instance.AsyncInvoke(() => { if (_ready && _view != null && !_disposed) _view.ExecuteScript(script); });
             });
+            _wind = new WindWorkspace(reply => {
+                string script = "window.almondWindReceive && window.almondWindReceive(" +
+                    JsonConvert.SerializeObject(reply,new JsonSerializerSettings{StringEscapeHandling=StringEscapeHandling.EscapeHtml}) + ");";
+                Eto.Forms.Application.Instance.AsyncInvoke(() => { if (_ready && _view != null && !_disposed) _view.ExecuteScript(script); });
+            });
             MinimumSize = new Size(280, 240);
             Content = _body;
             RhinoApp.AppSettingsChanged += AppearanceChanged;
@@ -67,6 +73,7 @@ namespace RhinoAlmondBridge
                 RhinoApp.AppSettingsChanged -= AppearanceChanged;
                 _displayTimer.Stop();
                 _displayTimer.Dispose();
+                _wind.Dispose();
             }
             base.Dispose(disposing);
         }
@@ -183,6 +190,15 @@ namespace RhinoAlmondBridge
                                 _manufacture.Request(manufacture.Groups[1].Value,Uri.UnescapeDataString(query.Substring(6)));
                             } catch(Exception ex) { RhinoApp.WriteLine("Almond manufacture: {0}",ex.Message); }
                         }
+                        var wind = Regex.Match(e.Uri.AbsolutePath,"^/almond-action/"+_session+"/wind/(hello|browse_epw|set_ground|clear_ground|plan|run|stop|bake|clear_view|open_folder)$");
+                        if (_ready && wind.Success)
+                        {
+                            try {
+                                string query=e.Uri.Query;
+                                if(!query.StartsWith("?data=",StringComparison.Ordinal) || query.Length>12000) return;
+                                _wind.Request(wind.Groups[1].Value,Uri.UnescapeDataString(query.Substring(6)));
+                            } catch(Exception ex) { RhinoApp.WriteLine("Almond wind: {0}",ex.Message); }
+                        }
                         return;
                     }
                     // Keep the archive in the panel. Downloads and source pages use the browser.
@@ -212,7 +228,7 @@ namespace RhinoAlmondBridge
         }
         internal void ShowPage(string page)
         {
-            if (page!="home" && page!="library" && page!="karamba" && page!="environment" && page!="manufacture") return;
+            if (page!="home" && page!="library" && page!="karamba" && page!="environment" && page!="manufacture" && page!="wind") return;
             _page=page;
             if(_ready) _view.ExecuteScript("location.hash="+JsonConvert.SerializeObject(page)+";");
             else if(_view!=null) _view.Url=PanelUrl();

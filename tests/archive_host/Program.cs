@@ -121,6 +121,55 @@ class Program
             Console.WriteLine(result.ToString(Formatting.None));
             return;
         }
+        if (args[0] == "--wind-arguments")
+        {
+            Console.WriteLine(WindEngine.Arguments(args[1]));
+            return;
+        }
+        if (args[0] == "--wind")
+        {
+            // the Wind workspace's process boundary: request file -> almond-mcp wind -> every line on stdout as the
+            // workspace gets it. args[2] stops the run after that many frames, as does a line "stop" on stdin.
+            int stopAfter = args.Length > 2 ? int.Parse(args[2]) : int.MaxValue, frames = 0, dones = 0;
+            var ended = new ManualResetEventSlim();
+            var output = new StreamWriter(Console.OpenStandardOutput(), new System.Text.UTF8Encoding(false)) { AutoFlush = true };
+            WindEngine engine = null;
+            engine = WindEngine.Start(Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(args[1])), step =>
+            {
+                lock (output) output.WriteLine(step.ToString(Formatting.None));
+                if ((string)step["step"] == "frame" && ++frames == stopAfter) engine?.Stop();
+            }, done => { dones++; lock (output) output.WriteLine(done.ToString(Formatting.None)); ended.Set(); });
+            if (stopAfter == int.MaxValue)
+                new Thread(() => { string line; while ((line = Console.In.ReadLine()) != null) if (line.Trim() == "stop") engine?.Stop(); }) { IsBackground = true }.Start();
+            ended.Wait();
+            Thread.Sleep(100);
+            Environment.ExitCode = dones == 1 ? 0 : 1;             // the workspace counts on exactly one answer
+            return;
+        }
+        if (args[0] == "--wind-panel")
+        {
+            // the Wind workspace's checks (WindPanel), as --panel does for the Manufacture workspace
+            Newtonsoft.Json.Linq.JToken told;
+            try
+            {
+                var input = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(args[2]));
+                switch (args[1])
+                {
+                    case "study": told = WindPanel.Study(input); break;
+                    case "scope": told = WindPanel.Scope(input); break;
+                    case "run_id": told = WindPanel.RunId(input); break;
+                    case "metric": told = WindPanel.Metric(input); break;
+                    case "result": told = WindPanel.Result(input); break;
+                    case "message": told = WindPanel.Message(input); break;
+                    case "folder": told = WindPanel.NewLiveFolder(); break;
+                    default: throw new InvalidOperationException("unknown check " + args[1]);
+                }
+            }
+            catch (InvalidOperationException ex) { told = new Newtonsoft.Json.Linq.JObject { ["error"] = ex.Message }; }
+            Console.OutputEncoding = new System.Text.UTF8Encoding(false);
+            Console.WriteLine(told.ToString(Formatting.None));
+            return;
+        }
         if (args[0] == "--mesh")
         {
             try

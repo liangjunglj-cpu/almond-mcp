@@ -266,6 +266,36 @@ namespace RhinoAlmondBridge
         }
 
         /// <summary>
+        /// {"type": "wind_view", "action": "show" | "clear" | "status", "dir": frames folder}. The folder must lie
+        /// in %TEMP%\almond-wind, where the wind engine writes its frames (an MCP server inside a packaged app
+        /// writes to %LOCALAPPDATA% through a private copy Rhino cannot see): the view only reads the engine's files.
+        /// </summary>
+        private static string HandleWindView(JObject jobj)
+        {
+            string action = (jobj.Value<string>("action") ?? "show").ToLowerInvariant();
+            if (action == "clear")
+            {
+                WindViewHost.Clear();
+                return JsonConvert.SerializeObject(new { status = "success", action });
+            }
+            if (action == "status")
+            {
+                var v = WindViewHost.Current;
+                return JsonConvert.SerializeObject(new { status = "success", action, showing = v != null, dir = v?.Folder, state = v?.State, done = v?.Done });
+            }
+            if (action != "show") return Refusal($"Unknown wind_view action '{action}'.");
+            string dir = jobj.Value<string>("dir") ?? "";
+            string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "almond-wind"));
+            string full;
+            try { full = System.IO.Path.GetFullPath(dir); } catch (Exception) { return Refusal("Not a folder path."); }
+            if (!full.StartsWith(root + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                return Refusal("The wind view reads frames only from %TEMP%\\almond-wind.");
+            if (!System.IO.Directory.Exists(full)) return Refusal("The frames folder does not exist.");
+            WindViewHost.Show(full);
+            return JsonConvert.SerializeObject(new { status = "success", action, dir = full });
+        }
+
+        /// <summary>
         /// Routes a JSON request to the appropriate handler based on the "type" field.
         /// </summary>
         private string HandleRequest(string json)
@@ -333,6 +363,9 @@ namespace RhinoAlmondBridge
                     case "structure_view":
                         RhinoApp.WriteLine("RhinoAlmondBridge: Structure view (Karamba live)...");
                         return StructureView.Handle(jobj);
+
+                    case "wind_view":
+                        return HandleWindView(jobj);
 
                     case "ping":
                         return JsonConvert.SerializeObject(new
