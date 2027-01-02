@@ -52,7 +52,7 @@ from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import substring, unary_union
 
 from almond_mcp import __version__, paths
-from almond_mcp.manufacture import laser_settings
+from almond_mcp.manufacture import laser_settings, placement
 from almond_mcp.manufacture.laser_nest import Placement, Sheet, rotate_geom, rotate_xy
 from almond_mcp.manufacture.laser_nest import nest as _nest
 
@@ -1506,7 +1506,9 @@ class Job:
             return rows
         for level in sorted({p.level for p in self.parts}):
             z = self.levels[level - 1] if 0 < level <= len(self.levels) else None
-            rows.append({"key": f"L{level}", "name": f"Level {level}" + (f" (at {z:.0f} mm)" if z is not None else ""),
+            # the height in the model, not at cut size (a slab at -100 mm is -2 mm at 1:50); one storey needs none
+            height = f" (at {z * self.opts.scale / 1000:+.2f} m)" if z is not None and len(self.levels) > 1 else ""
+            rows.append({"key": f"L{level}", "name": f"Level {level}" + height,
                          "colour": _hex(tint(level)), "parts": sum(1 for p in self.parts if p.level == level)})
         return rows
 
@@ -1936,24 +1938,33 @@ def _row_points(points) -> str:
 
 
 def write_bake_file(path: Path, job: Job, bbox_mm: list, assembly: bool = True) -> dict:
-    """Tab-separated input for bake_script, in model millimetres. C rows: sheet curves at cut size,
-    laid out in a row in front of the model. B rows: the cut boards as solids at model size, beside
-    the model. Returns where they go."""
+    """Tab-separated input for bake_script, in model millimetres, all in front of the model (-y; the 3D print
+    preview goes to its right). B rows: the cut boards as solids at model size, the model moved forward, with
+    L rows (legend dots) and a T row (title) under them. C rows: the sheet curves under those, drawn at model
+    size too (cut size times the scale), so each part on a sheet is as large as its board in the assembly; the
+    DXF/SVG files stay at cut size. bake_script then moves it all further forward if something is in the way.
+    Returns where it goes."""
     x0, y0, z0, x1, y1, _z1 = (float(v) for v in bbox_mm)
-    gap = max(50.0, 0.1 * max(x1 - x0, y1 - y0))
-    rows = []
-    cursor = x0
-    tallest = max((s.size[1] for s in job.sheets), default=0.0)
-    top = y0 - gap - 12.0
-    for sheet in job.sheets:
-        origin = np.array((cursor, top - tallest))
-        for kind, label, closed, pts in sheet_curves(sheet, job.opts):
-            group = f"{sheet_file_stem(sheet)}:{label}" if label else f"{sheet_file_stem(sheet)}:sheet"
-            rows.append(f"C\t{sheet.material.name}\t{kind}\t{group}\t{label}\t{1 if closed else 0}\t"
-                        + _row_points(pts + origin))
-        cursor += sheet.size[0] + max(20.0, 0.05 * sheet.size[0])
-    shift = np.array((x1 - x0 + gap, 0.0, 0.0))
+    dx, dy = max(x1 - x0, 0.0), max(y1 - y0, 0.0)
+    span = max(dx, dy, 1.0)
+    gap = max(50.0, 0.15 * span)
     scale = job.opts.scale
+    shown = scale                                      # sheets at model size
+    text = max(5.0, 0.08 * span)                       # title and legend height, model mm (text hangs from its point)
+    rows = []
+    foot = [x0, math.inf, x1, -math.inf]               # x0, y0, x1, y1 of everything added
+
+    def reach(x_lo, y_lo, x_hi, y_hi):
+        foot[0], foot[1] = min(foot[0], x_lo), min(foot[1], y_lo)
+        foot[2], foot[3] = max(foot[2], x_hi), max(foot[3], y_hi)
+
+    def title(kind, words, top, height):
+        first = job.used_materials()[0].name if job.used_materials() else "board"
+        rows.append("T\t" + "\t".join((first, kind, words, f"{x0:.4f},{top:.4f},{z0:.4f}", f"{height:.4f}")))
+        reach(x0, top - 1.3 * height, x0 + 0.62 * height * len(words), top)
+
+    cursor = y0 - gap
+    shift = np.array((0.0, -(dy + gap), 0.0))
     solids = 0
     if assembly:
         colours = {}
@@ -1975,18 +1986,53 @@ def write_bake_file(path: Path, job: Job, bbox_mm: list, assembly: bool = True) 
                     f"{(board.a_hi - board.a_lo) * scale:.4f}",
                     "|".join(_row_points(loop * scale) for loop in loops), colour)))
                 solids += 1
-        # what the tints mean, as dots under the assembly
-        step = 0.06 * gap + 6.0
+        reach(x0, y0 + shift[1], x1, y1 + shift[1])
+        cursor = y0 + shift[1] - 0.8 * text
+        title("ASSEMBLY", "Laser cut: the boards as assembled, at model size", cursor, text)
+        cursor -= 2.0 * text
+        # what the tints mean: a square of each tint and its name, under the title
         first = job.used_materials()[0].name if job.used_materials() else "board"
-        for k, row in enumerate(job.legend()):
-            at = np.array((x0, y0 - 0.35 * gap - k * step, z0)) + shift
+        small = 0.8 * text
+        for row in job.legend():
             rgb = ",".join(str(int(row["colour"][i:i + 2], 16)) for i in (1, 3, 5))
-            rows.append("L\t" + "\t".join((first, f"{row['name']} - {row['parts']} parts",
-                                            ",".join(f"{v:.4f}" for v in at), rgb)))
+            parts = f"{row['parts']} part" + ("" if row["parts"] == 1 else "s")
+            words = f"{row['name']}: {parts}"
+            rows.append("L\t" + "\t".join((first, words, f"{x0:.4f},{cursor:.4f},{z0:.4f}", rgb, f"{small:.4f}")))
+            reach(x0, cursor - small, x0 + 1.5 * small + 0.62 * small * len(words), cursor)
+            cursor -= 1.6 * small
+        cursor -= gap
+    sheets_origin = None
+    if job.sheets:
+        words = ("Laser sheets, at model size (x" + f"{shown:g}" + "): cut from the DXF/SVG files, which are at cut size"
+                 if shown != 1 else "Laser sheets, at cut size")
+        # as large on the sheets as the assembly's title is on the assembly
+        big = max(text, 0.02 * max(sh.size[0] for sh in job.sheets) * shown)
+        title("SHEET", words, cursor, big)
+        cursor -= 1.6 * big + 10.0 * shown         # and room for the sheet titles, a few mm over each sheet at cut size
+        per_row = 4
+        for start in range(0, len(job.sheets), per_row):
+            row_sheets = job.sheets[start:start + per_row]
+            tallest = max(s.size[1] for s in row_sheets) * shown
+            x = x0
+            for sheet in row_sheets:
+                origin = np.array((x, cursor - tallest))
+                sheets_origin = sheets_origin or [round(x, 2), round(cursor - tallest, 2), round(z0, 2)]
+                for kind, label, closed, pts in sheet_curves(sheet, job.opts):
+                    group = f"{sheet_file_stem(sheet)}:{label}" if label else f"{sheet_file_stem(sheet)}:sheet"
+                    rows.append(f"C\t{sheet.material.name}\t{kind}\t{group}\t{label}\t{1 if closed else 0}\t"
+                                + _row_points(pts * shown + origin))
+                # the sheet title is drawn above the sheet, a few millimetres at cut size
+                reach(x, cursor - tallest, x + sheet.size[0] * shown, cursor + 8.0 * shown)
+                x += (sheet.size[0] + max(20.0, 0.05 * sheet.size[0])) * shown
+            cursor -= tallest + max(20.0, 0.05 * tallest / shown) * shown + 10.0 * shown
     Path(path).write_text("\n".join(rows) + "\n", encoding="utf-8")
-    return {"sheets_origin_mm": [round(x0, 2), round(top - tallest, 2), round(z0, 2)],
+    if not math.isfinite(foot[1]):
+        foot = [x0, y0, x1, y0]
+    return {"sheets_origin_mm": sheets_origin,
             "assembly_offset_mm": [round(v, 2) for v in shift] if assembly else None,
-            "assembly_solids": solids, "z_mm": z0}
+            "assembly_solids": solids, "z_mm": z0, "sheets_shown_at": shown,
+            "footprint_mm": [round(v, 2) for v in (foot[0], foot[1], z0, foot[2], foot[3], z0)],
+            "gap_mm": round(gap, 2)}
 
 
 _BAKE = r"""using System;
@@ -2032,6 +2078,7 @@ public class Script
         return new Vector3d(double.Parse(f[0], inv), double.Parse(f[1], inv), double.Parse(f[2], inv));
     }
 
+@@CLEAR@@
     public static List<Guid> Run(RhinoDoc doc)
     {
         var inv = System.Globalization.CultureInfo.InvariantCulture;
@@ -2048,10 +2095,12 @@ public class Script
                 .Where(o => !string.IsNullOrEmpty(o.Attributes.GetUserString("almond:laser"))).ToList();
             foreach (var o in old) if (doc.Objects.Delete(o, true, true)) deleted++;
         }
+        // in front of the model (the 3D print goes to its right): further forward if something is in the way
+        var shift = ClearOf(doc, @@MODEL@@, @@FOOT@@, -1, @@GAP@@ * k);
         var colours = new Dictionary<string, int[]> { @@COLOURS@@ };
         var layers = new Dictionary<string, int>();
         var groups = new Dictionary<string, int>();
-        int curves = 0, solids = 0, failed = 0, dots = 0;
+        int curves = 0, solids = 0, failed = 0, dots = 0, texts = 0;
         var box = BoundingBox.Empty;
         foreach (var line in System.IO.File.ReadAllLines(@"@@IN@@"))
         {
@@ -2078,7 +2127,7 @@ public class Script
                 a.AddToGroup(groups[f[3]]);
                 if (f[4].Length > 0) { a.SetUserString("almond:laser_part", f[4]); a.Name = f[4]; }
                 var pts = f[6].Split(';').Select(s => { var xy = s.Split(',');
-                    return new Point3d(double.Parse(xy[0], inv) * k, double.Parse(xy[1], inv) * k, z); }).ToList();
+                    return new Point3d(double.Parse(xy[0], inv) * k + shift.X, double.Parse(xy[1], inv) * k + shift.Y, z); }).ToList();
                 if (pts.Count < 2) continue;
                 if (f[5] == "1") pts.Add(pts[0]);
                 var id = doc.Objects.AddPolyline(pts, a);
@@ -2090,8 +2139,31 @@ public class Script
                 a.ColorSource = ObjectColorSource.ColorFromObject;
                 a.ObjectColor = System.Drawing.Color.FromArgb(int.Parse(rgb[0], inv), int.Parse(rgb[1], inv), int.Parse(rgb[2], inv));
                 a.SetUserString("almond:laser_legend", f[2]);
-                var at = Vec(f[3], inv) * k;
-                if (doc.Objects.AddTextDot(f[2], new Point3d(at.X, at.Y, at.Z), a) != Guid.Empty) dots++;
+                var at = Vec(f[3], inv) * k + shift;
+                var top = new Point3d(at.X, at.Y, at.Z);
+                double h = f.Length >= 6 ? double.Parse(f[5], inv) * k : 0.0;
+                if (h <= 0.0)
+                {
+                    if (doc.Objects.AddTextDot(f[2], top, a) != Guid.Empty) dots++;
+                    continue;
+                }
+                // a square of the tint, at model size like the assembly (a text dot is screen size and covers it)
+                var square = new Rectangle3d(new Plane(top - Vector3d.YAxis * h, Vector3d.ZAxis), h, h).ToNurbsCurve();
+                var swatch = Brep.CreatePlanarBreps(square, doc.ModelAbsoluteTolerance);
+                if (swatch != null && swatch.Length > 0 && doc.Objects.AddBrep(swatch[0], a) != Guid.Empty) dots++;
+                else doc.Objects.AddCurve(square, a);
+                var words = a.Duplicate();
+                words.ObjectColor = System.Drawing.Color.FromArgb(40, 40, 40);
+                doc.Objects.AddText(f[2], new Plane(top + Vector3d.XAxis * 1.5 * h, Vector3d.XAxis, Vector3d.YAxis), h, "Arial", false, false, words);
+            }
+            else if (f[0] == "T" && f.Length >= 6)
+            {
+                // a title, dark so that it reads on any background
+                a.ColorSource = ObjectColorSource.ColorFromObject;
+                a.ObjectColor = System.Drawing.Color.FromArgb(40, 40, 40);
+                var at = Vec(f[4], inv) * k + shift;
+                var plane = new Plane(new Point3d(at.X, at.Y, at.Z), Vector3d.XAxis, Vector3d.YAxis);
+                if (doc.Objects.AddText(f[3], plane, double.Parse(f[5], inv) * k, "Arial", false, false, a) != Guid.Empty) texts++;
             }
             else if (f[0] == "B" && f.Length >= 10)
             {
@@ -2105,7 +2177,7 @@ public class Script
                     a.ColorSource = ObjectColorSource.ColorFromObject;
                     a.ObjectColor = System.Drawing.Color.FromArgb(int.Parse(rgb[0], inv), int.Parse(rgb[1], inv), int.Parse(rgb[2], inv));
                 }
-                var o = Vec(f[4], inv) * k;
+                var o = Vec(f[4], inv) * k + shift;
                 var plane = new Plane(new Point3d(o.X, o.Y, o.Z), Vec(f[5], inv), Vec(f[6], inv));
                 var n = Vec(f[7], inv);
                 double thick = double.Parse(f[8], inv) * k;
@@ -2145,7 +2217,9 @@ public class Script
             ? "[" + string.Join(",", new[] { box.Min.X, box.Min.Y, box.Min.Z, box.Max.X, box.Max.Y, box.Max.Z }.Select(v => v.ToString("0.####", inv))) + "]"
             : "null";
         System.IO.File.WriteAllText(@"@@REPORT@@", "{\"curves\":" + curves + ",\"solids\":" + solids
-            + ",\"failed_solids\":" + failed + ",\"legend\":" + dots + ",\"replaced\":" + deleted + ",\"sheets_bbox\":" + bb + "}");
+            + ",\"failed_solids\":" + failed + ",\"legend\":" + dots + ",\"titles\":" + texts + ",\"replaced\":" + deleted
+            + ",\"moved\":[" + (shift.X / k).ToString("0.##", inv) + "," + (shift.Y / k).ToString("0.##", inv) + "]"
+            + ",\"sheets_bbox\":" + bb + "}");
         doc.Views.Redraw();
         return new List<Guid>();
     }
@@ -2153,7 +2227,8 @@ public class Script
 """
 
 
-def bake_script(in_path: str, report_path: str, run_id: str, z_mm: float = 0.0, replace: bool = True) -> str:
+def bake_script(in_path: str, report_path: str, run_id: str, z_mm: float = 0.0, replace: bool = True,
+                model_mm=None, footprint_mm=None, gap_mm: float = 0.0) -> str:
     """C# that adds the ``write_bake_file`` rows to the document (see module docstring)."""
     if not re.fullmatch(r"[A-Za-z0-9-]{1,40}", run_id):
         raise ValueError("run_id must be letters, digits and dashes.")
@@ -2161,6 +2236,10 @@ def bake_script(in_path: str, report_path: str, run_id: str, z_mm: float = 0.0, 
     script = _BAKE
     for key, value in {"@@ROOT@@": LAYER_ROOT, "@@RUN@@": run_id, "@@Z@@": repr(float(z_mm)),
                        "@@REPLACE@@": "true" if replace else "false", "@@COLOURS@@": colours,
+                       "@@CLEAR@@": placement.CLEAR_OF_CS,
+                       "@@MODEL@@": placement.box_cs(model_mm) if model_mm else "BoundingBox.Empty",
+                       "@@FOOT@@": placement.box_cs(footprint_mm) if footprint_mm else "BoundingBox.Empty",
+                       "@@GAP@@": repr(float(gap_mm)),
                        "@@IN@@": _cs(in_path), "@@REPORT@@": _cs(report_path)}.items():
         script = script.replace(key, value)
     return script
@@ -2239,11 +2318,13 @@ def run(execute, *, guids: list | None = None, material: str = "board", thicknes
             return error(f"Writing the sheet files failed: {exc}")
         baked, placed = None, None
         if add_to_rhino:
-            placed = write_bake_file(bake_in, job, data.get("bbox_mm") or [0, 0, 0, 0, 0, 0],
-                                     assembly=bool(assembly_preview))
+            model = data.get("bbox_mm") or [0, 0, 0, 0, 0, 0]
+            placed = write_bake_file(bake_in, job, model, assembly=bool(assembly_preview))
             try:
                 result = execute(bake_script(str(bake_in), str(bake_report), uuid.uuid4().hex[:8],
-                                             z_mm=placed["z_mm"], replace=bool(replace)), "Adding the sheets")
+                                             z_mm=placed["z_mm"], replace=bool(replace), model_mm=model,
+                                             footprint_mm=placed["footprint_mm"], gap_mm=placed["gap_mm"]),
+                                 "Adding the sheets")
             except Exception as exc:
                 return error(f"Adding the sheets to Rhino failed: {exc}", files=files, report=str(report_file))
             if result.get("status") != "success":
@@ -2297,6 +2378,11 @@ def run(execute, *, guids: list | None = None, material: str = "board", thicknes
             "replaced_objects": baked.get("replaced"),
             "sheets_bbox": baked.get("sheets_bbox"),
             "assembly_offset_mm": placed["assembly_offset_mm"],
+            # in front of the model; "moved" is how much further forward it went to be clear of other objects
+            "placed": "in front of the model" + (", moved clear of other objects" if any(baked.get("moved") or []) else ""),
+            "moved_mm": baked.get("moved"),
+            "sheets_shown_at": (f"model size (x{placed['sheets_shown_at']:g} cut size); the DXF/SVG files are at cut size"
+                                if placed["sheets_shown_at"] != 1 else "cut size"),
         }
     return reply
 

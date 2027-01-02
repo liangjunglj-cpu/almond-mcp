@@ -108,6 +108,20 @@ namespace RhinoAlmondBridge
         /// Stop a process with what it started. uvx runs the engine as its child: on Windows uv's job object ends the
         /// child too, on macOS it would run on alone until its calculation is done.
         /// </summary>
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool SetHandleInformation(IntPtr handle, uint mask, uint flags);
+
+        /// <summary>
+        /// Keep a socket out of the programs started later. On .NET Framework they inherit it, so that a solver that is
+        /// still downloading when Rhino closes would hold the bridge's port and the next Rhino could not open it.
+        /// </summary>
+        internal static void KeepFromChildren(System.Net.Sockets.Socket socket)
+        {
+#if NETFRAMEWORK
+            SetHandleInformation(socket.Handle, 1 /* HANDLE_FLAG_INHERIT */, 0);
+#endif
+        }
+
         internal static void Kill(Process process)
         {
 #if NETFRAMEWORK

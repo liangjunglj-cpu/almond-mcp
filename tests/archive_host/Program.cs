@@ -182,6 +182,73 @@ class Program
             catch (Exception ex) { Console.Error.WriteLine(ex.Message); Environment.ExitCode = 1; }
             return;
         }
+        if (args[0] == "--port-probe")
+        {
+            // the bridge's listener, then a child that outlives this process: does the child hold the port?
+            var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            listener.Start();
+            if (args.Length < 4) AlmondPlatform.KeepFromChildren(listener.Server);       // a 4th argument: as it was before
+            var child = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(args[1], args[2])
+                { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true });
+            Console.WriteLine(((System.Net.IPEndPoint)listener.LocalEndpoint).Port + " " + child.Id);
+            return;
+        }
+        if (args[0] == "--wind-arguments")
+        {
+            Console.WriteLine(WindEngine.Arguments(args[1]));
+            return;
+        }
+        if (args[0] == "--wind")
+        {
+            // the Wind workspace's process boundary: request file -> almond-mcp wind -> every line on stdout as the
+            // workspace gets it. args[2] stops the run at the first frame in that state, as does a line "stop" on stdin.
+            string stopAt = args.Length > 2 ? args[2] : null;
+            int dones = 0;
+            var ended = new ManualResetEventSlim();
+            var output = new StreamWriter(Console.OpenStandardOutput(), new System.Text.UTF8Encoding(false)) { AutoFlush = true };
+            WindEngine engine = null;
+            engine = WindEngine.Start(Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(args[1])), step =>
+            {
+                lock (output) output.WriteLine(step.ToString(Formatting.None));
+                if (stopAt != null && (string)step["state"] == stopAt) engine?.Stop();
+            }, done => { dones++; lock (output) output.WriteLine(done.ToString(Formatting.None)); ended.Set(); });
+            if (stopAt == null)
+                new Thread(() => { string line; while ((line = Console.In.ReadLine()) != null) if (line.Trim() == "stop")
+                {
+                    var took = System.Diagnostics.Stopwatch.StartNew();
+                    engine?.Stop();                                // Rhino's UI thread calls this: it must return at once
+                    Console.Error.WriteLine("stop returned after " + took.ElapsedMilliseconds + " ms");
+                } }) { IsBackground = true }.Start();
+            ended.Wait();
+            Thread.Sleep(100);
+            Environment.ExitCode = dones == 1 ? 0 : 1;             // the workspace counts on exactly one answer
+            return;
+        }
+        if (args[0] == "--wind-panel")
+        {
+            // the Wind workspace's checks (WindPanel), as --panel does for the Manufacture workspace
+            Newtonsoft.Json.Linq.JToken told;
+            try
+            {
+                var input = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(args[2]));
+                switch (args[1])
+                {
+                    case "study": told = WindPanel.Study(input); break;
+                    case "scope": told = WindPanel.Scope(input); break;
+                    case "run_id": told = WindPanel.RunId(input); break;
+                    case "live_folder": told = WindPanel.NewLiveFolder(); break;
+                    case "metric": told = WindPanel.Metric(input); break;
+                    case "result": told = WindPanel.Result(input); break;
+                    case "message": told = WindPanel.Message(input); break;
+                    case "folder": told = WindPanel.NewLiveFolder(); break;
+                    default: throw new InvalidOperationException("unknown check " + args[1]);
+                }
+            }
+            catch (InvalidOperationException ex) { told = new Newtonsoft.Json.Linq.JObject { ["error"] = ex.Message }; }
+            Console.OutputEncoding = new System.Text.UTF8Encoding(false);
+            Console.WriteLine(told.ToString(Formatting.None));
+            return;
+        }
         if (args[0] == "--mesh")
         {
             try

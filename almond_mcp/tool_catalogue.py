@@ -39,7 +39,8 @@ GROUPS: dict[str, tuple[str, ...]] = {
         "compare_thermal_cases", "thermal_comfort", "comfort_setpoints", "define_room", "list_rooms",
         "analyze_rooms", "assign_construction", "list_constructions", "get_construction", "list_code_packs",
         "check_envelope", "list_environment_materials", "list_environment_runs", "get_environment_run",
-        "show_environment_result", "place_simulation_tutorial"),
+        "show_environment_result", "place_simulation_tutorial",
+        "wind_rose", "analyze_wind", "stop_wind", "clear_wind_view"),
     "Manufacture": ("prepare_laser_cut", "prepare_3d_print"),
     "Grasshopper": (
         "list_parametric_definitions", "get_parametric_definition", "open_parametric_definition",
@@ -91,6 +92,8 @@ KEYWORDS: dict[str, str] = {
     "analyze_daylight": "light bright dark window lux glare illuminance",
     "analyze_solar_radiation": "sun facade roof pv solar panel heat gain sunlight hours",
     "analyze_thermal": "overheat hot cold summer winter heating cooling energy bill insulation",
+    "wind_rose": "windy breeze prevailing direction epw weather",
+    "analyze_wind": "windy breeze airflow cfd draught draft gust ventilation pedestrian sheltered",
     "thermal_comfort": "hot cold comfortable pmv ppd clothing",
     "check_envelope": "u-value code compliance regulation insulation ettv",
     "list_constructions": "wall build-up layers insulation u-value",

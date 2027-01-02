@@ -10,6 +10,7 @@ from fastmcp.exceptions import ToolError
 from almond_mcp import (block_drawing, drafting, ec3, frame_solver, native_structure,
                         server, structure_study, tool_catalogue as catalogue)
 from almond_mcp.environment import codes, comfort, constructions, daylight, lighting, rooms, thermal
+from almond_mcp.environment.wind import domain as wind_domain, run as wind_run
 from almond_mcp.ghx_parser import CAPSULE_CAPABILITIES
 from almond_mcp.manufacture import gcode, infill, laser_cut, print_3d
 
@@ -100,6 +101,7 @@ ENUMS = [
     ("comfort_setpoints", "category", comfort.PMV_CATEGORIES), ("list_constructions", "kind", constructions.KINDS),
     ("define_room", "use", rooms.ROOM_USES), ("check_envelope", "pack", codes.PACK_OPTIONS),
     ("analyze_rooms", "envelope_pack", codes.PACK_OPTIONS),
+    ("analyze_wind", "margins", wind_domain.MARGINS), ("analyze_wind", "resolution", wind_run.PRESETS["gpu"]),
     ("prepare_laser_cut", "material", laser_cut.MATERIAL_TYPES), ("prepare_laser_cut", "labels", laser_cut.LABEL_MODES),
     ("prepare_laser_cut", "label_format", laser_cut.LABEL_FORMATS), ("prepare_laser_cut", "rotation", laser_cut.ROTATIONS),
     ("prepare_laser_cut", "colour_by", laser_cut.COLOUR_BY),

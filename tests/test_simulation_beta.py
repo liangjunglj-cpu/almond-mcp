@@ -67,7 +67,7 @@ def test_panel_and_plugin_say_beta():
     assert re.search(re.escape("Climate, Rooms <br>&amp; Comfort") +
                      r'<span class="red">\.</span> <span class="beta-tag"[^>]*>\(BETA\)</span></h1>', html)
     assert re.search(re.escape("Structural <br>Validation") + r'<span class="red">\.</span></h1>', html)
-    assert html.count('class="beta-tag"') == 2                     # the environment heading and home card
+    assert html.count('class="beta-tag"') == 4                     # heading and home card of environment and wind
     assert "Karamba3D · separate licence (BETA)" in html           # the Karamba route stays in beta
     assert "(BETA)" not in (UI / "results.html").read_text(encoding="utf-8")
     assert '"Almond Results"' in (BRIDGE / "RhinoAlmondBridgePlugin.cs").read_text(encoding="utf-8")

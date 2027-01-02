@@ -9,6 +9,9 @@ radiation, thermal comfort and energy, per room with layered constructions.
 Everything runs inside the Almond MCP server (numpy, optionally numba), so no Radiance or EnergyPlus
 install is needed. Rhino is only used to export geometry and to draw the coloured results back.
 
+Wind around buildings (a live 3D airflow study on the GPU) has its own page:
+[wind-analysis.md](wind-analysis.md).
+
 What is simulated is what is visible. With no objects passed, a study exports every visible object in
 the document, so hiding a layer (furniture, planting, context) removes those objects from the run as
 shading and reflecting surfaces. Hidden objects, objects on hidden layers, and Almond's own

@@ -67,8 +67,11 @@ def _job_status(job_id: str) -> dict | None:
         if job is None:
             return None
         if job["state"] == "running":
-            return {"status": "running", "job_id": job_id, "kind": job["kind"],
-                    "elapsed_s": round(time.time() - job["started"], 1)}
+            out = {"status": "running", "job_id": job_id, "kind": job["kind"],
+                   "elapsed_s": round(time.time() - job["started"], 1)}
+            if job.get("progress"):
+                out["progress"] = job["progress"]
+            return out
         out = dict(job["result"])
         out["job_id"] = job_id
         return out
@@ -155,6 +158,9 @@ def _draw(send: Sender, run_id: str, metric: str = "", vmin=None, vmax=None, uni
     colors = render.colorize(vals, lo, hi, ramp)
     quads, labels = render.legend_geometry(arrays["cells"], lo, hi, unit, title, ramp, normals=arrays.get("normals"))
     scale = units_to_m or float(result.get("inputs", {}).get("units_to_m") or 1.0)
+    if result.get("inputs", {}).get("source") == "blocks":      # studied without a model: draw in the open one's units
+        from .environment.wind import rhino_view
+        scale = float(rhino_view.doc_info(send, rhino_view.live_root().parent)["units_to_m"])
     text = rhino.draw_file(arrays["cells"], colors, scale, labels, quads)
     # Python writes, Rhino reads: the temp folder, never user_data_dir (see paths.exchange_dir)
     f = paths.exchange_dir() / f"draw-{uuid.uuid4().hex}.txt"
@@ -1325,7 +1331,9 @@ def register(mcp, send: Sender) -> dict:
         except INPUT_ERRORS as exc:
             return _bridge_errors(exc)
 
-    return {"climate_summary": climate_summary, "sun_path": sun_path, "analyze_daylight": analyze_daylight,
+    from almond_mcp.environment.wind import tools as wind_tools
+    wind = wind_tools.register(mcp, send)
+    return {**wind, "climate_summary": climate_summary, "sun_path": sun_path, "analyze_daylight": analyze_daylight,
             "analyze_solar_radiation": analyze_solar_radiation, "analyze_thermal": analyze_thermal,
             "thermal_comfort": thermal_comfort, "show_environment_result": show_environment_result,
             "list_environment_runs": list_environment_runs, "get_environment_run": get_environment_run,

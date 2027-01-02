@@ -52,7 +52,7 @@ from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 
 from almond_mcp import __version__, paths
-from almond_mcp.manufacture import infill
+from almond_mcp.manufacture import infill, placement
 from almond_mcp.manufacture.infill import gyroid, hatch  # noqa: F401  (the tests and older callers use them from here)
 
 LAYER_ROOT = "ALMOND-PRINT"
@@ -1695,6 +1695,8 @@ public class Script
         return index;
     }
 
+    const double TEXT = 0.045;   // summary text height, as a share of the bed
+@@CLEAR@@
     public static List<Guid> Run(RhinoDoc doc)
     {
         double k = RhinoMath.UnitScale(UnitSystem.Millimeters, doc.ModelUnitSystem) * @@SHOWN@@;   // print mm -> model units as shown
@@ -1709,6 +1711,15 @@ public class Script
             var old = doc.Objects.GetObjectList(every)
                 .Where(o => !string.IsNullOrEmpty(o.Attributes.GetUserString("almond:print"))).ToList();
             foreach (var o in old) if (doc.Objects.Delete(o, true, true)) deleted++;
+        }
+        // the print stands to the right of the model (the laser output goes in front): move it further right
+        // until it is clear of what is already there, an earlier preview or another model
+        double u = RhinoMath.UnitScale(UnitSystem.Millimeters, doc.ModelUnitSystem);
+        {
+            double fx = @@BED_X@@ * k, fy = @@BED_Y@@ * k, fz = @@BED_Z@@ * k, ft = Math.Max(fx, fy) * TEXT;
+            int count = new string[] { @@TEXT@@ }.Length;
+            var foot = new BoundingBox(origin + new Vector3d(0, -(count + 1.5) * ft * 1.5, 0), origin + new Vector3d(fx, fy, fz));
+            origin += ClearOf(doc, @@MODEL@@, foot, 1, @@GAP@@ * u);
         }
         string[] features = new string[] { @@FEATURES@@ };
         int[][] colours = new int[][] { @@COLOURS@@ };
@@ -1732,12 +1743,18 @@ public class Script
         doc.Objects.AddCurve(top, attributes(bedLayer, "build volume", -1));
         foreach (var corner in new Point3d[] { origin, origin + Vector3d.XAxis * bx, origin + Vector3d.XAxis * bx + Vector3d.YAxis * by, origin + Vector3d.YAxis * by })
             doc.Objects.AddLine(corner, corner + Vector3d.ZAxis * bz, attributes(bedLayer, "build volume", -1));
-        double text = Math.Max(bx, by) * 0.028;
+        double text = Math.Max(bx, by) * TEXT;
         string[] lines = new string[] { @@TEXT@@ };
         for (int i = 0; i < lines.Length; i++)
         {
-            var at = new Plane(origin + Vector3d.YAxis * (-(i + 1.6) * text * 1.5), Vector3d.XAxis, Vector3d.YAxis);
-            doc.Objects.AddText(lines[i], at, text, "Arial", false, false, attributes(bedLayer, "print summary", -1));
+            // the title line larger; dark text, readable at any scale (the bed's grey is for its lines)
+            double h = i == 0 ? text * 1.4 : text;
+            // text hangs from its point: the lines under the larger title start lower
+            var at = new Plane(origin + Vector3d.YAxis * (-(i + 1.0) * text * 1.5 - (i > 0 ? 0.6 * text : 0.0)), Vector3d.XAxis, Vector3d.YAxis);
+            var ta = attributes(bedLayer, "print summary", -1);
+            ta.ColorSource = ObjectColorSource.ColorFromObject;
+            ta.ObjectColor = System.Drawing.Color.FromArgb(40, 40, 40);
+            doc.Objects.AddText(lines[i], at, h, "Arial", i == 0, false, ta);
         }
         box.Union(origin); box.Union(origin + new Vector3d(bx, by, bz));
 
@@ -1831,7 +1848,7 @@ public class Script
 
 
 def bake_script(in_path: str, report_path: str, run_id: str, job: Job, origin_mm: tuple,
-                shown: float, text: list, replace: bool = True) -> str:
+                shown: float, text: list, replace: bool = True, model_mm=None, gap_mm: float = 0.0) -> str:
     """C# that adds the ``write_bake_file`` preview to the document, ``shown`` times print size."""
     if not re.fullmatch(r"[A-Za-z0-9-]{1,40}", run_id):
         raise ValueError("run_id must be letters, digits and dashes.")
@@ -1842,6 +1859,9 @@ def bake_script(in_path: str, report_path: str, run_id: str, job: Job, origin_mm
         "@@X@@": repr(float(origin_mm[0])), "@@Y@@": repr(float(origin_mm[1])), "@@Z@@": repr(float(origin_mm[2])),
         "@@BED_X@@": repr(st.bed[0]), "@@BED_Y@@": repr(st.bed[1]), "@@BED_Z@@": repr(st.bed[2]),
         "@@REPLACE@@": "true" if replace else "false",
+        "@@CLEAR@@": placement.CLEAR_OF_CS,
+        "@@MODEL@@": placement.box_cs(model_mm, "u") if model_mm else "BoundingBox.Empty",
+        "@@GAP@@": repr(float(gap_mm)),
         "@@FEATURES@@": ", ".join(f'"{name}"' for name in FEATURE_NAMES),
         "@@COLOURS@@": ", ".join("new int[] { %d, %d, %d }" % f[1] for f in FEATURES),
         "@@FILAMENT_COLOUR@@": "%d, %d, %d" % st.colour,
@@ -1938,14 +1958,16 @@ def run(execute, *, guids: list | None = None, printer: str = "A1", filament: st
             # the bed is put beside the model so that the print stands level with it, at model size
             origin = (box[3] + gap, (box[1] + box[4]) / 2 - bed[1] * st.scale / 2, box[2])
             use = report["filament_use"]
-            text = [f"{st.printer_name}  |  {st.filament_name}  |  {st.layer_height_mm:g} mm layers",
+            text = ["3D print preview",
+                    f"{st.printer_name}  |  {st.filament_name}  |  {st.layer_height_mm:g} mm layers",
                     f"{report['time']['total']}  |  {use['grams']:g} g  |  {use['metres']:g} m"
                     + (f"  |  cost {use['cost']:g}" if use["cost"] is not None else ""),
                     f"printed size {job.size[0]:.0f} x {job.size[1]:.0f} x {job.size[2]:.0f} mm"
                     + (f" (shown at model size, 1:{st.scale:g})" if st.scale != 1 else "")]
             try:
                 result = execute(bake_script(str(bake_in), str(bake_report), uuid.uuid4().hex[:8], job, origin,
-                                             st.scale, text, replace=bool(replace)), "Adding the preview")
+                                             st.scale, text, replace=bool(replace), model_mm=box, gap_mm=gap),
+                                 "Adding the preview")
             except Exception as exc:
                 return error(f"Adding the preview to Rhino failed: {exc}", files=files)
             if result.get("status") != "success":

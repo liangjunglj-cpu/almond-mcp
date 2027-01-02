@@ -19,6 +19,8 @@
   <script type="module" src="/print-viewer.js"></script>
   <link rel="stylesheet" href="/print-viewer.css">
   <link rel="stylesheet" href="/laser.css">
+  <script type="module" src="/wind.js"></script>
+  <link rel="stylesheet" href="/wind.css">
 </head>
 <body>
 <!-- icons:start (tools/build_panel_icons.py) -->
@@ -95,6 +97,10 @@
   <a class="workspace-card" href="#manufacture"><span class="workspace-number">04</span>
     <svg viewBox="0 0 240 100" aria-hidden="true"><path d="M30 20h90v62H30z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M40 30h28v20H40zM76 30h34v12H76zM40 58h18v16H40zM66 50h44v24H66z" fill="none" stroke="#e94329" stroke-width="2"/><path d="M150 82h60M155 74h50M160 66h40M165 58h30M170 50h20M175 42h10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M180 12v20m-5-6 5 6 5-6" fill="none" stroke="#237963" stroke-width="2"/></svg>
     <span class="workspace-title">Manufacture <span>↗</span></span><span class="workspace-copy">Laser-cut sheets and a sliced 3D-print preview, made from your model.</span><span class="workspace-meta">LASER CUT · 3D PRINT · FILES</span>
+  </a>
+  <a class="workspace-card" href="#wind"><span class="workspace-number">05</span>
+    <svg viewBox="0 0 240 100" aria-hidden="true"><path d="M98 84V34h22v50M132 84V54h28v30M30 84h180" fill="none" stroke="currentColor" stroke-width="2"/><path d="M28 62h54q8 0 8-8V30q0-10 10-10h36q10 0 14 10t16 12h46M28 48h42q8 0 10-10t12-26h60" fill="none" stroke="#237963" stroke-width="2"/><path d="M28 74h56m96 0h24m-6-5 6 5-6 5" fill="none" stroke="#e94329" stroke-width="2"/></svg>
+    <span class="workspace-title">Wind <span class="beta-tag" title="Still under test: results are indicative">(BETA)</span> <span>↗</span></span><span class="workspace-copy">Where wind speeds up around your buildings, live in the viewport.</span><span class="workspace-meta">WIND · BUILDINGS · RUN</span>
   </a>
   <p class="beta-note">Climate, Rooms &amp; Comfort and the Karamba3D route of Structural Validation are in beta: they are still under test, and their results are indicative design-stage checks.</p>
   <div class="workspace-links"><a href="#sources">Sources ↗</a><a href="#about">About Almond ↗</a></div>
@@ -194,6 +200,7 @@
   <p class="analysis-note" id="env-native-note">Open <strong>AlmondEnvironment</strong> in Rhino to connect this workspace to your model.</p>
   <div class="tutorial-row"><button type="button" class="analysis-button" data-tutorial="environment">Place tutorial model</button><span class="field-help">Two annotated rooms in Rhino: what each study needs (rooms, glazing, weather file) and how to run it.</span></div>
   <p class="tutorial-status field-help" data-tutorial-status role="status" aria-live="polite" hidden></p>
+  <p class="wind-row"><a href="#wind">Wind around buildings (BETA) ↗</a></p>
   <div id="env-strip" class="env-strip" aria-hidden="true"></div>
   <nav class="analysis-tabs env-tabs" role="tablist" aria-label="Environment workspace">
     <button type="button" role="tab" id="etab-site" data-etab="site" aria-controls="epane-site" aria-selected="true"><svg class="tab-icon" aria-hidden="true"><use href="#i-e-site"/></svg><span>Site</span><i class="tab-need" hidden>!</i></button><button type="button" role="tab" id="etab-rooms" data-etab="rooms" aria-controls="epane-rooms" aria-selected="false" tabindex="-1"><svg class="tab-icon" aria-hidden="true"><use href="#i-e-rooms"/></svg><span>Rooms</span><i class="tab-need" hidden>!</i></button><button type="button" role="tab" id="etab-constructions" data-etab="constructions" aria-controls="epane-constructions" aria-selected="false" tabindex="-1"><svg class="tab-icon" aria-hidden="true"><use href="#i-e-constructions"/></svg><span>Constructions</span></button><button type="button" role="tab" id="etab-study" data-etab="study" aria-controls="epane-study" aria-selected="false" tabindex="-1"><svg class="tab-icon" aria-hidden="true"><use href="#i-e-study"/></svg><span>Study</span></button><button type="button" role="tab" id="etab-results" data-etab="results" aria-controls="epane-results" aria-selected="false" tabindex="-1"><svg class="tab-icon" aria-hidden="true"><use href="#i-e-results"/></svg><span>Results</span></button><button type="button" role="tab" id="etab-compare" data-etab="compare" aria-controls="epane-compare" aria-selected="false" tabindex="-1"><svg class="tab-icon" aria-hidden="true"><use href="#i-e-compare"/></svg><span>Compare</span></button>
@@ -381,6 +388,67 @@
     <div id="load-error" class="empty" hidden><h2>The archive could not load.</h2><p id="error-message"></p><button id="retry" class="solid-button">Try again ↗</button></div>
   </section>
   <aside class="archive-note"><span class="eyebrow">A MODEL IS ONLY THE BEGINNING.</span><p>Geometry, drawings, and the story behind them.<br>Open any object to see what is recorded.</p><a href="#sources">Explore source directories ↗</a></aside>
+</section>
+<section id="wind-page" class="analysis-page env-page wind-page" hidden>
+  <p class="eyebrow">05 / WIND WORKSPACE</p><h1>Wind around <br>buildings<span class="red">.</span> <span class="beta-tag" title="Still under test: results are indicative">(BETA)</span></h1>
+  <p class="analysis-note" id="wd-native-note">Open <strong>AlmondWind</strong> in Rhino to connect this workspace to your model.</p>
+  <p>See where the wind speeds up around your buildings and where it is sheltered. The result is drawn in the Rhino viewport while it is being solved.</p>
+
+  <section class="analysis-step">
+    <h2>01 The wind</h2>
+    <div class="analysis-fields"><button type="button" class="analysis-button" data-wind="browse_epw">Choose weather file ↗</button></div>
+    <p id="wd-epw" class="analysis-meta">Optional: a weather file (.epw) shows how the wind blows at your site. Or set the wind by hand below.</p>
+    <div id="wd-rose" class="env-diagram"></div>
+    <label>Wind to study<select id="wd-case"><option value="prevailing">Most frequent wind</option><option value="strong">Strongest wind</option><option value="manual">Set by hand</option></select></label>
+    <div class="analysis-fields"><label>Comes from<select id="wd-direction"></select></label>
+      <label>Speed <span class="unit-label">m/s</span><input id="wd-speed" type="text" inputmode="decimal" autocomplete="off" value="5"></label></div>
+    <p id="wd-case-text" class="field-help"></p>
+    <label>Surroundings<select id="wd-terrain"><option value="0">Open water</option><option value="II">Open country</option><option value="III" selected>Suburb or village</option><option value="IV">City centre</option></select></label>
+  </section>
+
+  <section class="analysis-step">
+    <h2>02 The buildings</h2>
+    <label>Study<select id="wd-scope"><option value="visible" selected>Everything visible in the model</option><option value="selected">Only the selected objects</option></select></label>
+    <p class="field-help">Simple closed volumes work best. Hide furniture, people and trees first: they only slow the study down.</p>
+    <div class="analysis-fields"><button type="button" class="analysis-button" data-wind="set_ground">Use selection as ground</button><button type="button" class="analysis-button" data-wind="clear_ground">Clear ground</button></div>
+    <p id="wd-ground" class="field-help"></p>
+    <div class="analysis-fields"><button type="button" class="analysis-button" data-wind="plan">Check the site ↗</button></div>
+    <dl id="wd-plan" class="env-facts" hidden></dl>
+    <ul id="wd-plan-notes" class="env-warnings"></ul>
+  </section>
+
+  <section class="analysis-step">
+    <h2>03 Run</h2>
+    <div class="analysis-fields"><label>Detail<select id="wd-resolution"><option value="preview" selected>Preview · quickest</option><option value="standard">Standard</option><option value="fine">Fine · slowest</option></select></label>
+      <label>Show<select id="wd-display"><option value="ratio" selected>Compared with open ground</option><option value="speed">Speed in m/s</option></select></label></div>
+    <details class="analysis-details advanced"><summary>Advanced</summary>
+      <div class="analysis-fields"><label>Exact direction <span class="unit-label">° from north · blank = as above</span><input id="wd-exact" type="text" inputmode="decimal" autocomplete="off" placeholder="—"></label>
+        <label>Height above ground <span class="unit-label">m</span><input id="wd-height" type="text" inputmode="decimal" autocomplete="off" value="1.5"></label></div>
+      <div class="analysis-fields"><label>Speed measured<select id="wd-reference"><option value="station" selected>At a weather station</option><option value="site">At the site</option></select></label>
+        <label>At a height of <span class="unit-label">m</span><input id="wd-ref-height" type="text" inputmode="decimal" autocomplete="off" value="10"></label></div>
+      <label>Space around the site<select id="wd-margins"><option value="compact" selected>Compact · faster</option><option value="guideline">As the guidelines ask · for a final check</option></select></label>
+      <p class="field-help">A weather-station speed is measured over open land and is carried over to your surroundings. North is the north of Rhino's Sun panel.</p>
+    </details>
+  </section>
+
+  <div class="analysis-runbar"><button id="wd-run" class="analysis-button primary" type="button" data-wind="run">Run wind study ↗</button><button id="wd-stop" class="analysis-button primary" type="button" data-wind="stop" hidden>Stop and keep the result so far</button>
+    <div id="wd-progress" hidden><progress id="wd-bar" max="1" value="0" aria-label="Progress of the wind study"></progress></div>
+    <div id="wd-status" class="status" data-state="idle" role="status" aria-live="polite"><span class="st-icon" aria-hidden="true"></span><div class="st-text"><p id="wd-message"></p></div></div></div>
+
+  <div class="analysis-fields"><button type="button" class="analysis-button" data-wind="clear_view">Clear live view</button></div>
+
+  <section id="wd-result" class="analysis-step" hidden>
+    <h2>Result</h2>
+    <p id="wd-headline" class="wd-headline"></p>
+    <div class="wd-key" aria-hidden="true"><i></i><span><b id="wd-key-low"></b><b id="wd-key-mid"></b><b id="wd-key-high"></b></span></div>
+    <img id="wd-image" class="env-image" alt="Plan of the wind around the buildings" hidden>
+    <dl id="wd-facts" class="env-facts"></dl>
+    <ul id="wd-warnings" class="env-warnings"></ul>
+    <div class="analysis-fields"><button type="button" class="analysis-button" data-wind="bake">Add to the model ↗</button></div>
+    <div class="analysis-fields"><button type="button" class="analysis-button" data-wind="open_folder">Open result folder ↗</button></div>
+    <details class="analysis-details advanced"><summary>What this result can and cannot tell</summary><ul id="wd-limits" class="env-warnings env-plain"></ul></details>
+  </section>
+  <p class="beta-note">Indicative design-stage result for one wind direction. It is not a wind-comfort assessment and does not replace a wind-tunnel test or a certified wind study.</p>
 </section>
 <section id="manufacture-page" class="analysis-page make-page" hidden>
   <p class="eyebrow">04 / MANUFACTURE WORKSPACE</p><h1>Manufacture<span class="red">.</span></h1>

@@ -15,6 +15,8 @@ Subcommands:
                 studies, JSON request on stdin, JSON reply on stdout
   tools, describe, read, edit, guide, background
                 Almond's tools on the command line (see tool_cli.py)
+  wind          the live wind study engine: JSON lines on stdin and stdout, frames
+                written to a folder that Rhino's wind view draws
 """
 from __future__ import annotations
 
@@ -347,6 +349,13 @@ def cmd_library(args: argparse.Namespace) -> int:
     return serve_library(args.port, args.open)
 
 
+def cmd_wind(args: argparse.Namespace) -> int:
+    import io
+    from almond_mcp.environment.wind.engine import main as wind
+    # stdin is left to the engine: it listens for "stop" during a run and needs the pipe on its own handle
+    return wind(None, io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", line_buffering=True))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="almond-mcp",
@@ -385,6 +394,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("laser", help="laser-cut engine of the AlmondLaserCut command: JSON lines on stdin and stdout")
     sub.add_parser("print", help="3D-print engine of the AlmondPrint3D command: JSON lines on stdin and stdout")
     sub.add_parser("environment", help="environment workspace engine (rooms, constructions, studies): JSON on stdin, JSON on stdout")
+    sub.add_parser("wind", help="live wind study engine: JSON lines on stdin and stdout, frames to a folder for Rhino")
     codes = sub.add_parser("design-codes", help="list and validate design code profiles")
     codes.add_argument("--json", action="store_true", help="machine-readable listing")
 
@@ -405,6 +415,7 @@ def main(argv: list[str] | None = None) -> int:
         "laser": cmd_laser,
         "print": cmd_print,
         "environment": cmd_environment,
+        "wind": cmd_wind,
         "design-codes": cmd_design_codes,
         **tool_handlers,
     }

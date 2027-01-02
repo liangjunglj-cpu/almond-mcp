@@ -58,6 +58,9 @@ environment, lists the old names again.
 
 Added after the audit: `propose_scene_edit` and `commit_scene_edit`, about 1,000 tokens together. The list now has 83 tools.
 
+Added with the wind study: `wind_rose`, `analyze_wind`, `stop_wind` and `clear_wind_view`. Each does something no other
+tool does. The list now has 87 tools.
+
 Tools that kept their name changed only by additions: `search_drawing_assets` now also finds the diagram library
 unless `library="drawing"`, `get_drawing_asset` and `place_drawing_asset` accept ids from both, and
 `place_drawing_asset`'s scale limit (100) now applies to diagram assets.

@@ -398,6 +398,11 @@ def test_scripts_are_filled_in_and_refuse_bad_input(tmp_path):
     bake = pr.bake_script(r"C:\t\b.bin", r"C:\t\r.json", "run-1", job, (1.0, 2.0, 3.0), 50.0, ['say "hi"'])
     assert "@@" not in bake and '"Outer wall", "Inner wall"' in bake and '@"say ""hi"""' in bake
     assert bake.count("if (true)") == 2 and "new int[] { 255, 125, 56 }" in bake
+    # beside the model, then further right until clear of other objects (not of the model's own furniture)
+    assert "ClearOf(doc, BoundingBox.Empty, foot, 1, 0.0 * u)" in bake and '@"3D print preview"' not in bake
+    placed = pr.bake_script("a", "b", "run-1", job, (0, 0, 0), 50.0, ["3D print preview"],
+                            model_mm=[0, 0, 0, 5000, 4000, 2900], gap_mm=900)
+    assert "new BoundingBox(new Point3d(0.0 * u" in placed and "900.0 * u" in placed and "@@" not in placed
     with pytest.raises(ValueError):
         pr.extract_script("a", "b", ["not-a-guid"])
     with pytest.raises(ValueError):
@@ -563,7 +568,7 @@ def test_the_scripts_compile_against_the_rhinocommon_the_bridge_pins(tmp_path):
     job = job_of(box(0, 0, 0, 10, 10, 2))
     scripts = [pr.extract_script(r"C:\tmp\m.json", r"C:\tmp\m.bin", ["0" * 8 + "-0000-4000-8000-" + "0" * 12], scale=100),
                pr.bake_script(r"C:\tmp\in.bin", r"C:\tmp\r.json", "run-1", job, (1.0, 2.0, 3.0), 100.0,
-                              ["A1  |  PLA", 'say "hi"'], replace=True)]
+                              ["A1  |  PLA", 'say "hi"'], replace=True, model_mm=[0, 0, 0, 10, 10, 2], gap_mm=5)]
     for i, source in enumerate(scripts):   # each declares `public class Script`: give each its own namespace
         head, sep, body = source.partition("public class Script")
         assert sep

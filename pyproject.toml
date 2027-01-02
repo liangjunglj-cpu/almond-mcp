@@ -30,6 +30,10 @@ dependencies = [
 # Compiled ray casting for the environmental analysis (about 100x faster). Without it the same
 # results come from the numpy path: uvx --from "almond-mcp[fast]" almond-mcp
 fast = ["numba>=0.60"]
+# Live wind / airflow study (lattice Boltzmann): pyopencl runs it on the GPU through the graphics driver's
+# OpenCL, numba is the CPU fallback (about 30x slower) and compiles the voxeliser:
+# uvx --from "almond-mcp[wind]" almond-mcp
+wind = ["numba>=0.60", "pyopencl>=2024.1"]
 
 [project.scripts]
 almond-mcp = "almond_mcp.cli:main"
@@ -76,6 +80,9 @@ packages = ["almond_mcp"]
 # (almond_mcp/model_store.py). Both folders ship in the sdist, the Rhino plugin
 # archive and the repository; tools/prepare_release.ps1 stages the model files
 # as GitHub release assets and tools/verify_release.py checks them.
+# the live wind view's conduit source: compiled through the bridge's execute when the installed plug-in
+# predates the wind_view request (almond_mcp/environment/wind/rhino_view.py)
+"RhinoAlmondBridge/WindView.cs" = "almond_mcp/data/wind/WindView.cs"
 "DrawingRecipes" = "almond_mcp/data/DrawingRecipes"
 "Draftingfiles" = "almond_mcp/data/Draftingfiles"
 "capsules" = "almond_mcp/data/capsules"
@@ -94,7 +101,7 @@ packages = ["almond_mcp"]
 
 [tool.hatch.build.targets.sdist]
 include = [
-    "/almond_mcp", "/tests", "/docs", "/capsules", "/DrawingRecipes",
+    "/almond_mcp", "/RhinoAlmondBridge/WindView.cs", "/tests", "/docs", "/capsules", "/DrawingRecipes",
     "/Draftingfiles", "/tools/build_drawing_pilot.py",
     "/GeneratedAssetfiles/manifest.json", "/GeneratedAssetfiles/catalogue.json",
     "/GeneratedAssetfiles/provenance.json", "/GeneratedAssetfiles/passport.schema.json",
@@ -120,7 +127,8 @@ exclude = [
     "DiagramAssetfiles/models",
     "Grasshopperfiles",
     "dist",
-    "RhinoAlmondBridge",
+    "RhinoAlmondBridge/bin",
+    "RhinoAlmondBridge/obj",
     "*.sqlite3",
 ]
 

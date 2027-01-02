@@ -90,6 +90,7 @@ mcp = FastMCP("Almond", instructions=(
     "studies: shadow_study (shadow plans at dates and times), compare_thermal_cases and "
     "compare_daylight_cases (design cases side by side, with CSVs and report charts), comfort_setpoints "
     "(set-points from PMV), en17037_view_out and en17037_sunlight. "
+    "For wind around buildings: wind_rose, then analyze_wind (live in the viewport). "
     "The environment tools and the Karamba structural route (engine='karamba'), marked (BETA), are "
     "still under test: present their results to the user as beta, indicative design-stage results. "
     "The native structural engine (the default for validate_structure / visualize_structure) is "

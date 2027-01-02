@@ -111,9 +111,14 @@ jobs:
         env:
           UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/venv-fast
         run: |
-          uv sync --locked --extra fast
+          uv sync --locked --extra fast --extra wind
           uv run python -c "from almond_mcp.environment import raytrace; assert raytrace.backend() == 'numba', raytrace.backend()"
           uv run pytest -q -rfE tests/test_environment.py tests/test_macos_support.py -k "compiled"
+      - name: Wind study on Apple silicon
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/venv-fast
+          ALMOND_ARCHIVE_TEST_HOST: ${{ runner.temp }}/host/ArchiveHost
+        run: uv run --no-sync pytest -q -rfEs tests/test_wind.py tests/test_wind_panel.py tests/test_wind_site_and_weather.py tests/test_wind_contract.py
       # Cannot run on Windows. First passed 2026-12-18 (run 50287050472), so a failure now fails the job.
       - name: The panel's page in WKWebView
         timeout-minutes: 10
