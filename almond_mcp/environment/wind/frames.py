@@ -20,6 +20,8 @@ from pathlib import Path
 
 import numpy as np
 
+from . import metrics
+
 GRID_MAGIC = b"AWG1"
 FRAME_MAGIC = b"AWF1"
 CONTEXT_MAGIC = b"AWC1"
@@ -45,14 +47,12 @@ class FrameWriter:
         self.dir.mkdir(parents=True, exist_ok=True)
         rows, cols = valid.shape
         self.rows, self.cols = rows, cols
-        self.metric, self.ref = metric, float(ref_speed)
+        self.metric, self.ref = metrics.get(metric), float(ref_speed)
         self.index = 0
         prev = self._status()
         self.grid = int(prev.get("grid", 0)) + 1
-        self.base = {"metric": metric, "unit": "-" if metric == "ratio" else "m/s", "vmin": vmin, "vmax": vmax,
-                     "title": ("Wind speed ratio at pedestrian height (1 = open ground)" if metric == "ratio"
-                               else "Mean wind speed at pedestrian height"),
-                     "label": label, "run_id": run_id, "grid": self.grid, "rows": rows, "cols": cols}
+        self.base = {"metric": metric, "unit": self.metric.unit, "vmin": vmin, "vmax": vmax,
+                     "title": self.metric.title, "label": label, "run_id": run_id, "grid": self.grid, "rows": rows, "cols": cols}
         head = GRID_MAGIC + struct.pack("<ii", rows, cols)
         _atomic(self.dir / "grid.bin", head + np.asarray(points, "<f4").tobytes() + np.asarray(valid, np.uint8).tobytes())
         self._write_status({"index": 0, "state": "starting", "progress": 0.0, "done": False})
@@ -68,8 +68,7 @@ class FrameWriter:
 
     def write(self, fr: dict) -> None:
         self.index += 1
-        speed = np.asarray(fr["speed"], float)
-        vals = speed / self.ref if self.metric == "ratio" else speed
+        vals = self.metric.values(fr, self.ref)
         vec = np.asarray(fr["vector"], float)[..., :2]
         data = FRAME_MAGIC + struct.pack("<i", self.index) + vals.astype("<f4").tobytes() + vec.astype("<f4").tobytes()
         _atomic(self.dir / "frame.bin", data)

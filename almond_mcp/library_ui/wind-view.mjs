@@ -117,7 +117,8 @@ export function resultFacts(r) {
 
 /** The labels of the colour bar: its ends and middle. */
 export function keyLabels(r) {
-  if (r?.display === 'speed') return ['0 m/s', '', `${num(r?.vmax, 0)} m/s`];
+  const unit = r?.unit ?? 'm/s';
+  if (r?.display && r.display !== 'ratio') return [`0 ${unit}`, '', `${num(r?.vmax, 0)} ${unit}`];
   return ['0 calm', '1 open ground', '2 twice as fast'];
 }
 

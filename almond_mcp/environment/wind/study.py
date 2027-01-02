@@ -15,7 +15,7 @@ from typing import Callable
 import numpy as np
 
 from .. import studies
-from . import abl, domain as D, frames as F, run as R
+from . import abl, domain as D, frames as F, metrics as M, run as R
 
 VALIDATION = ("Checked against: exact channel flow (0.1 %), an empty-site boundary layer kept within 2.5 % over "
               "600 m, the Schaefer-Turek cylinder drag (6.36 at 30 cells per diameter vs 6.05-6.25) and the AIJ "
@@ -39,7 +39,7 @@ def _images(run_dir, arrays: dict, label: str) -> list[str]:
     out = []
     cells = arrays["cells"]
     normals = np.tile(np.array([[0.0, 0.0, 1.0]], np.float32), (len(cells), 1))
-    for k in ("wind_ratio", "wind_speed"):
+    for k in M.ARRAYS:
         unit, lo, hi, ramp, title = studies.DISPLAY[k]
         try:
             r = render.render_grid_png(cells, normals, arrays[k], run_dir / f"{k}.png", f"{title} - {label}", unit,
@@ -52,11 +52,12 @@ def _images(run_dir, arrays: dict, label: str) -> list[str]:
 
 def confidence(dom: D.Domain, run: R.WindRun, stats: dict) -> dict:
     per_h = dom.height / dom.dx
-    below = 1.5 / dom.dx
+    level_m = run.plane.height
+    below = level_m / dom.dx
     limits = [
         "One wind direction and speed, steady mean flow: this shows where wind speeds up or drops, not wind "
         "comfort (that needs every direction weighted by how often it blows, e.g. from the weather file).",
-        f"Cell size {dom.dx:.2f} m: {per_h:.0f} cells across the building height and {below:.1f} below 1.5 m "
+        f"Cell size {dom.dx:.2f} m: {per_h:.0f} cells across the building height and {below:.1f} below {level_m:g} m "
         "(the AIJ guidelines ask for at least 3 below pedestrian height); small features under about "
         f"{2 * dom.dx:.1f} m are not resolved.",
         "Turbulence is modelled, not resolved: a mixing-length eddy viscosity (algebraic RANS-type closure) "
@@ -71,7 +72,7 @@ def confidence(dom: D.Domain, run: R.WindRun, stats: dict) -> dict:
                         "flow around the buildings is squeezed by the domain and speeds come out high; use margins='guideline' "
                         "(a larger domain).")
     if below < 1.0:
-        warnings.append("The 1.5 m plane lies inside the first cell above the ground: its values are "
+        warnings.append(f"The {level_m:g} m plane lies inside the first cell above the ground: its values are "
                         "brought down from that cell's centre with the log law. Use resolution='fine' or a smaller site for pedestrian detail.")
     if stats.get("state") not in ("converged",):
         warnings.append(f"The run ended without converging ({stats.get('state')}, {stats.get('flow_throughs')} "
@@ -92,6 +93,7 @@ def run_study(bodies: list[D.Body], wind: D.Wind, resolution: str = "preview", b
         raise ValueError("No buildings to study" + (": every object counts as ground. Name layers other than 'terrain' or "
                                                     "'ground' for the buildings." if bodies else "."))
     kind, device = R.pick_backend(backend)
+    shown = M.get(display)
     notes = []
     t0 = time.perf_counter()
     dom = D.build(bodies, wind, cells=R.budget(resolution, kind, device), dx=dx, margins=margins)
@@ -114,7 +116,7 @@ def run_study(bodies: list[D.Body], wind: D.Wind, resolution: str = "preview", b
     # drawing replaces the one with the same label, and two designs are compared under the same wind
     ref = run.plane.ref_speed
     writer = None
-    vmax = 2.0 if display == "ratio" else max(2.0, math.ceil(2.0 * ref))      # the live view's colour range
+    vmax = shown.live_max(ref)
 
     def live(action: Callable[[], object]) -> object:
         """The live picture is an extra: a full disk or a cleaned temp folder must not sink the study."""
@@ -149,7 +151,7 @@ def run_study(bodies: list[D.Body], wind: D.Wind, resolution: str = "preview", b
         valid = run.plane.valid & np.isfinite(speed)
         quads = _quads(run)[valid]
         vec = m["vector"][valid]
-        arrays = {"cells": quads, "wind_speed": speed[valid], "wind_ratio": ratio[valid],
+        arrays = {"cells": quads, **{x.array: x.values(m, ref)[valid] for x in M.METRICS.values()},
                   "points": run.plane.points[valid], "vectors": vec}
         r = ratio[valid]
         area = dom.dx ** 2
@@ -174,19 +176,17 @@ def run_study(bodies: list[D.Body], wind: D.Wind, resolution: str = "preview", b
             "approach_speed_at_plane_ms": round(ref, 3),
             "headline": headline,
             "display": display, "vmax": vmax,
-            "metrics_explained": {
-                "wind_ratio": f"mean speed at {pedestrian_height:g} m divided by the undisturbed approach-flow speed at "
-                              f"the same height ({ref:.2f} m/s): above 1 = windier than open ground, below 1 = sheltered",
-                "wind_speed": f"mean wind speed at {pedestrian_height:g} m above the ground, m/s"},
-            "display_metrics": ["wind_ratio", "wind_speed"],
+            "unit": shown.unit,
+            "metrics_explained": {x.array: x.explained(pedestrian_height, ref) for x in M.METRICS.values()},
+            "display_metrics": M.ARRAYS,
             "performance": {"backend": run.be.label, "setup_s": round(t_build, 2), **stats},
             "confidence": confidence(dom, run, stats),
         }
         ground = [b.name or "unnamed" for b in bodies if b.kind == "terrain"]
         if ground:                                  # a name decides this, so the reader must be able to see it
-            shown = ", ".join(dict.fromkeys(ground[:6])) + (" and more" if len(ground) > 6 else "")
+            named = ", ".join(dict.fromkeys(ground[:6])) + (" and more" if len(ground) > 6 else "")
             result["confidence"]["limits"].append(f"{len(ground)} object{'s' if len(ground) != 1 else ''} counted as ground, "
-                                                  f"not as buildings: {shown}.")
+                                                  f"not as buildings: {named}.")
         result["warnings"] = notes + list(result["confidence"]["warnings"])
         if run.be.kind == "opencl" and stats.get("seconds", 0) > 20 and stats.get("mlups", 1e9) < 100:
             result["warnings"].append(

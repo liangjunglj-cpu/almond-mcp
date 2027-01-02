@@ -118,10 +118,11 @@ def plan(req: dict) -> dict:
 def bake(req: dict) -> dict:
     """The C# that draws one metric of a saved run into the document, and the file of cells it reads."""
     from .. import render, rhino, studies
+    from . import metrics
     from pathlib import Path
     result, arrays = studies.load_run(str(req["run_id"]))
     metric = req.get("metric", "wind_ratio")
-    if metric not in ("wind_ratio", "wind_speed") or metric not in arrays or "cells" not in arrays:
+    if metric not in metrics.ARRAYS or metric not in arrays or "cells" not in arrays:
         raise ValueError(f"Run {req['run_id']} has no {metric} to draw")
     unit, lo, hi, ramp, title = studies.DISPLAY[metric]
     values = arrays[metric].astype(float)
@@ -137,7 +138,7 @@ def bake(req: dict) -> dict:
 
 
 def run(req: dict, out, stop: threading.Event) -> dict:
-    from . import study
+    from . import metrics, study
     bodies, data = _bodies(req)
     wind, case = _wind(req, data)
     sent = {"n": 0}
@@ -157,7 +158,7 @@ def run(req: dict, out, stop: threading.Event) -> dict:
         result["weather_case"] = {k: v for k, v in case.items() if k != "rose"}
     if req.get("image"):
         from ..panel import _data_uri
-        shown = [f for f in result.get("images", []) if f.endswith(f"wind_{req.get('display', 'ratio')}.png")]
+        shown = [f for f in result.get("images", []) if f.endswith(metrics.get(req.get("display", "ratio")).array + ".png")]
         if shown:
             result["image"] = _data_uri(shown[0])
     return result

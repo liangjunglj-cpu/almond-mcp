@@ -190,6 +190,20 @@ A preview run of a three-block site (2.5 M cells, 2.45 m cells) converged in 34 
 - **Weather**: EPW wind is a 10 m station reading. Its exposure is assumed to be open terrain
   (z0 = 0.03 m).
 
+## Extending it
+
+Each of these has one place, and `tests/test_wind_contract.py` fails when a list that depends on it is forgotten.
+
+* **A new result** (gusts, a comfort class): one entry in `wind/metrics.py` and one in `studies.DISPLAY`. The live view,
+  saved run, pictures, legend and drawing follow. Then offer its name in the tool, `WindPanel.Displays` and the page.
+* **A new solver** (CUDA, Metal, a remote machine): the methods of `backends.Backend`, an entry in `backends.make` and a
+  rule in `run.pick_backend`. `validation.py` checks its physics.
+* **A new setting**: a parameter of `study.run_study`, read in `engine.run` (panel) and `tools.py` (AI apps).
+* **Another viewer**: `frames.py` describes the live folder; anything that can read a file can draw it.
+
+Several directions at once (wind comfort) should be a loop over `run_study` that combines saved runs, not a change to
+the solver.
+
 ## References
 
 - Latt, J. & Chopard, B. (2006). Lattice Boltzmann method with regularized pre-collision distribution

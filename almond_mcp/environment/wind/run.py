@@ -15,7 +15,7 @@ from typing import Callable
 
 import numpy as np
 
-from . import abl, backend_cl, backend_numba, lattice as L
+from . import abl, backend_cl, backend_numba, backends, lattice as L
 from .domain import Domain
 
 # cell budgets per resolution preset; the CPU fallback is about 30x slower, so it gets far fewer
@@ -110,10 +110,7 @@ class WindRun:
     def __init__(self, dom: Domain, backend: str = "auto", pedestrian_height: float = 1.5):
         self.dom = dom
         kind, device = pick_backend(backend)
-        if kind == "opencl":
-            self.be = backend_cl.OpenCLBackend(dom.setup, device)
-        else:
-            self.be = backend_numba.NumbaBackend(dom.setup)
+        self.be = backends.make(kind, dom.setup, device)
         self.plane = pedestrian_plane(dom, pedestrian_height)
         self._pidx = np.concatenate([self.plane.idx0.ravel(), self.plane.idx1.ravel()])
         u_in = dom.setup.uin[..., 0]

@@ -43,6 +43,7 @@ def bodies_from_export(data: dict, terrain_guids: list[str] | None = None) -> li
     """Bodies from the environment export JSON (rhino.export_script). Terrain is what terrain_guids names and
     every object whose layer or name says terrain / ground / topo / landscape. What the other environment studies
     leave out (annotation, "ignore") and the volumes of open-air rooms are left out here too."""
+    from ..rhino import RESULT_ROOT
     from ..scene import classify
     scale = float(data.get("units_to_m", 1.0))
     tset = {str(g).lower() for g in (terrain_guids or [])}
@@ -51,6 +52,8 @@ def bodies_from_export(data: dict, terrain_guids: list[str] | None = None) -> li
         v = np.asarray(o.get("vertices", []), dtype=float).reshape(-1, 3) * scale
         f = np.asarray(o.get("faces", []), dtype=np.int64).reshape(-1, 3)
         if len(f) == 0:
+            continue
+        if str(o.get("layer") or "").startswith(RESULT_ROOT):        # an earlier result, picked up with "select all"
             continue
         if (str(o.get("room_enclosure") or "").strip().lower() == "open"
                 or classify([str(o.get("layer") or ""), str(o.get("name") or "")], str(o.get("env_material") or ""))[0] == "ignore"):
@@ -147,7 +150,7 @@ def plan(bodies: list[Body], wind: Wind, cells: int = 4_000_000, dx: float | Non
     floor = float(allv[:, 2].min())
     height = float(bv[:, 2].max() - floor)
     if height < 1.0:
-        raise ValueError("The buildings are less than 1 m tall; nothing to study")
+        raise ValueError(f"The buildings are only {height:.2g} m tall, so there is nothing to study. Check the units of the model.")
     rx, ry = bv[:, :2] @ flow, bv[:, :2] @ lat
     up, down, side, lid = (max(MIN_MARGIN_M, m * height) for m in MARGINS[margins])
     lid = max(lid, height + MIN_MARGIN_M)
@@ -159,6 +162,9 @@ def plan(bodies: list[Body], wind: Wind, cells: int = 4_000_000, dx: float | Non
         dx = (lx * ly * lz / max(int(cells), 1000)) ** (1.0 / 3.0)
         dx = max(float(min_dx), math.ceil(dx * 100) / 100)
     dx = float(dx)
+    if not given and dx > 50.0:
+        raise ValueError(f"The site is {lx / 1000:.0f} km long and the tallest building {height:.0f} m: too large to study. "
+                         "Check the units of the model.")
     if not 0.05 <= dx <= 50.0:
         raise ValueError("Cell size must be between 0.05 and 50 m")
     shape = lambda: [max(8, int(math.ceil(v / dx))) for v in (lx, ly, lz)]

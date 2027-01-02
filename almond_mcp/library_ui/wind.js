@@ -13,7 +13,17 @@ function message(s,kind='info'){text('wd-message',s);el('wd-status').dataset.sta
 function lines(id,items){el(id).replaceChildren(...items.map(s=>{const i=document.createElement('li');i.textContent=s;return i;}));}
 function facts(id,pairs){el(id).replaceChildren(...pairs.flatMap(([k,v])=>{
   const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;return [dt,dd];}));}
-function number(id){const v=el(id).value.trim();return v===''?null:Number(v);}
+// text fields, not type="number": that one drops a decimal comma while typing, and 22,5 became 225
+function number(id){const v=el(id).value.trim().replace(',','.');return v===''?null:Number(v);}
+const NUMBERS={'wd-speed':['speed',0.5,60],'wd-exact':['exact direction',0,360],'wd-height':['height above ground',0.5,20],
+  'wd-ref-height':['height of the measured speed',2,200]};
+function unreadable(){
+  for(const [id,[name,low,high]] of Object.entries(NUMBERS)){
+    const v=number(id);
+    if(v!==null&&!(v>=low&&v<=high))return `Enter the ${name} as a number from ${low} to ${high}.`;
+  }
+  return '';
+}
 
 // ── the wind ──
 function direction(){return number('wd-exact')??Number(el('wd-direction').value);}
@@ -38,6 +48,8 @@ function showWeather(p){
 }
 
 // ── state of the page ──
+let asked='';                                  // what the last site check was asked for
+function site(){const s=settings();return JSON.stringify([s.scope,s.resolution,s.margins]);}
 function settings(){
   return {speed:number('wd-speed'),direction:direction(),terrain:el('wd-terrain').value,scope:el('wd-scope').value,
     resolution:el('wd-resolution').value,display:el('wd-display').value,margins:el('wd-margins').value,
@@ -64,6 +76,8 @@ function request(action,input={}){
 }
 document.querySelectorAll('#wind-page [data-wind]').forEach(b=>b.addEventListener('click',()=>{
   const a=b.dataset.wind;
+  if(a==='run'||a==='plan'){const wrong=unreadable();if(wrong){message(wrong,'error');return;}}
+  if(a==='plan')asked=site();
   request(a,a==='run'||a==='plan'?settings():a==='bake'||a==='open_folder'?{run_id:result?.run_id||'',display:shown(result)}:{});
 }));
 el('wd-case').addEventListener('change',applyCase);
@@ -85,7 +99,7 @@ function showPlan(p){
 }
 // the checked numbers belong to the buildings and the ground they were checked with
 function forgetPlan(){el('wd-plan').hidden=true;lines('wd-plan-notes',[]);}
-function shown(r){return r?.display==='speed'?'speed':'ratio';}
+function shown(r){return r?.display||'ratio';}
 function showResult(p){
   result=p;
   el('wd-result').hidden=false;
@@ -109,7 +123,9 @@ window.almondWindReceive=p=>{
     else if(p.kind==='notice')message(p.message,'ok');
     else if(p.kind==='ground'){ground(p.count);forgetPlan();if(p.message)message(p.message,'ok');}
     else if(p.kind==='weather')showWeather(p);
-    else if(p.kind==='plan')showPlan(p);
+    else if(p.kind==='plan'){
+      if(asked===site())showPlan(p);else message('The settings changed during the check. Check the site again.','info');
+    }
     else if(p.kind==='result'){showResult(p);message(headline(p),p.performance?.state==='converged'?'ok':'warn');el('wd-result').scrollIntoView({block:'start'});}
   }
   // a reply the page cannot draw must say so, not leave the workspace busy

@@ -159,18 +159,20 @@ def devices() -> list[dict]:
     except ImportError:
         return []
     out = []
-    try:
-        for p in cl.get_platforms():
-            for d in p.get_devices():
-                try:
-                    shared = bool(d.host_unified_memory)          # integrated GPUs share system memory
-                except Exception:  # noqa: BLE001
-                    shared = False
-                out.append({"platform": p.name.strip(), "name": d.name.strip(), "memory_mb": int(d.global_mem_size // 2**20),
-                            "gpu": bool(d.type & cl.device_type.GPU), "integrated": shared,
-                            "max_alloc_mb": int(d.max_mem_alloc_size // 2**20), "_device": d})
-    except Exception:  # noqa: BLE001 - no ICD loader / broken driver = no OpenCL
-        return []
+
+    def ask(question):
+        """A broken driver says so with any exception. It must not hide the cards that work."""
+        try:
+            return question()
+        except Exception:  # noqa: BLE001
+            return None
+
+    for p in ask(cl.get_platforms) or []:                         # None: no ICD loader
+        for d in ask(p.get_devices) or []:
+            found = ask(lambda: {"platform": p.name.strip(), "name": d.name.strip(), "memory_mb": int(d.global_mem_size // 2**20),
+                                 "gpu": bool(d.type & cl.device_type.GPU), "max_alloc_mb": int(d.max_mem_alloc_size // 2**20)})
+            if found:                                             # integrated GPUs share system memory
+                out.append({**found, "integrated": bool(ask(lambda: d.host_unified_memory)), "_device": d})
     # discrete GPUs first (their own memory is far faster), then integrated GPUs, then CPUs
     out.sort(key=lambda d: (not d["gpu"], d["integrated"], -d["memory_mb"]))
     return out
@@ -226,8 +228,8 @@ class OpenCLBackend:
 
     def init_equilibrium(self) -> None:
         nz, ny, nx = self.setup.shape
-        self.k_init(self.queue, self.gsize, None, self.fa, self.flags, self.uin,
-                         np.int32(nx), np.int32(ny), np.int32(nz))
+        for f in (self.fa, self.fb):          # both: solid cells are never stepped, and new memory can hold anything
+            self.k_init(self.queue, self.gsize, None, f, self.flags, self.uin, np.int32(nx), np.int32(ny), np.int32(nz))
         self.queue.finish()
         self.steps = 0
 

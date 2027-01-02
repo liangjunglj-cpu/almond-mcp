@@ -401,7 +401,7 @@
     <div id="wd-rose" class="env-diagram"></div>
     <label>Wind to study<select id="wd-case"><option value="prevailing">Most frequent wind</option><option value="strong">Strongest wind</option><option value="manual">Set by hand</option></select></label>
     <div class="analysis-fields"><label>Comes from<select id="wd-direction"></select></label>
-      <label>Speed <span class="unit-label">m/s</span><input id="wd-speed" type="number" min="0.5" max="60" step="any" value="5"></label></div>
+      <label>Speed <span class="unit-label">m/s</span><input id="wd-speed" type="text" inputmode="decimal" autocomplete="off" value="5"></label></div>
     <p id="wd-case-text" class="field-help"></p>
     <label>Surroundings<select id="wd-terrain"><option value="0">Open water</option><option value="II">Open country</option><option value="III" selected>Suburb or village</option><option value="IV">City centre</option></select></label>
   </section>
@@ -422,10 +422,10 @@
     <div class="analysis-fields"><label>Detail<select id="wd-resolution"><option value="preview" selected>Preview · quickest</option><option value="standard">Standard</option><option value="fine">Fine · slowest</option></select></label>
       <label>Show<select id="wd-display"><option value="ratio" selected>Compared with open ground</option><option value="speed">Speed in m/s</option></select></label></div>
     <details class="analysis-details advanced"><summary>Advanced</summary>
-      <div class="analysis-fields"><label>Exact direction <span class="unit-label">° from north · blank = as above</span><input id="wd-exact" type="number" min="0" max="360" step="any" placeholder="—"></label>
-        <label>Height above ground <span class="unit-label">m</span><input id="wd-height" type="number" min="0.5" max="20" step="any" value="1.5"></label></div>
+      <div class="analysis-fields"><label>Exact direction <span class="unit-label">° from north · blank = as above</span><input id="wd-exact" type="text" inputmode="decimal" autocomplete="off" placeholder="—"></label>
+        <label>Height above ground <span class="unit-label">m</span><input id="wd-height" type="text" inputmode="decimal" autocomplete="off" value="1.5"></label></div>
       <div class="analysis-fields"><label>Speed measured<select id="wd-reference"><option value="station" selected>At a weather station</option><option value="site">At the site</option></select></label>
-        <label>At a height of <span class="unit-label">m</span><input id="wd-ref-height" type="number" min="2" max="200" step="any" value="10"></label></div>
+        <label>At a height of <span class="unit-label">m</span><input id="wd-ref-height" type="text" inputmode="decimal" autocomplete="off" value="10"></label></div>
       <label>Space around the site<select id="wd-margins"><option value="compact" selected>Compact · faster</option><option value="guideline">As the guidelines ask · for a final check</option></select></label>
       <p class="field-help">A weather-station speed is measured over open land and is carried over to your surroundings. North is the north of Rhino's Sun panel.</p>
     </details>

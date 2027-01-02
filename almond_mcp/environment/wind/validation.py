@@ -28,13 +28,9 @@ SCHAEFER_TUREK_CD = (6.05, 6.25)
 
 
 def _backend(setup, backend: str = "auto"):
-    from . import run as R
+    from . import backends, run as R
     kind, dev = R.pick_backend(backend)
-    if kind == "opencl":
-        from .backend_cl import OpenCLBackend
-        return OpenCLBackend(setup, dev)
-    from .backend_numba import NumbaBackend
-    return NumbaBackend(setup)
+    return backends.make(kind, setup, dev)
 
 
 def channel(backend: str = "auto", nz: int = 24, nu: float = 0.1, force: float = 1e-6, steps: int = 20000) -> dict:

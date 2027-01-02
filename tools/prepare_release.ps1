@@ -24,6 +24,13 @@ try {
     $env:ALMOND_ARCHIVE_TEST_HOST = Join-Path $scratch "host/ArchiveHost.exe"
     & $python -m pytest -q --junitxml (Join-Path $output "tests.xml")
     if ($LASTEXITCODE -ne 0) { throw "Tests failed." }
+    # the wind study's packages are an optional extra, so the run above skips its tests
+    $env:UV_PROJECT_ENVIRONMENT = Join-Path $scratch "wind-env"
+    & uv sync --locked --extra wind
+    if ($LASTEXITCODE -ne 0) { throw "Wind dependency sync failed." }
+    & (Join-Path $env:UV_PROJECT_ENVIRONMENT "Scripts/python.exe") -m pytest -q (Get-ChildItem tests/test_wind*.py).FullName --junitxml (Join-Path $output "tests-wind.xml")
+    if ($LASTEXITCODE -ne 0) { throw "Wind tests failed." }
+    $env:UV_PROJECT_ENVIRONMENT = Join-Path $scratch "build-env"
     & $python tools/document_generation_sources.py --check
     if ($LASTEXITCODE -ne 0) { throw "Source check failed." }
     & $python tools/check_clean_block_scripts.py

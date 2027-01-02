@@ -43,7 +43,7 @@ def blocks_to_bodies(blocks: list[dict]):
 
 def register(mcp, send) -> dict:
     from almond_mcp import environment_tools as ET
-    from . import domain as D, rhino_view, study, weather as WX
+    from . import domain as D, metrics, rhino_view, study, weather as WX
 
     @mcp.tool(annotations=ET.READ_ONLY)
     def wind_rose(
@@ -112,8 +112,7 @@ def register(mcp, send) -> dict:
         try:
             if resolution not in ("preview", "standard", "fine"):
                 return ET._err("resolution must be preview, standard or fine")
-            if display not in ("ratio", "speed"):
-                return ET._err("display must be ratio or speed")
+            metrics.get(display)
             if not 1.5 <= float(max_flow_throughs) <= 20:
                 return ET._err("max_flow_throughs must be between 1.5 and 20: the first pass only builds the wind up")
             study.R.pick_backend()                      # a missing package is said now, not by a job that fails later

@@ -72,6 +72,33 @@ def test_roughness_length_as_text():
             abl.terrain_z0(bad)
 
 
+@pytest.mark.parametrize("scale", [1000.0, 0.01])
+def test_wrong_units_are_named(scale):
+    with pytest.raises(ValueError, match="units of the model"):
+        D.plan([box(0, 0, 20 * scale, 20 * scale, 26 * scale)], D.Wind(5.0, 0.0), 1_200_000)
+
+
+def test_an_earlier_result_is_not_a_building():
+    data = _site("Massing", "Almond::Environment::Wind 5 m_s from 270 deg wind_ratio")
+    assert len(D.bodies_from_export(data)) == 1
+
+
+def test_one_broken_driver_does_not_hide_the_others(monkeypatch):
+    import sys
+    from types import SimpleNamespace as NS
+
+    class Broken:
+        name = "broken"
+
+        def get_devices(self):
+            raise RuntimeError("PLATFORM_NOT_FOUND_KHR")
+    card = NS(name="Card", global_mem_size=8 * 2**30, max_mem_alloc_size=2 * 2**30, type=4, host_unified_memory=False)
+    monkeypatch.setitem(sys.modules, "pyopencl", NS(device_type=NS(GPU=4), get_platforms=lambda: [
+        NS(name="Good", get_devices=lambda: [NS(name="half dead"), card]), Broken()]))
+    found = R.backend_cl.devices()
+    assert [d["name"] for d in found] == ["Card"] and found[0]["gpu"] and not found[0]["integrated"]
+
+
 # --- the wind in the weather file --------------------------------------------------------------------------
 
 def _weather(direction, speed):
@@ -186,6 +213,12 @@ def test_a_failing_graphics_card_falls_back_to_the_processor(runs, monkeypatch):
 def test_result_height_is_checked(height):
     with pytest.raises(ValueError, match="pedestrian_height"):
         study.run_study(TOWER, WEST, backend="numba", dx=5.0, pedestrian_height=height)
+
+
+def test_the_notes_speak_of_the_height_asked_for(runs):
+    res = study.run_study(TOWER, WEST, backend="numba", dx=3.0, pedestrian_height=10.0, max_flow_throughs=1.5)
+    said = " ".join(res["confidence"]["limits"] + res["warnings"])
+    assert "below 10 m" in said and "1.5 m" not in said and "plane lies inside the first cell" not in said
 
 
 def test_drawn_result_keeps_its_shape_at_national_coordinates():

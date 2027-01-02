@@ -93,7 +93,10 @@ def test_choices_and_start_values_are_the_engines():
     for key in ("speed", "pedestrian_height", "reference_height"):
         control = controls[CONTROLS[key]]
         low, high = re.search(r'"%s", ([\d.]+), ([\d.]+),' % key, _read(BRIDGE / "WindPanel.cs")).groups()
-        assert (float(control["min"]), float(control["max"]), float(control["value"])) == (float(low), float(high), ASKED[key])
+        page = re.search(r"'%s':\['[^']+',([\d.]+),([\d.]+)\]" % CONTROLS[key], _read(UI / "wind.js")).groups()
+        assert (float(page[0]), float(page[1]), float(control["value"])) == (float(low), float(high), ASKED[key])
+    for name in ("wd-speed", "wd-exact", "wd-height", "wd-ref-height"):
+        assert controls[name]["type"] == "text", "a number field drops a decimal comma while typing: 22,5 becomes 225"
 
 
 def test_warnings_name_settings_as_the_page_does():
