@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from ..kernel_lock import KERNEL_LOCK
 from . import lattice as L
 
 _KERNELS = None
@@ -184,7 +185,8 @@ class NumbaBackend:
         return f"CPU (numba) - {self.device_info['name']}"
 
     def init_equilibrium(self) -> None:
-        self._init(self.fa, self.setup.flags, self.setup.uin)
+        with KERNEL_LOCK:
+            self._init(self.fa, self.setup.flags, self.setup.uin)
         self.steps = 0
 
     def set_inlet(self, uin: np.ndarray) -> None:
@@ -193,8 +195,9 @@ class NumbaBackend:
     def step(self, count: int = 1) -> None:
         s = self.setup
         for _ in range(int(count)):
-            self._step(self.fa, self.fb, s.flags, s.lmix, s.cwall, s.uin, np.float32(s.tau0), np.float32(s.fx),
-                       s.xmode, s.ymode, s.zbot, s.ztop, np.float32(s.umax))
+            with KERNEL_LOCK:                        # per step, so that two studies take turns
+                self._step(self.fa, self.fb, s.flags, s.lmix, s.cwall, s.uin, np.float32(s.tau0), np.float32(s.fx),
+                           s.xmode, s.ymode, s.zbot, s.ztop, np.float32(s.umax))
             self.fa, self.fb = self.fb, self.fa
             self.steps += 1
 
@@ -205,7 +208,8 @@ class NumbaBackend:
         idx = np.ascontiguousarray(idx, dtype=np.int64).ravel()
         out = np.empty((idx.size, 4), np.float32)
         if idx.size:
-            self._sample(self.fa, idx, out)
+            with KERNEL_LOCK:
+                self._sample(self.fa, idx, out)
         return out
 
     def accumulate(self, idx: np.ndarray, name: str) -> None:

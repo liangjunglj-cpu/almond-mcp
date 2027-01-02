@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -218,6 +219,24 @@ def test_panel_answers_once_when_the_engine_fails(tmp_path):
         assert run.returncode == 0 and last["status"] == "error" and last["message"] and says in last["message"], last
 
 
+@needs_host
+@pytest.mark.parametrize("objects", [5, 2000])
+def test_stop_returns_at_once_while_the_solver_downloads(tmp_path, objects):
+    """uvx does not read its input while it downloads, so a request with many objects fills the pipe. Stop is called on
+    Rhino's own thread: waiting for that pipe froze Rhino until the download ended."""
+    (tmp_path / "in.json").write_text(json.dumps({"action": "plan", "terrain_guids": ["0" * 36] * objects,
+                                                  "wind": {"speed": 5, "direction": 0}}), encoding="utf-8")
+    (tmp_path / "busy.py").write_text("import time\ntime.sleep(6)\n", encoding="utf-8")       # reads nothing, then ends
+    run = subprocess.Popen([HOST, "--wind", str(tmp_path / "in.json")], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE, env={**os.environ, "ALMOND_SOLVER_COMMAND": f'"{sys.executable}" "{tmp_path / "busy.py"}"'})
+    time.sleep(2)
+    out, err = run.communicate(b"stop\n", timeout=60)
+    took = re.search(rb"stop returned after (\d+) ms", err)
+    assert took and int(took[1]) < 1000, err
+    answers = [json.loads(x) for x in out.decode("utf-8").splitlines()]
+    assert run.returncode == 0 and len(answers) == 1 and answers[0]["status"] == "error"
+
+
 # --- what the engine tells the panel ---------------------------------------------------------------------
 
 def _ask(req: dict) -> dict:
@@ -260,3 +279,29 @@ def test_result_picture_and_drawing(tmp_path, monkeypatch):
     assert Path(folder["run_dir"]).is_dir() and done["run_id"] in folder["run_dir"]
     assert _ask({"action": "run_dir", "run_id": "../../x"})["status"] == "error"
     assert _ask({"action": "bake", "run_id": done["run_id"], "metric": "cells", "draw_path": str(tmp_path / "e.txt")})["status"] == "error"
+
+
+@needs_host
+def test_a_new_run_keeps_the_live_folders_of_running_ones(tmp_path, monkeypatch):
+    for name in ("TMP", "TEMP", "TMPDIR"):
+        monkeypatch.setenv(name, str(tmp_path))
+    root = tmp_path / "almond-wind" / "live"
+    for i in range(12):
+        for kind in ("running", "finished"):
+            (root / f"run-{kind}{i}").mkdir(parents=True)
+            (root / f"run-{kind}{i}" / "status.json").write_text(json.dumps({"done": kind == "finished"}))
+    made = _panel(tmp_path, "live_folder", {})
+    left = [d.name for d in root.iterdir()]
+    assert Path(made).name in left
+    assert sum(n.startswith("run-running") for n in left) == 12
+    assert sum(n.startswith("run-finished") for n in left) < 8
+
+
+def test_stop_works_while_the_buildings_are_read():
+    """That phase has no engine to stop yet: the workspace must drop the run, and a late reply must not start it."""
+    source = _read(ROOT / "RhinoAlmondBridge" / "WindWorkspace.cs")
+    stop = source[source.index('if (action == "stop")'):source.index('if (action == "hello")')]
+    assert stop.index("_preparing != null") < stop.index("No wind study is running.")
+    late = source[source.index("Task.Run(async"):source.index("if (run) Run(request, exported);")]
+    assert "!ReferenceEquals(_preparing, mine)" in late and "return;" in late
+    assert "if(p.kind==='frame'){setBusy(true,true);" in _read(UI / "wind.js")

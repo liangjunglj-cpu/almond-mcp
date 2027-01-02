@@ -23,6 +23,7 @@ namespace RhinoAlmondBridge
         private readonly Process _process;
         private readonly string _label;
         private readonly object _write = new object();
+        private Task _written = Task.CompletedTask;     // what has been sent so far
         private DateTime? _stopped;
 
         private WindEngine(Process process, string label) { _process = process; _label = label; }
@@ -69,10 +70,11 @@ namespace RhinoAlmondBridge
             try { process = Process.Start(info); }
             catch (Exception ex) { onDone(Error("Could not start the wind engine (" + command.Label + "): " + ex.Message)); return null; }
             var engine = new WindEngine(process, command.Label);
+            engine.Send(request);                              // before anybody can ask for a stop
             var thread = new Thread(() =>
             {
                 JObject last;
-                try { last = engine.Converse(request, onStep, firstLineMs, nextLineMs, stopMs); }
+                try { last = engine.Converse(onStep, firstLineMs, nextLineMs, stopMs); }
                 catch (Exception ex) { last = Error("The wind engine failed (" + command.Label + "): " + ex.GetBaseException().Message); }
                 finally { engine.End(); }
                 onDone(last);
@@ -86,14 +88,12 @@ namespace RhinoAlmondBridge
         {
             if (_stopped.HasValue) return;
             _stopped = DateTime.UtcNow;
-            try { Send(new JObject { ["step"] = "stop" }); } catch (Exception) { /* it has just ended by itself */ }
+            Send(new JObject { ["step"] = "stop" });
         }
 
-        private JObject Converse(JObject request, Action<JObject> onStep, int firstLineMs, int nextLineMs, int stopMs)
+        private JObject Converse(Action<JObject> onStep, int firstLineMs, int nextLineMs, int stopMs)
         {
             var stderr = _process.StandardError.ReadToEndAsync();
-            try { Send(request); }
-            catch (IOException) { /* the process exited early: its stderr says why */ }
             bool first = true;
             while (true)
             {
@@ -128,22 +128,34 @@ namespace RhinoAlmondBridge
             }
         }
 
+        // Written in order on a background thread, never by the caller: while uvx downloads the solver nobody reads, and
+        // a request with many objects fills the pipe. A Stop that waited for it would freeze Rhino until the download ends.
         private void Send(JObject message)
         {
             // bytes, not StandardInput.Write: .NET Framework would encode in the console code page
             byte[] payload = new UTF8Encoding(false).GetBytes(message.ToString(Newtonsoft.Json.Formatting.None) + "\n");
             lock (_write)
             {
-                _process.StandardInput.BaseStream.Write(payload, 0, payload.Length);
-                _process.StandardInput.BaseStream.Flush();
+                _written = _written.ContinueWith(_ => {
+                    try
+                    {
+                        _process.StandardInput.BaseStream.Write(payload, 0, payload.Length);
+                        _process.StandardInput.BaseStream.Flush();
+                    }
+                    catch (Exception) { /* the process has ended: its last line or its stderr says why */ }
+                }, TaskScheduler.Default);
             }
         }
 
         // Close stdin first: the engine ends itself on that (stop_on_eof), also when uvx runs it as a child process.
         private void End()
         {
-            try { lock (_write) _process.StandardInput.Close(); } catch (Exception) { }
-            try { if (!_process.WaitForExit(5000)) AlmondPlatform.Kill(_process); } catch (Exception) { }
+            // A process that has not even read its request is ended at once: closing a pipe that is being written waits too.
+            Task written;
+            lock (_write) written = _written;
+            bool read = written.Wait(500);
+            try { if (read) _process.StandardInput.Close(); } catch (Exception) { }
+            try { if (!read || !_process.WaitForExit(5000)) AlmondPlatform.Kill(_process); } catch (Exception) { }
             _process.Dispose();
         }
 

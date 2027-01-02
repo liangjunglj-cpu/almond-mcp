@@ -101,7 +101,7 @@ packages = ["almond_mcp"]
 
 [tool.hatch.build.targets.sdist]
 include = [
-    "/almond_mcp", "/tests", "/docs", "/capsules", "/DrawingRecipes",
+    "/almond_mcp", "/RhinoAlmondBridge/WindView.cs", "/tests", "/docs", "/capsules", "/DrawingRecipes",
     "/Draftingfiles", "/tools/build_drawing_pilot.py",
     "/GeneratedAssetfiles/manifest.json", "/GeneratedAssetfiles/catalogue.json",
     "/GeneratedAssetfiles/provenance.json", "/GeneratedAssetfiles/passport.schema.json",
@@ -127,7 +127,8 @@ exclude = [
     "DiagramAssetfiles/models",
     "Grasshopperfiles",
     "dist",
-    "RhinoAlmondBridge",
+    "RhinoAlmondBridge/bin",
+    "RhinoAlmondBridge/obj",
     "*.sqlite3",
 ]
 

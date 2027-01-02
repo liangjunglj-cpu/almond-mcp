@@ -98,7 +98,7 @@ function ground(n){text('wd-ground',n?`${n} object${n===1?'':'s'} marked as grou
 
 window.almondWindReceive=p=>{
   if(p.kind==='progress'){message(p.message,'busy');return;}
-  if(p.kind==='frame'){el('wd-bar').value=Number(p.progress)||0;message(progressText(p)+'. Watch it in the Rhino viewport.','busy');return;}
+  if(p.kind==='frame'){setBusy(true,true);el('wd-bar').value=Number(p.progress)||0;message(progressText(p)+'. Watch it in the Rhino viewport.','busy');return;}
   if(p.kind==='hello'){
     ground(p.ground);if(p.result)showResult(p.result);setBusy(!!p.busy,!!p.running);
     if(p.running)message('A wind study is running.','busy');return;

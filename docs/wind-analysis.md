@@ -114,7 +114,7 @@ parallel numba loop on the CPU. The two backends run the same algorithm and agre
 - **Convergence**: averaging starts after one flow-through. The run stops when the plane mean changes
   by less than 1 % twice in a row (checked every quarter flow-through), or at 4 flow-throughs, a time
   limit, or a stop.
-- **Live view**: the solver writes a frames folder under `%TEMP%\almond-wind\live\` (the 8 newest runs
+- **Live view**: the solver writes a frames folder under `%TEMP%\almond-wind\live\` (the 8 newest runs, and any still running
   are kept). The folder holds `grid.bin` (plane points), `frame.bin` (values and vectors), `status.json`
   and, for `blocks=` studies, `context.bin` (the massing, drawn light grey because it is not in the
   document). All are replaced atomically. Almondbridge's `WindView` display conduit polls the folder on a
@@ -174,7 +174,8 @@ A preview run of a three-block site (2.5 M cells, 2.45 m cells) converged in 34 
   the roof are the least reliable (in the AIJ comparison the misses sit in the wake and at the side
   corners).
 - **Resolution**: the presets favour speed. At preview resolution the 1.5 m plane often lies inside the
-  first cell above the ground, and the result says so. The AIJ guidelines ask for three or more cells
+  first cell above the ground, and the result says so. Its speed is then brought down from that cell's
+  centre with the log law, so open ground still reads as 1. The AIJ guidelines ask for three or more cells
   below pedestrian height. That needs cells of 0.5 m or less, which `fine` reaches only on small sites.
 - **Domain**: compact margins keep runs fast but can push blockage over 3 %, which is warned about. Use
   `margins="guideline"` for a final check.

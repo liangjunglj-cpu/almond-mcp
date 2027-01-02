@@ -71,8 +71,8 @@ def confidence(dom: D.Domain, run: R.WindRun, stats: dict) -> dict:
                         "flow around the buildings is squeezed by the domain and speeds come out high; use margins='guideline' "
                         "(a larger domain).")
     if below < 1.0:
-        warnings.append("The 1.5 m plane lies inside the first cell above the ground: its values come from the wall "
-                        "model's first cell. Use resolution='fine' or a smaller site for pedestrian detail.")
+        warnings.append("The 1.5 m plane lies inside the first cell above the ground: its values are "
+                        "brought down from that cell's centre with the log law. Use resolution='fine' or a smaller site for pedestrian detail.")
     if stats.get("state") not in ("converged",):
         warnings.append(f"The run ended without converging ({stats.get('state')}, {stats.get('flow_throughs')} "
                         "flow-throughs): treat the field as provisional.")

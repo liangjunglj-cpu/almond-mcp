@@ -201,7 +201,12 @@ class Program
                 if ((string)step["step"] == "frame" && ++frames == stopAfter) engine?.Stop();
             }, done => { dones++; lock (output) output.WriteLine(done.ToString(Formatting.None)); ended.Set(); });
             if (stopAfter == int.MaxValue)
-                new Thread(() => { string line; while ((line = Console.In.ReadLine()) != null) if (line.Trim() == "stop") engine?.Stop(); }) { IsBackground = true }.Start();
+                new Thread(() => { string line; while ((line = Console.In.ReadLine()) != null) if (line.Trim() == "stop")
+                {
+                    var took = System.Diagnostics.Stopwatch.StartNew();
+                    engine?.Stop();                                // Rhino's UI thread calls this: it must return at once
+                    Console.Error.WriteLine("stop returned after " + took.ElapsedMilliseconds + " ms");
+                } }) { IsBackground = true }.Start();
             ended.Wait();
             Thread.Sleep(100);
             Environment.ExitCode = dones == 1 ? 0 : 1;             // the workspace counts on exactly one answer
@@ -219,6 +224,7 @@ class Program
                     case "study": told = WindPanel.Study(input); break;
                     case "scope": told = WindPanel.Scope(input); break;
                     case "run_id": told = WindPanel.RunId(input); break;
+                    case "live_folder": told = WindPanel.NewLiveFolder(); break;
                     case "metric": told = WindPanel.Metric(input); break;
                     case "result": told = WindPanel.Result(input); break;
                     case "message": told = WindPanel.Message(input); break;

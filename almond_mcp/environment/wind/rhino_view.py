@@ -10,28 +10,46 @@ import json
 import re
 import shutil
 import tempfile
+import time
 from pathlib import Path
 from typing import Callable
 
 
 Sender = Callable[[bytes, float], str]
 _SLOT = "AlmondWindView.stop"
+KEEP_RUNS = 8
+ABANDONED_S = 24 * 3600         # WindPanel.NewLiveFolder follows the same two rules
 
 
 def live_root() -> Path:
     """Where live frames go: the user's temp folder, NOT Almond's data folder. An MCP server started by a
     packaged (MSIX) app such as Claude Desktop writes to %LOCALAPPDATA% through a private copy that Rhino
-    cannot see; the temp folder is shared. Keeps the 8 newest run folders."""
+    cannot see; the temp folder is shared. Keeps the 8 newest run folders, and every one whose study may still
+    be writing to it."""
     d = Path(tempfile.gettempdir()) / "almond-wind" / "live"
     d.mkdir(parents=True, exist_ok=True)
     try:
         runs = sorted((p for p in d.iterdir() if p.is_dir() and p.name.startswith("run-")),
                       key=lambda p: p.stat().st_mtime, reverse=True)
-        for old in runs[8:]:
-            shutil.rmtree(old, ignore_errors=True)
+        for old in runs[KEEP_RUNS:]:
+            if _finished(old):
+                shutil.rmtree(old, ignore_errors=True)
     except OSError:
         pass
     return d
+
+
+def _finished(folder: Path) -> bool:
+    """The study said so in status.json, or the folder has not changed for a day (it ended without saying so)."""
+    try:
+        if json.loads((folder / "status.json").read_text(encoding="utf-8")).get("done") is True:
+            return True
+    except (OSError, ValueError, AttributeError):
+        pass
+    try:
+        return time.time() - folder.stat().st_mtime > ABANDONED_S
+    except OSError:
+        return False
 
 
 def conduit_source() -> str:

@@ -12,9 +12,10 @@ in seconds, with no compiled dependency.
 from __future__ import annotations
 
 import os
-import threading
 
 import numpy as np
+
+from .kernel_lock import KERNEL_LOCK as _KERNEL_LOCK
 
 LEAF_SIZE = 4
 STACK_DEPTH = 64
@@ -22,9 +23,6 @@ T_MIN = 1e-6
 
 _kernels = None
 _kernel_error = ""
-# One parallel kernel at a time. numba's macOS wheels bring only its "workqueue" threads, which end the whole
-# process when two background studies call in at once; each call uses every core anyway.
-_KERNEL_LOCK = threading.Lock()
 if not os.environ.get("ALMOND_NO_NUMBA"):
     if "NUMBA_CACHE_DIR" not in os.environ:
         # numba caches next to the module by default; inside a uv/pip environment that path can pass

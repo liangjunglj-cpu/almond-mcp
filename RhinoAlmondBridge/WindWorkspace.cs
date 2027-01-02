@@ -23,6 +23,7 @@ namespace RhinoAlmondBridge
         private readonly List<Guid> _ground = new List<Guid>();
         private uint _groundDoc;
         private WindEngine _run;
+        private object _preparing;      // the run whose buildings are being read; replaced or emptied when it is stopped
         private JObject _last;
         private string _epw = "";
         private bool _busy, _disposed;
@@ -43,7 +44,12 @@ namespace RhinoAlmondBridge
             catch (Newtonsoft.Json.JsonException ex) { Send("error", "Bad request: " + ex.Message); return; }
             if (action == "stop")
             {
-                if (_run == null) Send("error", "No wind study is running.");
+                if (_preparing != null)
+                {
+                    _preparing = null; _busy = false;
+                    Send("notice", "Stopped. The wind study had not started yet, so there is no result.");
+                }
+                else if (_run == null) Send("error", "No wind study is running.");
                 else { _run.Stop(); Progress("Stopping: saving the average so far…"); }
                 return;
             }
@@ -83,7 +89,7 @@ namespace RhinoAlmondBridge
         // The page asks for this each time it loads: a run may be going on, or the last result be there to show.
         private void Hello()
         {
-            _send(new JObject { ["kind"] = "hello", ["running"] = _run != null, ["busy"] = _busy, ["ground"] = CurrentGround().Count, ["result"] = _last });
+            _send(new JObject { ["kind"] = "hello", ["running"] = _run != null || _preparing != null, ["busy"] = _busy, ["ground"] = CurrentGround().Count, ["result"] = _last });
             if (_busy) return;
             string epw = RememberedWeather();
             if (epw.Length > 0 && File.Exists(epw)) Eto.Forms.Application.Instance.AsyncInvoke(() => ReadWeather(epw));
@@ -165,6 +171,8 @@ namespace RhinoAlmondBridge
             }
             string exported = Temp(".json");
             _busy = true;
+            object mine = run ? new object() : null;
+            _preparing = mine;
             Progress("Reading the buildings…");
             Task.Run(async () => {
                 JObject reply;
@@ -175,6 +183,9 @@ namespace RhinoAlmondBridge
                 }
                 catch (Exception ex) { reply = new JObject { ["status"] = "error", ["message"] = ex.Message }; }
                 Eto.Forms.Application.Instance.AsyncInvoke(() => {
+                    // stopped meanwhile; another request may be using the workspace by now, so leave its state alone
+                    if (run && !ReferenceEquals(_preparing, mine)) { Delete(exported); return; }
+                    _preparing = null;
                     try
                     {
                         if (_disposed) { _busy = false; return; }

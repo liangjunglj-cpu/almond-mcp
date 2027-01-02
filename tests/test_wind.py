@@ -363,3 +363,85 @@ def test_context_massing_file(tmp_path):
     assert raw[:4] == b"AWC1" and int.from_bytes(raw[4:8], "little") == 12
     tri = np.frombuffer(raw[8:], "<f4").reshape(-1, 3, 3)
     assert tri.max() == 20000.0
+
+
+@pytest.mark.parametrize("dx", [0.7, 2.0, 5.0, 8.0])
+def test_open_ground_reads_as_open_ground_on_any_cell_size(dx):
+    """Cells over 3 m hold no centre below 1.5 m: the first one, read as it is, made open ground
+    20-50 % too windy; a straight line between two centres made it up to 5 % too calm."""
+    dom = D.build([box(-20, -20, 20, 20, 24)], D.Wind(5.0, 270.0, reference="site", terrain="III"), dx=dx, cells=400_000)
+    plane = R.pedestrian_plane(dom, 1.5)
+    z = (np.arange(dom.shape[0]) + 0.5) * dx
+    column = np.array([dom.inlet_speed(h) for h in z])                 # undisturbed wind in every cell
+    nz, ny, nx = dom.shape
+    k0, k1 = plane.idx0 // (ny * nx), plane.idx1 // (ny * nx)
+    t = plane.t.reshape(plane.valid.shape)
+    k0, k1 = k0.reshape(t.shape), k1.reshape(t.shape)
+    ratio = ((1 - t) * column[k0] + t * column[k1]) * plane.gain / plane.ref_speed
+    assert ratio[plane.valid] == pytest.approx(1.0, abs=0.002)
+
+
+def test_open_ground_far_from_the_building_stays_near_one(tmp_path, monkeypatch):
+    """The same through a whole run: beside the wake, a coarse study must not call open ground windy."""
+    from almond_mcp.environment import studies
+    from almond_mcp.environment.wind import study
+    monkeypatch.setenv(studies.RUNS_ENV, str(tmp_path / "runs"))
+    res = study.run_study([box(-15, -15, 15, 15, 20), box(-2, 148, 2, 152, 3)],
+                          D.Wind(5.0, 270.0, reference="site", terrain="III"), backend="numba", dx=5.0, max_flow_throughs=2.5)
+    _, arrays = studies.load_run(res["run_id"])
+    at = arrays["cells"].mean(axis=1)
+    open_ground = (at[:, 1] > 75) & (at[:, 1] < 125)
+    assert open_ground.sum() > 20
+    assert np.median(arrays["wind_ratio"][open_ground]) == pytest.approx(1.0, abs=0.1)
+    assert res["headline"]["area_ratio_over_1_2_pct"] < 40
+
+
+def _live_runs(root, count, done):
+    made = []
+    for i in range(count):
+        d = root / f"run-{'d' if done else 'r'}{i:07d}"
+        d.mkdir()
+        (d / "status.json").write_text(json.dumps({"state": "averaging", "done": done}))
+        made.append(d)
+    return made
+
+
+def test_a_new_live_study_keeps_the_folders_of_running_ones(tmp_path, monkeypatch):
+    monkeypatch.setattr(rhino_view.tempfile, "gettempdir", lambda: str(tmp_path))
+    root = rhino_view.live_root()
+    running = _live_runs(root, 12, False)
+    finished = _live_runs(root, 12, True)
+    starting = root / "run-starting"                                     # no status yet
+    starting.mkdir()
+    abandoned = _live_runs(tmp_path, 1, False)[0].rename(root / "run-crashed")
+    old = abandoned.stat().st_mtime - rhino_view.ABANDONED_S - 60
+    for d, when in [(abandoned, old)] + [(r, abandoned.stat().st_mtime - 30) for r in running]:
+        os.utime(d, (when, when))
+    rhino_view.live_root()
+    assert all(d.is_dir() for d in running) and starting.is_dir()
+    assert not abandoned.exists()
+    assert sum(d.is_dir() for d in finished) <= rhino_view.KEEP_RUNS
+
+
+def test_two_studies_at_once_on_workqueue_threads():
+    """What numba has on a Mac: two parallel kernels at the same time end the whole process."""
+    import subprocess
+    import sys
+    script = '''
+import threading, numpy as np
+from almond_mcp.environment.wind import backend_numba as B, domain as D, voxel
+from tests.test_wind import box
+doms = [D.build([box(-10, -10, 10, 10, 20)], D.Wind(5.0, d, reference="site"), cells=60_000) for d in (0.0, 90.0)]
+start, done = threading.Barrier(2), []
+def work(dom):
+    be = B.NumbaBackend(dom.setup); start.wait()
+    for _ in range(15):
+        be.step(10); be.sample(np.arange(500)); voxel.distance((dom.setup.flags & 1) > 0)
+    done.append(1)
+ts = [threading.Thread(target=work, args=(d,)) for d in doms]
+[t.start() for t in ts]; [t.join() for t in ts]
+print("finished", len(done))
+'''
+    run = subprocess.run([sys.executable, "-c", script], cwd=REPO, capture_output=True, text=True, timeout=300,
+                         env={**os.environ, "NUMBA_THREADING_LAYER": "workqueue", "PYTHONPATH": str(REPO)})
+    assert run.returncode == 0 and "finished 2" in run.stdout, run.stdout + run.stderr

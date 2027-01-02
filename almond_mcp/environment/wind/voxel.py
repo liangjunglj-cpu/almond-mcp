@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from ..kernel_lock import KERNEL_LOCK
+
 _NUDGE = (0.5 + 1.1e-5 * np.sqrt(2.0), 0.5 + 1.3e-5 * np.sqrt(3.0))
 _K = None
 
@@ -159,6 +161,7 @@ def distance(solid: np.ndarray, cap: float = 1e6) -> np.ndarray:
         moved = np.moveaxis(g, axis, -1)
         shp = moved.shape
         lines = np.ascontiguousarray(moved).reshape(-1, shp[-1])
-        edt_axis(lines, shp[-1], lines.shape[0])
+        with KERNEL_LOCK:
+            edt_axis(lines, shp[-1], lines.shape[0])
         g = np.moveaxis(lines.reshape(shp), -1, axis)
     return np.minimum(np.sqrt(g), cap).astype(np.float32)

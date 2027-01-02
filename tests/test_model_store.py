@@ -322,3 +322,13 @@ def test_wheel_ships_catalogue_and_previews_but_no_model_files():
         assert f"GeneratedAssetfiles/{kept}" in shipped, kept
     # the sdist (GitHub release only) still carries the models for the release upload
     assert "/GeneratedAssetfiles/models" in project["tool"]["hatch"]["build"]["targets"]["sdist"]["include"]
+
+
+def test_the_source_package_holds_all_that_the_wheel_is_built_from():
+    # the release builds the wheel from the sdist: a file the wheel forces in and the sdist leaves out stops it
+    targets = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["hatch"]["build"]["targets"]
+    shipped = [path.strip("/") for path in targets["sdist"]["include"]]
+    left_out = [path.strip("/") for path in targets["sdist"]["exclude"]]
+    under = lambda path, folders: any(path == s or path.startswith(s + "/") for s in folders)
+    missing = [path for path in targets["wheel"]["force-include"] if not under(path, shipped) or under(path, left_out)]
+    assert missing == []

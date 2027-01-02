@@ -89,11 +89,24 @@ namespace RhinoAlmondBridge
             Directory.CreateDirectory(root);
             foreach (var old in new DirectoryInfo(root).GetDirectories("run-*").OrderByDescending(d => d.LastWriteTimeUtc).Skip(KeepRuns - 1))
             {
+                if (!Finished(old)) continue;
                 try { old.Delete(true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
             }
             string dir = Path.Combine(root, "run-" + Guid.NewGuid().ToString("N").Substring(0, 8));
             Directory.CreateDirectory(dir);
             return dir;
+        }
+
+        // An AI app may be running studies of its own in the same place: a folder goes only when its study said that
+        // it is done, or has not touched it for a day. The same rule as rhino_view.live_root.
+        private static bool Finished(DirectoryInfo folder)
+        {
+            try
+            {
+                if ((bool?)JObject.Parse(File.ReadAllText(Path.Combine(folder.FullName, "status.json")))["done"] == true) return true;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is Newtonsoft.Json.JsonException || ex is ArgumentException || ex is FormatException) { }
+            return DateTime.UtcNow - folder.LastWriteTimeUtc > TimeSpan.FromDays(1);
         }
 
         private static string Choice(JObject input, string key, string[] allowed, string fallback, string what)

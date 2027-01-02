@@ -15,7 +15,7 @@ from typing import Callable
 
 import numpy as np
 
-from . import backend_cl, backend_numba, lattice as L
+from . import abl, backend_cl, backend_numba, lattice as L
 from .domain import Domain
 
 # cell budgets per resolution preset; the CPU fallback is about 30x slower, so it gets far fewer
@@ -63,6 +63,7 @@ class Plane:
     points: np.ndarray           # (rows, cols, 3) world metres
     height: float
     ref_speed: float             # undisturbed approach-flow speed at this height, m/s
+    gain: np.ndarray             # (rows, cols) log-law correction from the cell centres to this height
 
 
 def pedestrian_plane(dom: Domain, height: float = 1.5) -> Plane:
@@ -77,17 +78,22 @@ def pedestrian_plane(dom: Domain, height: float = 1.5) -> Plane:
     low = k0 < g                                        # below the first fluid cell centre: use that cell
     k0 = np.where(low, g.astype(np.int64), k0)
     t = np.where(low, 0.0, t)
+    # Cells cannot follow the log law near the ground: a first cell centre above this height reads too fast, a
+    # straight line between two centres too slow. Scaled so that the undisturbed wind reads as itself on any cell size.
+    centre = lambda k: abl.log_speed((k - g + 0.5) * dom.dx, dom.ustar, dom.z0)
+    gain = dom.inlet_speed(height) / ((1 - t) * centre(k0) + t * centre(k0 + 1))
     k0 = np.clip(k0, 0, nz - 1)
     k1 = np.clip(k0 + 1, 0, nz - 1)
     solid = dom.setup.flags & L.SOLID
     s0 = solid[k0, Y, X] > 0
     s1 = solid[k1, Y, X] > 0
+    gain = np.where(s1 & ~low, 1.0, gain)               # under a canopy the log law does not hold
     t = np.where(s1, 0.0, t)
     valid = ~s0
     flat = lambda k: (X + nx * (Y + ny * k)).astype(np.int64)
     # drawn over the real ground: over the rounded one it would dip into a slab or a slope
     pts = dom.to_world(X + 0.5, Y + 0.5, dom.surface[Y, X] + height / dom.dx)
-    return Plane(flat(k0), flat(k1), t.astype(np.float32), valid, pts, float(height), dom.inlet_speed(height))
+    return Plane(flat(k0), flat(k1), t.astype(np.float32), valid, pts, float(height), dom.inlet_speed(height), gain)
 
 
 def _world_vectors(dom: Domain, u: np.ndarray) -> np.ndarray:
@@ -120,7 +126,7 @@ class WindRun:
         m = self.plane.idx0.size
         t = self.plane.t.ravel()[:, None]
         u = (1 - t) * s[:m, :3] + t * s[m:, :3]
-        vec = _world_vectors(self.dom, u).reshape(self.plane.valid.shape + (3,))
+        vec = _world_vectors(self.dom, u).reshape(self.plane.valid.shape + (3,)) * self.plane.gain[..., None]
         speed = np.linalg.norm(vec, axis=-1)
         speed[~self.plane.valid] = np.nan
         vec[~self.plane.valid] = np.nan
@@ -139,7 +145,7 @@ class WindRun:
         m = self.plane.idx0.size
         t = self.plane.t.ravel()
         ms = ((1 - t) * s[:m, 3] + t * s[m:, 3]).reshape(self.plane.valid.shape)
-        rms = np.sqrt(np.maximum(ms, 0)) * self.dom.scale
+        rms = np.sqrt(np.maximum(ms, 0)) * self.dom.scale * self.plane.gain
         rms[~self.plane.valid] = np.nan
         out["speed_rms"] = rms
         out["samples"] = n
