@@ -41,7 +41,7 @@ test('weather cases as sentences', () => {
 });
 test('the site check names what the solver sees', () => {
   const plan = {buildings: 5, terrain: 0, building_height_m: 60, cell_m: 3.3, estimate_s: 24, gpu: true, device: 'RTX', notes: ['Cells are large.']};
-  assert.deepEqual(planFacts(plan).map(f => f[1]), ['5 objects', 'Flat, at the lowest point of the model', '60 m', '3.3 m', 'about 20 seconds', 'RTX (graphics card)']);
+  assert.deepEqual(planFacts(plan).map(f => f[1]), ['5 objects', 'Flat, at the lowest point of the model', '60 m above the lowest ground', '3.3 m', 'about 20 seconds', 'RTX (graphics card)']);
   assert.deepEqual(planWarnings(plan), ['Cells are large.']);
   assert.match(planWarnings({...plan, building_height_m: 60000})[0], /Check the model units/);
   assert.match(planWarnings({...plan, building_height_m: 1.2})[0], /only 1.2 m/);

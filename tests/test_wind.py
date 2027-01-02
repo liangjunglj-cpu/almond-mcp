@@ -153,6 +153,25 @@ def test_terrain_is_ground_not_building():
     assert (dom.setup.cwall[k] > 0).any()
 
 
+@pytest.mark.parametrize("thick", [1.0, 1.9, 2.6, 7.0])
+def test_result_is_drawn_above_the_real_ground(thick):
+    # thinner than a cell: the lattice rounds the slab away or up, the drawing must not follow
+    from almond_mcp.environment.wind import run as R
+    slab = box(-600, -600, 600, 600, thick, z=-thick, kind="terrain")
+    dom = D.build([box(-10, -10, 10, 10, 20), slab], D.Wind(5, 270, reference="site"), dx=4.0)
+    assert R.pedestrian_plane(dom, 1.5).points[..., 2] == pytest.approx(1.5, abs=1e-6)
+
+
+def test_result_follows_a_slope_and_ignores_a_bridge():
+    from almond_mcp.environment.wind import run as R
+    slope = D.Body(np.array([[-600, -600, 0], [600, -600, 60], [600, 600, 60], [-600, 600, 0]], float),
+                   np.array([[0, 1, 2], [0, 2, 3]]), kind="terrain")
+    bridge = box(-600, 40, 600, 60, 2, z=100, kind="terrain")
+    dom = D.build([box(-10, -10, 10, 10, 20, z=29), slope, bridge], D.Wind(5, 270, reference="site"), dx=4.0)
+    p = R.pedestrian_plane(dom, 1.5).points
+    assert np.abs(p[..., 2] - (30 + p[..., 0] * 0.05 + 1.5)).max() < 0.01
+
+
 # --- a study end to end (CPU) -------------------------------------------------------------------------------
 
 def test_single_building_study_on_cpu(tmp_path, monkeypatch):

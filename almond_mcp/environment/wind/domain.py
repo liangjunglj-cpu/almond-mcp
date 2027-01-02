@@ -82,6 +82,7 @@ class Domain:
     floor_z: float                              # world z of the lattice floor
     setup: L.Setup
     ground: np.ndarray                          # (ny, nx) ground height in cells above the floor
+    surface: np.ndarray                         # (ny, nx) the same, where the ground really is (not rounded to cells)
     buildings: np.ndarray                       # (nz, ny, nx) bool
     region: tuple[int, int, int, int]           # ix0, ix1, iy0, iy1 (inclusive) of the site
     z0: float
@@ -214,6 +215,9 @@ def build(bodies: list[Body], wind: Wind, cells: int = 4_000_000, dx: float | No
     # ground height per column: contiguous terrain cells from the floor
     run = np.cumprod(terrain, axis=0)
     ground = run.sum(axis=0).astype(np.int32)                         # (ny, nx), cells
+    # the real surface, to draw on: cells round it by up to half a cell. Further off is not ground (a bridge above).
+    top = voxel.top_surface(np.concatenate(terr_tris), ny, nx) if terr_tris else np.full((ny, nx), np.nan)
+    surface = np.where(np.abs(top - ground) <= 1.0, top, ground.astype(float))
 
     flags = np.zeros(shape, np.uint8)
     flags[buildings] = L.SOLID
@@ -244,5 +248,5 @@ def build(bodies: list[Body], wind: Wind, cells: int = 4_000_000, dx: float | No
             "terrain_bodies": sum(b.kind == "terrain" for b in bodies),
             "building_bodies": sum(b.kind == "building" for b in bodies)}
     return Domain(dx=dx, shape=shape, flow=p["flow"], lateral=p["lateral"], origin=np.array(p["origin"]),
-                  floor_z=p["floor"], setup=setup, ground=ground, buildings=buildings,
+                  floor_z=p["floor"], setup=setup, ground=ground, surface=surface, buildings=buildings,
                   region=(ix0, ix1, iy0, iy1), z0=z0, ustar=ustar, scale=scale, height=p["height"], info=info)

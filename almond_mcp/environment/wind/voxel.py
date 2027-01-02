@@ -140,6 +140,15 @@ def solid_cells(triangles_cells: np.ndarray, shape: tuple[int, int, int]) -> np.
     return out.astype(bool)
 
 
+def top_surface(triangles_cells: np.ndarray, ny: int, nx: int) -> np.ndarray:
+    """(ny, nx) height in cell units of the highest surface over each column centre; nan where there is none."""
+    crossings, _, _ = _kernels()
+    top = np.full(ny * nx, -np.inf)
+    cols, zs = crossings(np.ascontiguousarray(triangles_cells, dtype=np.float64), nx, ny, _NUDGE[0], _NUDGE[1])
+    np.maximum.at(top, cols, zs)
+    return np.where(np.isfinite(top), top, np.nan).reshape(ny, nx)
+
+
 def distance(solid: np.ndarray, cap: float = 1e6) -> np.ndarray:
     """Euclidean distance (cells) from each cell centre to the nearest solid cell centre; inf if none."""
     _, _, edt_axis = _kernels()

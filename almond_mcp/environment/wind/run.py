@@ -85,7 +85,8 @@ def pedestrian_plane(dom: Domain, height: float = 1.5) -> Plane:
     t = np.where(s1, 0.0, t)
     valid = ~s0
     flat = lambda k: (X + nx * (Y + ny * k)).astype(np.int64)
-    pts = dom.to_world(X + 0.5, Y + 0.5, zs)
+    # drawn over the real ground: over the rounded one it would dip into a slab or a slope
+    pts = dom.to_world(X + 0.5, Y + 0.5, dom.surface[Y, X] + height / dom.dx)
     return Plane(flat(k0), flat(k1), t.astype(np.float32), valid, pts, float(height), dom.inlet_speed(height))
 
 

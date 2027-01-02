@@ -248,7 +248,7 @@ namespace RhinoAlmondBridge
                     if (drawn.Status != "success") { Send("error", "The result could not be drawn: " + drawn.Message); return; }
                     WindViewHost.Clear();            // the same plane drawn twice would flicker
                     doc.Views.Redraw();
-                    Send("notice", $"Added to the model on layer {(string)reply["layer"]}. Undo removes it.");
+                    Send("notice", $"Added to the model on layer {(string)reply["layer"]}. The colours show in a shaded view. Undo removes it.");
                 }, path);
         }
 

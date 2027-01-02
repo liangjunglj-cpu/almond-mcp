@@ -73,7 +73,7 @@ export function planFacts(p) {
   return [
     ['Buildings', plural(p?.buildings ?? 0, 'object')],
     ['Ground', p?.terrain ? plural(p.terrain, 'object') : 'Flat, at the lowest point of the model'],
-    ['Tallest', `${num(p?.building_height_m)} m`],
+    ['Highest point', `${num(p?.building_height_m)} m above the lowest ground`],
     ['Cell size', `${num(p?.cell_m, 2)} m`],
     ['Run time', duration(p?.estimate_s)],
     ['Runs on', p?.gpu ? `${p.device} (graphics card)` : 'Processor (no graphics card found)'],

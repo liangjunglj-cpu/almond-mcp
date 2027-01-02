@@ -72,6 +72,7 @@ el('wd-direction').addEventListener('change',()=>{el('wd-exact').value='';
 el('wd-exact').addEventListener('change',()=>{const v=number('wd-exact');
   if(v!==null)el('wd-direction').value=String(DIRECTIONS.indexOf(sector(v))*22.5);byHand();});
 el('wd-speed').addEventListener('input',byHand);
+for(const id of ['wd-scope','wd-resolution','wd-margins'])el(id).addEventListener('change',forgetPlan);
 el('wd-rose').addEventListener('click',e=>{
   const s=e.target.closest('[data-dir]');if(!s)return;
   el('wd-direction').value=s.dataset.dir;el('wd-direction').dispatchEvent(new Event('change'));
@@ -82,6 +83,8 @@ function showPlan(p){
   facts('wd-plan',planFacts(p));el('wd-plan').hidden=false;lines('wd-plan-notes',planWarnings(p));
   message('The site is ready. Run the study when the numbers look right.','ok');
 }
+// the checked numbers belong to the buildings and the ground they were checked with
+function forgetPlan(){el('wd-plan').hidden=true;lines('wd-plan-notes',[]);}
 function shown(r){return r?.display==='speed'?'speed':'ratio';}
 function showResult(p){
   result=p;
@@ -104,7 +107,7 @@ window.almondWindReceive=p=>{
   try{
     if(p.kind==='error')message(p.message,'error');
     else if(p.kind==='notice')message(p.message,'ok');
-    else if(p.kind==='ground'){ground(p.count);message(p.message,'ok');}
+    else if(p.kind==='ground'){ground(p.count);forgetPlan();message(p.message,'ok');}
     else if(p.kind==='weather')showWeather(p);
     else if(p.kind==='plan')showPlan(p);
     else if(p.kind==='result'){showResult(p);message(headline(p),p.performance?.state==='converged'?'ok':'warn');el('wd-result').scrollIntoView({block:'start'});}
