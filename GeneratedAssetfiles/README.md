@@ -39,9 +39,9 @@ each user downloads), these files ship with the repository.
 ## Using the library
 
 ```text
-list_generated_assets(category="site_furniture")
+search_generated_assets(category="site_furniture")        # no query: lists them
 search_generated_assets(query="tree", max_height_mm=8000)
-get_generated_asset(asset_id="gen-street-lamp-1")
+get_generated_asset_passport(asset_id="gen-street-lamp-1")
 place_generated_asset(asset_id="gen-street-lamp-1", x_mm=0, y_mm=0)
 ```
 
@@ -116,7 +116,7 @@ attribution. Suggested rooms are category/label heuristics, not audited facts.
 
 ```text
 recommend_generated_assets(query="bench", width_mm=2400, depth_mm=1600)
-get_generated_asset_passport(asset_id="gen-park-bench-1")
+get_generated_asset_passport(asset_id="gen-park-bench-1", include_sources=true)
 evaluate_generated_asset_fit(asset_id="gen-park-bench-1", width_mm=2400, depth_mm=1600)
 ```
 

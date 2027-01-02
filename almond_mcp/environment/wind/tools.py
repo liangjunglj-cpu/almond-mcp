@@ -5,8 +5,12 @@ import math
 import threading
 import time
 import uuid
+from typing import Annotated, Literal
 
 import numpy as np
+from pydantic import Field
+
+from almond_mcp.tool_params import EpwPath, NorthDeg, RunLabel, one_of
 
 STOPS: dict[str, threading.Event] = {}
 
@@ -41,12 +45,18 @@ def register(mcp, send) -> dict:
     from . import domain as D, rhino_view, study, weather as WX
 
     @mcp.tool(annotations=ET.READ_ONLY)
-    def wind_rose(epw_path: str, months: list[int] | None = None, hours: list[int] | None = None,
-                  mode: str = "prevailing") -> dict:
-        """(BETA) The weather file's wind rose (16 sectors: hours, frequency, mean and 95th-percentile speed at
-        10 m) and the wind case a study would use: mode 'prevailing' (most frequent direction at its mean
-        speed), 'strong' (direction with the highest 95th-percentile speed, at that speed) or 'annual_mean'.
-        months (1-12) and hours [start, end) narrow the period, e.g. summer afternoons."""
+    def wind_rose(
+        epw_path: EpwPath,
+        months: Annotated[list[int] | None, Field(description="Months to count (1-12); default: the whole year.")] = None,
+        hours: Annotated[list[int] | None, Field(description=(
+            "[start, end): hours of the day to count, e.g. [12, 18]; default: all."))] = None,
+        mode: Annotated[Literal["prevailing", "strong", "annual_mean"], Field(description=(
+            "Wind case to return. prevailing: most frequent direction at its mean speed; strong: direction with the highest "
+            "95th-percentile speed, at that speed; annual_mean: most frequent direction at the overall mean speed."))]
+            = "prevailing",
+    ) -> dict:
+        """(BETA) Wind rose of a weather file and the wind case a study would use. Needs no Rhino. Returns 16 sectors
+        with hours, frequency, mean and 95th-percentile speed at 10 m, and the case for analyze_wind."""
         try:
             w = ET._weather(epw_path)
             filt = {"months": months, "hours": tuple(hours) if hours else None}
@@ -56,30 +66,48 @@ def register(mcp, send) -> dict:
             return ET._err(f"{type(exc).__name__}: {exc}")
 
     @mcp.tool(annotations=ET.WRITES)
-    def analyze_wind(geometry_guids: list[str] | None = None, terrain_guids: list[str] | None = None,
-                     blocks: list[dict] | None = None, epw_path: str = "", wind_mode: str = "prevailing",
-                     speed: float | None = None, direction: float | None = None, reference: str = "station",
-                     reference_height: float = 10.0, terrain: str = "III", north_deg: float | None = None,
-                     resolution: str = "preview", margins: str = "compact", pedestrian_height: float = 1.5,
-                     display: str = "ratio", live: bool = True, label: str = "", background: bool = True,
-                     max_flow_throughs: float = 4.0) -> dict:
-        """(BETA) Wind around buildings: a 3D airflow simulation (lattice Boltzmann on the GPU through OpenCL,
-        CPU fallback) of one wind direction and speed over the site, drawn live in every Rhino viewport as a
-        coloured plane at pedestrian height (1.5 m above the ground) with wind arrows, refreshing as it runs.
-
-        Geometry: geometry_guids (buildings and terrain; empty = every visible object), or blocks=[{x, y, width,
-        depth, height, rotation_deg}] in metres to study massing without Rhino. Terrain: terrain_guids, else
-        objects whose layer or name says terrain / ground / topo. Wind: speed (m/s) + direction (degrees from
-        north the wind comes FROM), or epw_path + wind_mode (prevailing | strong | annual_mean). reference:
-        'station' = a weather-file / met-mast speed at reference_height in open terrain, transferred to the
-        site roughness; 'site' = the speed at the site itself. terrain: site roughness, EN 1991-1-4 category
-        0, I, II, III (suburb, default), IV (city centre) or z0 in metres.
-        resolution: preview (seconds on a laptop GPU) | standard | fine; margins: compact | guideline.
-        display: ratio (speed / open-ground speed at the same height; >1 windier, <1 sheltered) | speed (m/s).
-        background=True returns a job_id at once (the live view updates meanwhile); poll get_environment_run,
-        stop early with stop_wind. The result's confidence block states the limits: one steady wind case,
-        modelled turbulence, cell size; indicative, not a certified wind study. Bake the finished run with
-        show_environment_result(run_id, metric='wind_ratio')."""
+    def analyze_wind(
+        geometry_guids: Annotated[list[str] | None, Field(description=(
+            "Buildings and terrain (GUIDs), unless blocks; default: all visible."))] = None,
+        terrain_guids: Annotated[list[str] | None, Field(description=(
+            "Objects that are ground (GUIDs); default: those whose layer or name says terrain, ground or topo."))] = None,
+        blocks: Annotated[list[dict] | None, Field(description=(
+            "Massing to study instead of Rhino geometry, m: [{x, y, width, depth, height, rotation_deg, z}]; x, y is the "
+            "centre, the last two may be left out."))] = None,
+        epw_path: Annotated[str, Field(description=(
+            "Weather file (.epw) to take the wind from when speed or direction is left out."))] = "",
+        wind_mode: Annotated[str, one_of("With epw_path: the wind case, as in wind_rose.",
+                                         "prevailing", "strong", "annual_mean")] = "prevailing",
+        speed: Annotated[float | None, Field(description="Wind speed, m/s, 0.5 to 60.")] = None,
+        direction: Annotated[float | None, Field(description="Where the wind comes from, degrees clockwise from north.")] = None,
+        reference: Annotated[Literal["station", "site"], Field(description=(
+            "Where speed was measured. station: a weather station in open country, carried over to the site's terrain; "
+            "site: at the site itself."))] = "station",
+        reference_height: Annotated[float, Field(ge=2, le=200, description="Height at which speed was measured, m.")] = 10.0,
+        terrain: Annotated[str, Field(description=(
+            "Surroundings, EN 1991-1-4 category: 0 sea, I lakes, II open country, III suburb, IV city centre; or a "
+            "roughness length z0 in m."))] = "III",
+        north_deg: NorthDeg = None,
+        resolution: Annotated[Literal["preview", "standard", "fine"], Field(description=(
+            "Cell size: finer is slower. preview takes seconds on a laptop graphics card."))] = "preview",
+        margins: Annotated[Literal["compact", "guideline"], Field(description=(
+            "Space around the site. guideline: as large as the AIJ guidelines ask, for a final check."))] = "compact",
+        pedestrian_height: Annotated[float, Field(description="Height above the ground of the result, m.")] = 1.5,
+        display: Annotated[Literal["ratio", "speed"], Field(description=(
+            "What the live view shows. ratio: speed over open-ground speed (above 1 windier, below 1 sheltered); "
+            "speed: m/s."))] = "ratio",
+        live: Annotated[bool, Field(description="Draw the flow in the Rhino viewports while it runs.")] = True,
+        label: RunLabel = "",
+        background: Annotated[bool, Field(description=(
+            "Return a job_id at once, to poll with get_environment_run; false: wait for the result."))] = True,
+        max_flow_throughs: Annotated[float, Field(description=(
+            "Longest run, in passes of the wind through the domain; it ends earlier once settled."))] = 4.0,
+    ) -> dict:
+        """(BETA) Wind around buildings for one direction and speed, simulated in 3D and drawn live in the Rhino viewports.
+        Give speed and direction, or epw_path. Runs on the graphics card, else much slower on the processor. Use it to see
+        where wind speeds up or is sheltered at pedestrian height. Stop early with stop_wind; draw the finished run into the
+        document with show_environment_result(run_id, metric='wind_ratio'). Indicative: one steady wind, modelled
+        turbulence; read the result's confidence block. Not a wind-comfort assessment or a certified wind study."""
         try:
             if resolution not in ("preview", "standard", "fine"):
                 return ET._err("resolution must be preview, standard or fine")
@@ -188,9 +216,11 @@ def register(mcp, send) -> dict:
             return ET._bridge_errors(exc)
 
     @mcp.tool(annotations=ET.WRITES)
-    def stop_wind(job_id: str = "") -> dict:
-        """(BETA) Stop a running wind study (job_id from analyze_wind; empty = all). It finishes with the mean so
-        far and saves the run (marked as not converged)."""
+    def stop_wind(
+        job_id: Annotated[str, Field(description="From analyze_wind; default: every running wind study.")] = "",
+    ) -> dict:
+        """(BETA) Stop a running wind study and keep its result so far. The run is saved with the mean up to then, marked as
+        not converged."""
         ids = [job_id] if job_id else list(STOPS)
         hit = [j for j in ids if j in STOPS]
         for j in hit:
@@ -200,8 +230,8 @@ def register(mcp, send) -> dict:
 
     @mcp.tool(annotations=ET.WRITES)
     def clear_wind_view() -> dict:
-        """(BETA) Remove the live wind view from the Rhino viewports (it never touches the document; baked
-        results stay)."""
+        """(BETA) Remove the live wind view from the Rhino viewports. The document is not changed, and results drawn into it
+        stay."""
         try:
             return rhino_view.show(send, None)
         except ET.INPUT_ERRORS as exc:

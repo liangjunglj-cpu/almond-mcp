@@ -229,6 +229,7 @@ def test_rooms_thermal_coupled_and_open(tropical):
     by = {r["room"]: r for r in res["rooms"]}
     assert by["Living"]["method"] == "5R1C" and by["Loggia"]["method"] == "5R1C + openings"
     assert by["Pavilion"]["method"] == "semi_outdoor"
+    assert thermal.BENCHMARK_LIMIT in res["assumptions"]
     # neighbours exchange heat, and the exchange balances
     ie = res["engine"]["interzone"]
     assert ie["links"] == 2 and abs(ie["net_interzone_kwh"]) < 0.01 * max(ie["gross_interzone_kwh"], 1.0)
@@ -375,6 +376,9 @@ def test_tools_constructions_and_rooms(server, monkeypatch, tropical_epw):
     assert r["status"] == "success" and r["envelope_check"]["pack"] == "uk_adl_2021"
     tag = _call(server.define_room, name="Hall", guids=["0b6e3f1e-1111-2222-3333-444455556666"], use="circulation")
     assert tag["status"] == "success" and "BeginUndoRecord" in bridge.payloads[-1][0]["script"]
+    closed = _call(server.define_room, name="Hall", guids=["0b6e3f1e-1111-2222-3333-444455556666"], enclosure="closed")
+    assert closed["status"] == "success" and '"room_enclosure", "closed"' in bridge.payloads[-1][0]["script"]
+    assert all("ambiguous" in r["enclosure"]["envelope"] for r in listed["rooms"])
     bad = _call(server.define_room, name="Hall", guids=["0b6e3f1e-1111-2222-3333-444455556666"], use="ballroom")
     assert bad["status"] == "error"
     asg = _call(server.assign_construction, guids=["0b6e3f1e-1111-2222-3333-444455556666"], construction="ew_clt")
@@ -575,3 +579,18 @@ def test_tag_script_checks_everything_first():
     s = rhino.tag_script({"0b6e3f1e-1111-2222-3333-444455556666": {"room": "Living"}}, unique_room="Living")
     assert "nothing was tagged" in s and 'uniqueRoom = "Living"' in s
     assert s.index("already exists") < s.index("BeginUndoRecord")
+
+
+def test_rooms_daylight_is_drawn_at_the_size_of_a_millimetre_document(monkeypatch, tmp_path):
+    from almond_mcp import environment_tools
+    data = _model()
+    for o in data["objects"]:
+        for key in ("vertices", "boundary"):
+            if o.get(key):
+                o[key] = [1000 * x for x in o[key]]
+    data.update(units_to_m=0.001, units="Millimeters")
+    res = studies.run_rooms_daylight(data, None, "daylight_factor", "draft", spacing=1.0)
+    scales = []
+    monkeypatch.setattr(environment_tools.rhino, "draw_file", lambda cells, colors, scale, *a: scales.append(scale) or "")
+    environment_tools._draw(lambda *a, **k: '{"status": "success", "guids": []}', res["run_id"])
+    assert scales == [0.001]

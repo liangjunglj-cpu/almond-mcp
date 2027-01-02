@@ -1,5 +1,6 @@
 """Load cases and EN 1990 combinations: exact superposition, factors, envelopes, tools."""
 import json
+import math
 
 import numpy as np
 import pytest
@@ -73,6 +74,19 @@ def test_6_10ab_envelope_picks_the_governing_expression():
     govern = {f.elements[i].tag[0]: n for i, (_, n, _) in enumerate(env)}
     assert govern == {"g": "ULS 6.10a", "q": "ULS 6.10b"}           # no columns: no sway variants
     assert stab["sway_imperfection"]["phi"] == 0
+
+
+def test_reported_alpha_cr_is_the_lowest_of_all_combinations():
+    """A cantilever column under permanent load buckles first in 6.10a (1.35 G), the combination solved first."""
+    f = fs.Frame()
+    a, b = f.add_node((0, 0, 0)), f.add_node((0, 0, 3.0))
+    f.add_element(a, b, SEC, STEEL, tag=["c"])
+    f.fix(a)
+    f.load(b, fz=-5.0, case="G")
+    _, _, _, stab = ns._solve_design(f, "en1990", "6.10ab")
+    euler = math.pi ** 2 * STEEL.E * SEC.Iy / (4 * 3.0 ** 2) / 5.0
+    assert stab["min_alpha_cr"] == stab["alpha_cr"]["ULS 6.10a"] < stab["alpha_cr"]["ULS 6.10b"]
+    assert stab["min_alpha_cr"] == pytest.approx(euler / 1.35, rel=1e-3)
 
 
 def test_mezzanine_floor_loads_reported_with_combinations():

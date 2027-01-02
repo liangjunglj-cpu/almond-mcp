@@ -263,14 +263,13 @@ def test_stability_runs_and_the_arch_goes_unstable_when_overloaded():
     assert bad["status"] == "fail" and "Instability" in bad["verdict"]
 
 
-def test_rhino_study_names_the_nearest_validate_call():
+def test_rhino_study_leaves_the_loads_to_the_drawing():
     entry, params, model, report = sr.reference_model(lib, "canopy", {"n": 2})
     study = sr.study_settings(entry)
     rs = sr.rhino_study(entry, report, study)
     args = rs["validate_structure"]
     assert args["structure_type"] == "canopy" and args["fixed_supports"] is True
-    assert args["load_kn"] == pytest.approx(report["loads"]["total_vertical_kn"]["Q"], abs=0.1)
-    assert any("permanent" in n for n in rs["notes"])
+    assert args["load_kn"] == 0 and any("almond:load" in n for n in rs["notes"])
 
 
 # ── Rhino placement script ───────────────────────────────────────────────────
@@ -332,14 +331,15 @@ def test_place_tool_sends_the_script_and_maps_guids(server, monkeypatch):
     assert r["member_guids"] == guids[:13] and r["support_guids"] == guids[13:]
     (payload, _), = mock.payloads
     assert payload["type"] == "execute" and 'almond:support' in payload["script"] and "500.0 * mm" in payload["script"]
-    assert r["rhino"]["validate_structure"]["load_kn"] == pytest.approx(216.0)
+    assert r["rhino"]["validate_structure"]["load_kn"] == 0 and "almond:load" in payload["script"]
+    assert r["loads_drawn"]["total_vertical_kn"]["Q"] == pytest.approx(216.0)
     assert _call(server.place_structural_reference, reference_id="nope")["status"] == "error"
     assert len(mock.payloads) == 1
-    planar = _call(server.place_structural_reference, reference_id="portal")
+    planar = _call(server.place_structural_reference, reference_id="portal", lateral_restraints=False)
     assert planar["supports"] == 2 and any("lateral" in n for n in planar["rhino"]["notes"])
     (_, _), (payload2, _) = mock.payloads
     assert "const int Supports = 2;" in payload2["script"]
-    laterals = _call(server.place_structural_reference, reference_id="portal", lateral_restraints=True)
+    _call(server.place_structural_reference, reference_id="portal")
     assert "const int Supports = 5;" in mock.payloads[-1][0]["script"]
 
 
@@ -364,3 +364,35 @@ def test_resources_and_annotations(server):
             data = json.loads(model[0].text)
             assert len(data["members"]) == 2 and data["loads"][0]["force_kn"][2] == pytest.approx(-0.8)
     asyncio.run(check())
+
+
+def test_every_reference_and_choice_works_through_mcp(server):
+    """Called as a client calls it: a NumPy value in the answer fails there, not in a direct call."""
+    from fastmcp import Client
+    calls = [(entry["id"], {}) for entry in lib.entries]
+    calls += [(entry["id"], {p["name"]: choice}) for entry in lib.entries for p in entry["parameters"]
+              for choice in p.get("choices", ()) if choice != p["default"]]
+
+    async def check():
+        async with Client(server.mcp) as client:
+            for reference_id, parameters in calls:
+                reply = await client.call_tool("analyze_structural_reference",
+                                               {"reference_id": reference_id, "parameters": parameters})
+                result = json.loads(reply.content[0].text)
+                assert result["status"] in ("pass", "fail"), (reference_id, parameters, result)
+                assert all(c.get("ok") for c in result["reference"]["checks"]), (reference_id, parameters)
+    asyncio.run(check())
+
+
+def test_the_arch_note_says_where_it_buckles():
+    note = next(t for t in lib.entry("arch")["teaching"] if "alpha_cr" in t)
+    assert "5.8" in note and "29 kN/m" in note
+    alpha = {w: sr.analyze(lib, "arch", {"w": w}) for w in (5.0, 28.0, 30.0)}
+    assert alpha[5.0]["results"]["stability"]["min_alpha_cr"] == pytest.approx(5.8, abs=0.1)
+    assert alpha[28.0]["status"] == "pass" and alpha[30.0]["status"] == "fail"
+
+
+@pytest.mark.parametrize("parameters", [{}, {"ends": "fixed"}, {"rise": 3.0}, {"rise": 3.0, "ends": "fixed"}])
+def test_the_arch_check_includes_the_shortening_of_the_rib(parameters):
+    thrust, moment = sr.analyze(lib, "arch", parameters)["reference"]["checks"][1:]
+    assert thrust["rel_error"] < 1e-9 and moment["rel_error"] < 1e-9 and moment["expected"] > 0

@@ -31,10 +31,7 @@ namespace RhinoAlmondBridge
             Rhino.UI.Panels.RegisterPanel(this, typeof(AlmondResultsPanel), "Almond Results", Icon("results.ico"));
 
             _server = new BridgeServer(port: 5000);
-            _server.Start();
-
-            RhinoApp.WriteLine("RhinoAlmondBridge: TCP listener started on port 5000.");
-            RhinoApp.WriteLine("RhinoAlmondBridge: Ready to receive C# scripts from MCP server.");
+            _server.Start();   // says in the command history whether it got the port
 
             return LoadReturnCode.Success;
         }

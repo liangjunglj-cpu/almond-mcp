@@ -124,7 +124,9 @@ if(native){el('wd-native-note').hidden=true;message('Set the wind, then run. You
 else message('Open AlmondWind in Rhino to use this workspace with your model.','info');
 setBusy(false);
 // What Rhino knows already (weather file, a running study, the last result). Asked when the page is first opened, as
-// reading the weather starts the solver; by then Rhino takes requests from the page.
-let greeted=false;
-function greet(){if(native&&!greeted&&location.hash==='#wind'){greeted=true;setTimeout(()=>request('hello'),600);}}
-window.addEventListener('hashchange',greet);window.addEventListener('load',greet);
+// reading the weather starts the solver, and only once Rhino takes requests: it ignores those of a page that is still
+// loading. The pause keeps clear of the Environment workspace's request on the same signal: a new one replaces it.
+let rhinoReady=false,greeted=false;
+function greet(){if(native&&rhinoReady&&!greeted&&location.hash==='#wind'){greeted=true;setTimeout(()=>request('hello'),600);}}
+window.addEventListener('almond-rhino-ready',()=>{rhinoReady=true;greet();});
+window.addEventListener('hashchange',greet);

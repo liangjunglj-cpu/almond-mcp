@@ -199,9 +199,13 @@ def alpha_cr(frame, combo) -> float:
         n = int(round(math.sqrt(A.size)))
         mats.append(A.reshape(n, n))
     K0, K1 = mats
-    mu = np.linalg.eigvals(np.linalg.solve(K0, -(K1 - K0) / 1e-3))
-    mu = mu.real[(np.abs(mu.imag) <= 1e-6 * np.abs(mu).max()) & (mu.real > 0)]
-    return 1.0 / mu.max() if mu.size else math.inf
+    KG = (K1 - K0) / 1e-3
+    for M in (K0, KG):                                         # both are symmetric, so use the symmetric solver
+        assert np.abs(M - M.T).max() <= 1e-6 * np.abs(M).max()
+    Li = np.linalg.inv(np.linalg.cholesky((K0 + K0.T) / 2))
+    S = -Li @ ((KG + KG.T) / 2) @ Li.T
+    mu = np.linalg.eigvalsh((S + S.T) / 2)[-1]
+    return 1.0 / mu if mu > 0 else math.inf
 
 
 def almond_linear(frame, combo, extra=None) -> dict:

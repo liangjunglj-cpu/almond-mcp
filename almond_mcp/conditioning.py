@@ -33,6 +33,7 @@ import math
 import os
 import shutil
 import subprocess
+import sys
 import time
 from typing import Callable, Iterable, Sequence
 
@@ -223,6 +224,8 @@ public class Script {
       DrawGrid = false, DrawGridAxes = false, TransparentBackground = false };
     var zlog = new System.Text.StringBuilder();
     string outDir = @"__OUT__";
+    // Rhino makes the folders itself: ones only the MCP server created may be invisible here (MSIX redirect)
+    foreach (var pass in new[] { "rgb", "edge", "depth" }) Directory.CreateDirectory(Path.Combine(outDir, pass));
     foreach (var rec in "__DATA__".Split(';')) {
       var v = rec.Split(',');
       int f = int.Parse(v[0]);
@@ -305,7 +308,9 @@ def find_ffmpeg() -> str | None:
     on_path = shutil.which("ffmpeg")
     if on_path:
         return on_path
-    for cand in (os.path.join(os.path.expanduser("~"), "WanGP", "ffmpeg_bins", "ffmpeg.exe"),):
+    # An MCP client started from the macOS Dock passes launchd's minimal PATH, which omits Homebrew's bin folders.
+    for cand in (os.path.join(os.path.expanduser("~"), "WanGP", "ffmpeg_bins", "ffmpeg.exe"),
+                 *(("/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg") if sys.platform == "darwin" else ())):
         if os.path.isfile(cand):
             return cand
     return None

@@ -177,4 +177,4 @@ def run_thermal_cases(weather, base: dict, cases: list[dict], make_zones, out_di
             "balance_case": bc, "files": files,
             "notes": ["CSV temperatures in degC; balance columns in W (hourly CSVs) or kWh/m2 (day CSVs), + = heat into the room.",
                       "Energy balance terms add up to zero every hour; 'thermal_mass' is heat released (+) or stored (-) "
-                      "by the structure.", ext["method"]]}
+                      "by the structure.", ext["method"], thermal.BENCHMARK_LIMIT]}

@@ -20,8 +20,10 @@ Uncovered boundary is an opening. The share of open area on the sides and top pi
                              underside and ground plus short-wave sun on the body (the SolarCal method,
                              Arens et al. 2015, with a cylindrical body for the projected area); SET*
 
-and every result says which one was used and warns when a room is not enclosed. When nothing is modelled
-around a closed room volume, its own faces are taken as the envelope (the classic zone workflow).
+and every result says which one was used and warns when a room is not enclosed. A closed room volume is its
+own envelope (the classic zone workflow) unless the elements around it model its faces - a roof with walls on
+two or more sides, or walls on nearly all sides (``_envelope``); fins, overhangs and screens only shade it.
+Readings that could go either way are reported as ambiguous; ``almond:room_enclosure`` settles them.
 
 Construction of each boundary face comes from the element that covers it (its ``almond:construction``),
 else from the room's construction set. Thermal mass comes from the constructions' areal heat capacity
@@ -43,6 +45,8 @@ TOLERANCE = 0.35            # m: an element this close to a room boundary enclos
 CELL = 0.5                  # m: enclosure sampling
 ENCLOSED_MAX = 0.05
 SEMI_OPEN_MAX = 0.30
+SELF_ENCLOSED_OPAQUE_MAX = 0.01   # opaque cover of a closed volume's sides and top below which nothing bounds it
+FACE_MODELLED = 0.5               # an element covers this share of a room face: the face is modelled
 KAPPA_DEFAULT = 50_000.0    # J/m2K for opaque surfaces without a construction (a medium-weight finish)
 SETPOINT_RANGE = (5.0, 40.0)    # degC accepted for room set-points
 MAX_ROOM_HEIGHT_M = 100.0       # a taller 'room' is a unit mistake (heights are metres)
@@ -85,6 +89,7 @@ class Room:
     construction_set: str = ""
     setpoints: dict = field(default_factory=dict)
     closed_input: bool = True
+    enclosure: str = ""                  # almond:room_enclosure: "" (decide from the model) | closed | open
 
     @property
     def floor_z(self) -> float:
@@ -241,7 +246,28 @@ def rooms_from_export(data: dict, problems: list[str] | None = None) -> list[Roo
     return rooms
 
 
+ENCLOSURE_TAGS = {"": "", "auto": "", "closed": "closed", "enclosed": "closed", "open": "open"}
+
+
+def parse_enclosure(value, where: str = "") -> str:
+    """almond:room_enclosure: empty or auto (decide from the model), closed (the room's own faces are its
+    envelope, whatever is modelled around it) or open (only the modelled elements bound it)."""
+    key = str(value or "").strip().lower()
+    if key not in ENCLOSURE_TAGS:
+        raise ValueError(f"{where}almond:room_enclosure '{value}' must be closed, open or auto")
+    return ENCLOSURE_TAGS[key]
+
+
 def _room(name: str, objs: list[dict], scale: float) -> Room:
+    room = _room_geometry(name, objs, scale)
+    tags = {parse_enclosure(o.get("room_enclosure")) for o in objs} - {""}
+    if len(tags) > 1:
+        raise ValueError("its objects disagree on almond:room_enclosure (closed and open)")
+    room.enclosure = tags.pop() if tags else ""
+    return room
+
+
+def _room_geometry(name: str, objs: list[dict], scale: float) -> Room:
     metas = [o for o in objs if o.get("room_use") or o.get("room_set")]
     meta = metas[0] if metas else objs[0]
     use = str(meta.get("room_use") or "living").lower()
@@ -324,12 +350,39 @@ class Enclosure:
     warning: str = ""
     tri_glazing: np.ndarray | None = None    # (k,) bool: covered by a glazing element
     tri_ground_only: np.ndarray | None = None   # (k,) bool: floor on the ground with no element modelled
+    envelope_basis: str = ""                 # what bounds the room: its own faces or the modelled elements
+    envelope_ambiguous: bool = False         # the model allows both readings (see envelope_note)
+    envelope_note: str = ""
+    modelled_share: dict = field(default_factory=dict)   # {"top", "sides"}: share of area on faces elements model
 
     def to_json(self) -> dict:
         return {"state": self.state, "open_fraction": round(self.open_fraction, 3), "open_area_m2": round(self.open_area_m2, 2),
                 "boundary_area_m2": round(self.boundary_area_m2, 2), "self_enclosed": self.self_enclosed,
+                "envelope": {"basis": self.envelope_basis, "ambiguous": self.envelope_ambiguous, "note": self.envelope_note,
+                             "modelled_share": self.modelled_share},
                 "openings": self.openings, "internal_openings": self.internal_openings, "warning": self.warning,
-                "thresholds": {"enclosed_below": ENCLOSED_MAX, "open_from": SEMI_OPEN_MAX, "tolerance_m": TOLERANCE}}
+                "thresholds": {"enclosed_below": ENCLOSED_MAX, "open_from": SEMI_OPEN_MAX, "tolerance_m": TOLERANCE,
+                               "self_enclosed_below_opaque": SELF_ENCLOSED_OPAQUE_MAX, "face_modelled_from": FACE_MODELLED}}
+
+
+def _modelled_faces(n: np.ndarray, cen: np.ndarray, area: np.ndarray, mask: np.ndarray, cover: np.ndarray,
+                    opaque: np.ndarray) -> tuple[float, int]:
+    """Share of the area in ``mask``, and number of plane faces, that elements model: a face (sub-triangles
+    in one plane) is modelled when elements cover at least half of it and opaque ones a quarter. A screen or
+    fins in front of part of a facade do not model it; a wall, a roof or a slab does."""
+    idx = np.flatnonzero(mask)
+    if not len(idx):
+        return 0.0, 0
+    nn = n[idx]
+    key = np.column_stack([np.round(nn * 20), np.round(np.einsum("ij,ij->i", nn, cen[idx]) / 0.1)]).astype(np.int64)
+    _, face = np.unique(key, axis=0, return_inverse=True)
+    face = face.reshape(-1)
+    a = area[idx]
+    fa = np.bincount(face, a)
+    fc = np.bincount(face, a * cover[idx])
+    fo = np.bincount(face, a * opaque[idx])
+    modelled = (fc >= FACE_MODELLED * fa) & (fo >= 0.5 * FACE_MODELLED * fa) & (fa >= 0.5)
+    return float(fa[modelled].sum() / fa.sum()), int(modelled.sum())
 
 
 def enclosure(room: Room, scene, exclude_objects: set[int] | None = None, ground_z: float | None = None,
@@ -356,15 +409,19 @@ def enclosure(room: Room, scene, exclude_objects: set[int] | None = None, ground
     hit_obj = np.full(len(cen), -1)
     opaque_hit = np.zeros(len(cen), bool)
     glazing_hit = np.zeros(len(cen), bool)
+    opaque_cov = np.zeros(len(cen), bool)
+    opaque_obj = np.full(len(cen), -1)
     if len(t):
         bvh = BVH(v[t[:, 0]], v[t[:, 1]], v[t[:, 2]])
         # three probes per sub-triangle (centroid and two points towards its corners), both directions
         probes = [cen, 0.6 * cen + 0.4 * a, 0.6 * cen + 0.4 * b]
         votes = np.zeros(len(cen), int)
         glass_votes = np.zeros(len(cen), int)
+        opaque_votes = np.zeros(len(cen), int)
         for p in probes:
             got = np.zeros(len(cen), bool)
             glass = np.zeros(len(cen), bool)
+            opq = np.zeros(len(cen), bool)
             for sgn in (1.0, -1.0):
                 o = p - sgn * n * tolerance
                 tt, tri = bvh.intersect(o, sgn * n)
@@ -372,13 +429,20 @@ def enclosure(room: Room, scene, exclude_objects: set[int] | None = None, ground
                 newly = h & ~got
                 hit_obj[newly & (hit_obj < 0)] = scene.tri_object[keep[tri[newly & (hit_obj < 0)]]]
                 kinds = np.array([scene.materials[int(m)].kind for m in scene.tri_material[keep[tri[h]]]]) if h.any() else np.array([])
-                opaque_hit[np.flatnonzero(h)[kinds != "glazing"]] = True
-                glass[np.flatnonzero(h)[kinds == "glazing"]] = True
+                hi = np.flatnonzero(h)
+                ho = hi[kinds != "glazing"]
+                opaque_hit[ho] = True
+                opaque_obj[ho] = scene.tri_object[keep[tri[ho]]]
+                opq[ho] = True
+                glass[hi[kinds == "glazing"]] = True
                 got |= h
             votes += got
             glass_votes += glass
+            opaque_votes += opq
         covered = votes >= 2
         glazing_hit = glass_votes >= 2          # mostly over the glass, as for the cover itself
+        opaque_cov = opaque_votes >= 2
+    element_cov = covered.copy()
     shared = np.zeros(len(cen), bool)
     for other in neighbours or []:
         if other is room:
@@ -397,12 +461,11 @@ def enclosure(room: Room, scene, exclude_objects: set[int] | None = None, ground
     sides_top = ~down
     total_st = float(area[sides_top].sum())
     open_mask = ~covered
-    self_enclosed = False
-    if room.closed_input and float(area[opaque_hit & sides_top & ~shared].sum()) < 0.01 * total_st:
-        # no walls or roof modelled around a closed room volume (at most its windows and neighbouring
-        # rooms): its own faces are the envelope (classic zones)
+    self_enclosed, basis, ambiguous, env_note, shares = _envelope(
+        room, n, cen, area, sides_top, element_cov & ~shared, opaque_cov & ~shared, opaque_hit & ~shared, opaque_obj, scene)
+    if self_enclosed:
+        # its own faces are the envelope (classic zones); what is modelled around it only shades it
         open_mask[:] = False
-        self_enclosed = True
     # an opening into the rest of the building (a double-height void, a stair, a gallery edge) is not open
     # to outside: the space beyond it is enclosed when rays from there hit the building in every direction
     internal = np.zeros(len(cen), bool)
@@ -429,6 +492,8 @@ def enclosure(room: Room, scene, exclude_objects: set[int] | None = None, ground
         # a window's construction belongs to the window surface, not to the wall face it sits in
         cons[i] = "" if cid and asm.get(cid)["kind"] == "window" else cid
         elem[i] = str(info.get("name") or info.get("layer") or "")
+    if self_enclosed and room.enclosure != "closed":
+        cons[:] = ""            # shading devices next to a zone are not its walls: the room's set applies
     # the face behind a window belongs to the wall it sits in: take the construction of the opaque faces in
     # the same plane (by area), so the set default does not stand in for a wall that is modelled
     glazed = np.flatnonzero(glazing_hit & (cons == ""))
@@ -475,10 +540,61 @@ def enclosure(room: Room, scene, exclude_objects: set[int] | None = None, ground
                 + ", ".join(f"{k} {v:.0f} m2" for k, v in sorted(inner.items(), key=lambda kv: -kv[1]))
                 + "). Those openings are treated as adiabatic, with no air exchange; for open-plan spaces define one room.")
         warning = (warning + " " + note).strip()
+    if env_note:
+        warning = (warning + " " + env_note).strip()
     return Enclosure(state, frac, open_area, float(area.sum()), self_enclosed, tris, open_mask, cons, elem,
                      sorted(ops, key=lambda g: -g["area_m2"]), internal,
                      [{"orientation": k, "area_m2": round(v, 2)} for k, v in sorted(inner.items(), key=lambda kv: -kv[1])], warning,
-                     tri_glazing=glazing_hit, tri_ground_only=ground_only)
+                     tri_glazing=glazing_hit, tri_ground_only=ground_only, envelope_basis=basis,
+                     envelope_ambiguous=ambiguous, envelope_note=env_note, modelled_share=shares)
+
+
+def _envelope(room: Room, n, cen, area, sides_top, cover, opaque_cov, opaque_hit, opaque_obj, scene
+              ) -> tuple[bool, str, bool, str, dict]:
+    """Whether a room is bounded by its own faces (a zone drawn as a closed volume) or by the elements
+    modelled around it, and whether the model leaves that open to doubt.
+
+    Returns (self_enclosed, basis, ambiguous, note, shares). Only closed room volumes (and boundary prisms) can
+    be their own envelope. Elements count as the envelope when they model the faces: a roof and walls on at
+    least two sides, or walls on (nearly) all sides. A roof alone reads as an open pavilion and walls on some
+    sides without a roof as screens: both are assessed that way and reported as ambiguous. Scattered cover
+    (fins, an overhang, a screen in front of one facade) is shading: the volume stays the envelope."""
+    tag = room.enclosure
+    if not room.closed_input and tag != "closed":
+        return False, "modelled elements (surfaces around an open plan)", False, "", {}
+    top = sides_top & (n[:, 2] > 0.7)
+    side = sides_top & ~top
+    f_top, _ = _modelled_faces(n, cen, area, top, cover, opaque_cov)
+    f_side, n_side = _modelled_faces(n, cen, area, side, cover, opaque_cov)
+    shares = {"top": round(f_top, 2), "sides": round(f_side, 2), "side_faces": n_side}
+    if tag == "closed":
+        return True, "room faces (almond:room_enclosure=closed)", False, "", shares
+    if tag == "open":
+        return False, "modelled elements (almond:room_enclosure=open)", False, "", shares
+    total = float(area[sides_top].sum())
+    opaque_area = float(area[opaque_hit & sides_top].sum())
+    if opaque_area < SELF_ENCLOSED_OPAQUE_MAX * total:
+        return True, "room faces (nothing modelled around it)", False, "", shares
+    roof = f_top >= 0.5
+    if (roof and n_side >= 2) or f_side >= 0.75:
+        return False, "modelled elements", False, "", shares
+    ids = sorted({int(i) for i in opaque_obj[opaque_hit & sides_top] if i >= 0})
+    names = ", ".join(dict.fromkeys(str(scene.objects[i].get("name") or scene.objects[i].get("layer") or i)
+                                    for i in ids[:6])) + (" ..." if len(ids) > 6 else "")
+    settle = "tag the room volume almond:room_enclosure=closed or =open (define_room enclosure) to settle it."
+    if roof:
+        note = (f"Room {room.name}: envelope ambiguous - only a roof or slab is modelled over its volume ({names}), so it "
+                "is assessed as an open room (a pavilion); if it is a closed room under a slab or canopy, model its walls or "
+                + settle)
+        return False, "modelled elements (roof only)", True, note, shares
+    if n_side >= 2:
+        note = (f"Room {room.name}: envelope ambiguous - elements on {n_side} of its sides but no roof ({names}); taken as "
+                "screens or shading in front of a closed room whose own faces are its envelope. If they are its walls and it "
+                "is open to the sky, " + settle)
+        return True, "room faces (elements around it taken as shading)", True, note, shares
+    note = (f"Room {room.name}: {names} within {TOLERANCE:g} m of its volume cover {100 * opaque_area / total:.0f} % of its "
+            "sides and top but do not form walls or a roof: treated as shading, its own faces are the envelope.")
+    return True, "room faces (elements around it taken as shading)", False, note, shares
 
 
 # ── openings airflow ─────────────────────────────────────────────────────────

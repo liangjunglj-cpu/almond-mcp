@@ -34,7 +34,7 @@ namespace RhinoAlmondBridge
         public AlmondLibraryPanel()
         {
             _analysis = new AnalysisWorkspace(reply => {
-                if (_ready && _view != null) _view.ExecuteScript("window.almondAnalysisReceive && window.almondAnalysisReceive(" +
+                if (_ready && _view != null) _view.RunScript("window.almondAnalysisReceive && window.almondAnalysisReceive(" +
                     JsonConvert.SerializeObject(reply,new JsonSerializerSettings{StringEscapeHandling=StringEscapeHandling.EscapeHtml}) + ");");
             });
             // Replies are posted, never sent inline: several environment requests answer from inside DocumentLoading,
@@ -42,18 +42,18 @@ namespace RhinoAlmondBridge
             _environment = new EnvironmentWorkspace(reply => {
                 string script = "window.almondEnvironmentReceive && window.almondEnvironmentReceive(" +
                     JsonConvert.SerializeObject(reply,new JsonSerializerSettings{StringEscapeHandling=StringEscapeHandling.EscapeHtml}) + ");";
-                Eto.Forms.Application.Instance.AsyncInvoke(() => { if (_ready && _view != null && !_disposed) _view.ExecuteScript(script); });
+                Eto.Forms.Application.Instance.AsyncInvoke(() => { if (_ready && _view != null && !_disposed) _view.RunScript(script); });
             });
             // Posted for the same reason; progress lines also arrive while a job pumps Rhino's message loop.
             _manufacture = new ManufactureWorkspace(reply => {
                 string script = "window.almondManufactureReceive && window.almondManufactureReceive(" +
                     JsonConvert.SerializeObject(reply,new JsonSerializerSettings{StringEscapeHandling=StringEscapeHandling.EscapeHtml}) + ");";
-                Eto.Forms.Application.Instance.AsyncInvoke(() => { if (_ready && _view != null && !_disposed) _view.ExecuteScript(script); });
+                Eto.Forms.Application.Instance.AsyncInvoke(() => { if (_ready && _view != null && !_disposed) _view.RunScript(script); });
             });
             _wind = new WindWorkspace(reply => {
                 string script = "window.almondWindReceive && window.almondWindReceive(" +
                     JsonConvert.SerializeObject(reply,new JsonSerializerSettings{StringEscapeHandling=StringEscapeHandling.EscapeHtml}) + ");";
-                Eto.Forms.Application.Instance.AsyncInvoke(() => { if (_ready && _view != null && !_disposed) _view.ExecuteScript(script); });
+                Eto.Forms.Application.Instance.AsyncInvoke(() => { if (_ready && _view != null && !_disposed) _view.RunScript(script); });
             });
             MinimumSize = new Size(280, 240);
             Content = _body;
@@ -124,7 +124,7 @@ namespace RhinoAlmondBridge
                 id = mode?.Id.ToString() ?? "", viewport = viewport?.Id.ToString() ?? ""
             }, new JsonSerializerSettings { StringEscapeHandling = StringEscapeHandling.EscapeHtml });
             if (payload == _lastDisplay) return;
-            _view.ExecuteScript("window.almondDisplayReceive && window.almondDisplayReceive(" + payload + ");");
+            _view.RunScript("window.almondDisplayReceive && window.almondDisplayReceive(" + payload + ");");
             _lastDisplay = payload;
         }
 
@@ -135,7 +135,7 @@ namespace RhinoAlmondBridge
                 if (_disposed || !_ready || _view == null) return;
                 var palette = Palette();
                 if (palette == _lastPalette) return;
-                _view.ExecuteScript("window.almondThemeReceive && window.almondThemeReceive(" + palette + ");");
+                _view.RunScript("window.almondThemeReceive && window.almondThemeReceive(" + palette + ");");
                 _lastPalette = palette;
             });
         }
@@ -146,10 +146,16 @@ namespace RhinoAlmondBridge
             {
                 _archive = new Uri(AlmondLibraryCommand.ArchiveUrl);
                 _ready = false;
-                var view = new WebView(); // Rhino 8 supplies its Edge WebView2 handler.
+                var view = new WebView(); // Edge WebView2 on Windows, WKWebView on macOS.
                 view.DocumentLoaded += (s, e) => {
                     _ready = e.Uri != null && e.Uri.Scheme == _archive.Scheme && e.Uri.Authority == _archive.Authority && e.Uri.AbsolutePath == "/";
-                    if (_ready) { _lastPalette = null; _lastDisplay = null; AppearanceChanged(s, EventArgs.Empty); SendDisplayMode(); }
+                    if (_ready) {
+                        _lastPalette = null; _lastDisplay = null; AppearanceChanged(s, EventArgs.Empty); SendDisplayMode();
+                        // requests are taken from here on: a page that asks Rhino for something as it opens waits for this
+                        Application.Instance.AsyncInvoke(() => {
+                            if (_ready && _view != null && !_disposed) _view.RunScript("window.dispatchEvent(new Event('almond-rhino-ready'));");
+                        });
+                    }
                 };
                 view.DocumentLoading += (s, e) =>
                 {
@@ -230,7 +236,7 @@ namespace RhinoAlmondBridge
         {
             if (page!="home" && page!="library" && page!="karamba" && page!="environment" && page!="manufacture" && page!="wind") return;
             _page=page;
-            if(_ready) _view.ExecuteScript("location.hash="+JsonConvert.SerializeObject(page)+";");
+            if(_ready) _view.RunScript("location.hash="+JsonConvert.SerializeObject(page)+";");
             else if(_view!=null) _view.Url=PanelUrl();
         }
 

@@ -65,6 +65,11 @@ function render() {
   assets.sort((a,b) => $('sort').value === 'az' ? a.name.localeCompare(b.name) : $('sort').value === 'za' ? b.name.localeCompare(a.name) : order(a) - order(b) || a.name.localeCompare(b.name));
   $('result-count').textContent = `${String(assets.length).padStart(2,'0')} OF ${data.counts.assets} OBJECTS${filter === 'saved' ? ' / SAVED IN THIS BROWSER' : ''}`;
   $('empty').hidden = assets.length > 0;
+  // An empty Saved list is not a search that found nothing: say how objects get there.
+  const nothingSaved = filter === 'saved' && !terms.length && $('category').value === 'all' && ![...saved].some(id => data.assets.some(a => a.id === id));
+  $('empty-title').textContent = nothingSaved ? 'Nothing saved yet.' : 'No objects found.';
+  $('empty-hint').textContent = nothingSaved ? 'Press + on an object, or Save to your collection in its record, to keep it here.' : 'Try a broader search or another category.';
+  $('reset-filters').textContent = nothingSaved ? 'Show all objects ↗' : 'Reset filters ↗';
   $('grid').innerHTML = assets.map(a => `<article class="card">
     <button class="card-save" data-save="${esc(a.id)}" aria-label="${saved.has(a.id) ? 'Unsave' : 'Save'} ${esc(a.name)}" aria-pressed="${saved.has(a.id)}">${saved.has(a.id) ? '−' : '+'}</button>
     <button class="card-open" data-open="${esc(a.id)}" aria-label="Explore ${esc(a.name)}">

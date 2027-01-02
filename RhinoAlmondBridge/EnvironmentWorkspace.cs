@@ -23,7 +23,7 @@ namespace RhinoAlmondBridge
     internal sealed class EnvironmentWorkspace
     {
         private static readonly Regex Id = new Regex("^[a-z0-9_]{1,64}$");
-        private static readonly string[] RoomKeys = { "room", "room_use", "room_set", "room_heat_c", "room_cool_c", "room_height" };
+        private static readonly string[] RoomKeys = { "room", "room_use", "room_set", "room_heat_c", "room_cool_c", "room_height", "room_enclosure" };
         private static readonly Regex RunId = new Regex("^[a-z]{2,16}-[0-9]{8}-[0-9]{6}-[0-9a-f]{6}$");
         private static readonly HashSet<string> Studies = new HashSet<string> { "thermal", "daylight", "view_out", "sunlight", "shadows" };
         private readonly Action<JObject> _send;
@@ -47,6 +47,7 @@ namespace RhinoAlmondBridge
                 try
                 {
                     _pending = doc => Execute(doc, action, input);
+                    PanelWebView.FocusRhino();
                     RhinoApp.RunScript("_AlmondEnvironmentAction", false);
                     if (_pending != null) { _pending = null; Busy = false; Send("error", "Rhino was busy. Try again."); }
                 }
@@ -72,9 +73,25 @@ namespace RhinoAlmondBridge
                         PlaceTutorial(part); return true;
                     }
                 case "site":
-                    _epw = (string)input["epw_path"] ?? _epw;
-                    if (!File.Exists(_epw)) { Send("error", "Choose an EnergyPlus weather file (.epw) first."); return true; }
-                    Engine(new JObject { ["action"] = "site", ["epw_path"] = _epw }, "site"); return true;
+                    {
+                        // restore: the page asks for the file chosen last time each time it loads
+                        bool restore = input["restore"]?.Type == JTokenType.Boolean && (bool)input["restore"];
+                        string asked = (string)input["epw_path"] ?? "";
+                        if (restore && asked.Length == 0) asked = RememberedWeather();
+                        if (restore && asked.Length == 0) { _send(new JObject { ["kind"] = "epw_none" }); return true; }
+                        _epw = asked;
+                        if (!File.Exists(_epw))
+                        {
+                            // say a remembered file is gone rather than fail, and forget it
+                            if (restore) { _send(new JObject { ["kind"] = "epw_missing", ["epw_path"] = _epw }); RememberWeather(""); }
+                            else Send("error", "Choose an EnergyPlus weather file (.epw) first.");
+                            _epw = "";
+                            return true;
+                        }
+                        RememberWeather(_epw);
+                        if (restore) _send(new JObject { ["kind"] = "epw", ["epw_path"] = _epw });
+                        Engine(new JObject { ["action"] = "site", ["epw_path"] = _epw }, "site"); return true;
+                    }
                 case "climate":
                     if (!File.Exists(_epw)) { Send("error", "Choose an EnergyPlus weather file (.epw) first."); return true; }
                     Engine(new JObject { ["action"] = "climate", ["epw_path"] = _epw }, "climate"); return true;
@@ -103,7 +120,7 @@ namespace RhinoAlmondBridge
                     Engine(new JObject { ["action"] = "run_dir", ["run_id"] = input["run_id"] }, "notice", reply => {
                         string dir = (string)reply["run_dir"] ?? "";
                         if (!Directory.Exists(dir)) { Send("error", "The run folder is gone."); return; }
-                        System.Diagnostics.Process.Start("explorer.exe", "\"" + dir + "\"");
+                        AlmondPlatform.OpenFolder(dir);
                         Send("notice", "Opened " + dir);
                     }); return true;
             }
@@ -151,12 +168,27 @@ namespace RhinoAlmondBridge
             });
         }
 
+        // The weather file is kept in the plug-in's settings (saved with Rhino's settings), not in the page: the
+        // page's storage belongs to the panel's address, whose port changes every time Rhino starts.
+        private const string WeatherKey = "EnvironmentWeatherFile";
+        private static string RememberedWeather()
+        {
+            try { return RhinoAlmondBridgePlugin.Instance?.Settings.GetString(WeatherKey, "") ?? ""; }
+            catch (Exception) { return ""; }
+        }
+        private static void RememberWeather(string path)
+        {
+            try { RhinoAlmondBridgePlugin.Instance?.Settings.SetString(WeatherKey, path ?? ""); }
+            catch (Exception) { }
+        }
+
         private void BrowseEpw()
         {
             var dialog = new Eto.Forms.OpenFileDialog { Title = "EnergyPlus weather file" };
             dialog.Filters.Add(new Eto.Forms.FileFilter("EnergyPlus weather (*.epw)", ".epw"));
             if (dialog.ShowDialog(Rhino.UI.RhinoEtoApp.MainWindow) != Eto.Forms.DialogResult.Ok) { Send("notice", "No weather file chosen."); return; }
             _epw = dialog.FileName;
+            RememberWeather(_epw);
             _send(new JObject { ["kind"] = "epw", ["epw_path"] = _epw });
             Engine(new JObject { ["action"] = "site", ["epw_path"] = _epw }, "site");
         }
@@ -314,7 +346,7 @@ namespace RhinoAlmondBridge
 
         private static string Temp(string ext)
         {
-            string dir = Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData), "Almond", "environment", "panel");
+            string dir = Path.Combine(AlmondPlatform.UserDataDir, "environment", "panel");
             Directory.CreateDirectory(dir);
             return Path.Combine(dir, Guid.NewGuid().ToString("N") + ext);
         }

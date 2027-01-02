@@ -204,6 +204,7 @@ def test_compare_thermal_cases_tool_without_rhino(server, temperate, monkeypatch
               base={"shoebox": BOX, "settings": {"heating_setpoint": 20}},
               cases=[{"id": "ID0"}, {"id": "ID1", "settings": {"free_running": True}}])
     assert r["status"] == "success" and [c["id"] for c in r["cases"]] == ["ID0", "ID1"]
+    assert any("BESTEST" in n for n in r["notes"])
     bad = _call(server.compare_thermal_cases, epw_path=temperate.source_path, base={"shoebox": BOX},
                 cases=[{"id": "X", "setting": {}}])
     assert bad["status"] == "error"

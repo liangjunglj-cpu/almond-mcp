@@ -266,6 +266,17 @@ def compare(req: dict) -> dict:
     return out
 
 
+def area_mean(rows: list[dict], key: str) -> float | None:
+    """A per-room daylight figure over all rooms, weighted by the area each was measured on (its sensor grid,
+    else its floor): a large room counts for more than a small one, as in the building's own figure."""
+    pairs = [(float(r[key]), float(r.get("grid_area_m2") or r.get("floor_area_m2") or 0.0)) for r in rows
+             if r.get(key) is not None]
+    area = sum(a for _, a in pairs)
+    if not pairs:
+        return None
+    return sum(v * a for v, a in pairs) / area if area > 0 else float(np.mean([v for v, _ in pairs]))
+
+
 def run(req: dict) -> dict:
     data = req["export"]
     study = req.get("study", "thermal")
@@ -278,7 +289,8 @@ def run(req: dict) -> dict:
         key, unit, title = ("sda_pct", "%", "sDA300/50%") if any("sda_pct" in r for r in res["rooms"]) else ("average_df_pct", "%", "Daylight factor")
         values = {r["room"]: r.get(key) for r in res["rooms"]}
         vrange = (0.0, 100.0) if key == "sda_pct" else (0.0, max(5.0, max([v for v in values.values() if v is not None] or [5.0])))
-        tiles = [(f"{np.mean([v for v in values.values() if v is not None]):.0f} %", "mean " + title, "")] if values else []
+        mean = area_mean(res["rooms"], key)
+        tiles = [(f"{mean:.0f} %" if key == "sda_pct" else f"{mean:.1f} %", "mean " + title, "")] if mean is not None else []
         _, arrays = studies.load_run(res["run_id"])
         draw = _draw_metric(arrays, "da" if "da" in arrays else "df", units)
         extra = {}
@@ -411,7 +423,12 @@ def main(stdin=None, stdout=None) -> int:
             from pathlib import Path
             Path(req["draw_path"]).write_text(reply.pop("draw"), encoding="utf-8")
             reply["draw_script"] = rhino.draw_script(req["draw_path"], "Panel " + reply.get("label", "study"), reply["result"]["run_id"])
-    except (ValueError, KeyError, OSError) as exc:
+    except ValueError as exc:
+        # The engine's ValueErrors are written for people; the panel shows them as they are, without the
+        # Python class name in front.
+        text = str(exc).strip() or "The study could not run with these inputs."
+        reply = {"status": "error", "message": text[0].upper() + text[1:] + ("" if text.endswith((".", "?", ")")) else ".")}
+    except (KeyError, OSError) as exc:
         reply = {"status": "error", "message": f"{type(exc).__name__}: {exc}"}
     except Exception as exc:  # noqa: BLE001 - the panel must always get a readable reply
         reply = {"status": "error", "message": f"{type(exc).__name__}: {exc}", "trace": traceback.format_exc()[-2000:]}

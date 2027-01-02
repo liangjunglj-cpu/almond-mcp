@@ -76,6 +76,8 @@ async def main():
         tools = await client.list_tools()
         assert "validate_structure" in {t.name for t in tools}
         assert not any("ikea" in t.name.lower() for t in tools)
+        # an old name (old_tools.py): not listed, still callable
+        assert "search_asset_repository" not in {t.name for t in tools}
         result = await client.call_tool("search_asset_repository", {"query":"office chair", "drawing_ready":True})
         payload = result.structured_content
         assert payload["total"] == 1, payload

@@ -72,7 +72,7 @@ Loads used: roofs carry a point load share of 1.5 kN/m² (`load_kn`); towers car
 | case | nodes / elements | linear max rel. error | α_cr Almond | α_cr OpenSees | diff | P-Delta (amp. / disp. error) |
 |---|---|---|---|---|---|---|
 | diagrid_vault | 181 / 324 | 4.4e-13 | 85.43 (x4) | 85.82 (x8) | −0.45 % | first order |
-| shell_roof | 188 / 764 | 2.4e-13 | 0.2237 (x4), 0.2249 (x2) | 0.2698 (x4), 0.2698 (x2) | **−17 %** | unstable (α_cr < 1) |
+| shell_roof | 188 / 764 | 2.4e-13 | 0.2237 (x4), 0.2249 (x2) | 0.2698 (x4), 0.2698 (x2) | −17 %, an OpenSees mesh error (below) | unstable (α_cr < 1) |
 | tower_lines | 154 / 224 | 9.5e-5 \* | 6.372 (x4) | 6.382 (x8) | −0.16 % | 1.109 / 6.9e-4 |
 | version_tower | 160 / 248 | 6.7e-6 \* | 1.558 (x4) | 1.560 (x8) | −0.16 % | 1.655 / 5.1e-3 (10 iterations) |
 
@@ -80,20 +80,38 @@ Loads used: roofs carry a point load share of 1.5 kN/m² (`load_kn`); towers car
 so the error is the reference's own; models without floor loads agree to 1e-13. Equilibrium error is
 below 1e-9 kN in every case.
 
-**Open: shell_roof α_cr differs by 17 % after both solvers have converged.**
-- **Values:** Almond gives 0.2249 at 2 elements per member and 0.2237 at 4. OpenSees gives 0.26980 at 2 and
-  0.26982 at 4.
-- **Ruled out:**
-  - mesh;
-  - the Wagner torsion term (switching it off leaves Almond at 0.2249);
-  - auto-pinned rotation DOFs (none in this model).
-- **What is known:** the model is the same `fs.Frame` for both. One element per member gives 8.24, so the
-  critical mode is member buckling, most likely in the CHS 88.9x5 X-braces. The typology benchmarks never
-  had slender braces inside a strongly bent, corner-supported grid (max displacement 404 mm at ULS).
-- **Next:** compare the two mode shapes. Check one isolated brace against Euler with its end restraint.
-  Add a third reference (MYSTRAN, or OpenSees with `Corotational` and a load-controlled path to the limit
-  point). Almond is the lower (conservative) value here; until this is resolved, treat agreement to 1 % as
-  shown only for the typologies.
+**Resolved: shell_roof α_cr (2026-12-17).** This section used to say that both solvers had converged, 17 %
+apart. They had not: OpenSees' 0.2698 at 2 and at 4 elements per member is a false plateau.
+
+- **Cause:** the critical mode is one CHS 88.9x5 X-brace buckling between almost rigid joints. OpenSees'
+  `PDelta` transformation has only the string term N/L, no in-member P-δ. For a fixed-ended member that gives
+  48 EI/L² with 2 elements and again exactly 48 EI/L² with 4; the exact load is 4π² EI/L² = 39.48 EI/L². Two
+  equal results in a row looked like convergence. It moves again from 8 elements on.
+- **One fixed-ended CHS 88.9x5, 4.4 m, against Euler:**
+
+  | elements | 2 | 4 | 8 | 16 | 32 |
+  |---|---|---|---|---|---|
+  | Almond | +1.32 % | +0.75 % | +0.05 % | +0.003 % | – |
+  | OpenSees `PDelta` | **+21.6 %** | **+21.6 %** | +5.2 % | +1.3 % | +0.3 % |
+
+- **A whole gridshell** (our own: the same sections, bay and corner supports, 4 x 3 bays, 20 nodes,
+  55 members), against stability functions with the Wittrick-Williams count, which need no mesh
+  (`tests/exact_buckling.py`; exact α_cr 2.0056):
+
+  | elements | 1 | 2 | 3 | 4 | 8 | 16 |
+  |---|---|---|---|---|---|---|
+  | Almond | x22 | +1.31 % | +2.17 % | +0.75 % | +0.05 % | – |
+  | OpenSees `PDelta` | x28 | **+21.46 %** | – | **+21.45 %** | +5.2 % | +1.3 % |
+
+  At 16 x 10 bays (187 nodes, 666 members, about the size of shell_roof)
+  Almond at ×2 is again +1.31 %; finer meshes were not run there for lack of memory.
+- **Almond is right to within 0.75 % at its default ×4, but from above.** The old "lower (conservative)
+  value" only compared it with OpenSees. A model over the size budget drops to ×3 or ×2, with +2.2 % and +1.3 %.
+- **What this does not prove:** the third-party shell_roof geometry is no longer available, so it was not
+  rerun. Its published numbers carry the same fingerprint: 0.2698 / 0.2249 = 1.200 and 0.2249 / 0.2237 = 1.005, where the brace mode
+  predicts 1.200 and 1.006. Both lead back to an exact α_cr of about 0.222.
+- **Guards:** `tests/test_gridshell_buckling.py` (CI) and
+  `benchmarks/test_opensees_crosscheck.py::test_gridshell_difference_is_the_reference_mesh`.
 
 **Invariance.** Rigid motion leaves every result unchanged (0.0), except the tower_lines
 utilization, which moves 0.36 % (finding 5). The 0.5 mm jitter changes results by at most 3.6e-4,
@@ -199,7 +217,7 @@ Numbers as reported by the fix session; CI windows-release passes.
 | case | after 17dd36a | after 4cb59b6 |
 |---|---|---|
 | diagrid_vault | refused (12,150 DOF) | **passes**, 56 s, 1,153 nodes (4 chords per piece). Utilization 0.64 (M56, buckling 6.61); global deflection 29.4 mm against 36.2 mm (span 9.05 m); local sag 0.7 mm over 1.9 m; α_cr 86.4 |
-| shell_roof | refused (13,212 DOF) | analysed, 68 s, 1,083 nodes; **fails on instability, α_cr 0.25** (the OpenSees gap is unchanged) |
+| shell_roof | refused (13,212 DOF) | analysed, 68 s, 1,083 nodes; **fails on instability, α_cr 0.25** (the OpenSees gap is explained above) |
 
 - **Size gate:** a fixed 6 GB dense budget; free RAM only warns. Measured peaks are 5.9 n² doubles for
   assembly and 9.7 n² for α_cr. Over budget, curves are coarsened (8 → 4 → 2 chords per piece), then the
@@ -262,4 +280,4 @@ Overlays where the curved version could not run:
 - Run the hasee67 Industrial Hall and Dome, and the stripped GSA truss / reciprocal / Gerber / boxes, through
   the same harness.
 - Fix findings 1–2 first. They decide whether real GH geometry can be validated at all; 3–6 are refinements.
-- Resolve the shell_roof α_cr gap before claiming OpenSees agreement for gridshells.
+- Done 2026-12-17: the shell_roof α_cr gap is an OpenSees mesh error (see "Resolved" above).

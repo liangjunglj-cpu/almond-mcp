@@ -52,7 +52,7 @@ def test_every_environment_tool_is_labelled_beta_and_the_native_structure_tools_
     for name in ("validate_structure", "visualize_structure"):
         assert "(BETA)" in tools[name] and "karamba" in tools[name].lower(), name
     # the library and drawing tools are not labelled
-    for name in ("list_library", "place_generated_asset", "get_asset_drawing"):
+    for name in ("get_grasshopper_example", "place_generated_asset", "get_asset_drawing"):
         assert "(BETA)" not in tools[name]
     assert "(BETA)" in server.mcp.instructions and "native structural engine" in server.mcp.instructions
 
@@ -67,7 +67,7 @@ def test_panel_and_plugin_say_beta():
     assert re.search(re.escape("Climate, Rooms <br>&amp; Comfort") +
                      r'<span class="red">\.</span> <span class="beta-tag"[^>]*>\(BETA\)</span></h1>', html)
     assert re.search(re.escape("Structural <br>Validation") + r'<span class="red">\.</span></h1>', html)
-    assert html.count('class="beta-tag"') == 2                     # the environment heading and home card
+    assert html.count('class="beta-tag"') == 4                     # heading and home card of environment and wind
     assert "Karamba3D · separate licence (BETA)" in html           # the Karamba route stays in beta
     assert "(BETA)" not in (UI / "results.html").read_text(encoding="utf-8")
     assert '"Almond Results"' in (BRIDGE / "RhinoAlmondBridgePlugin.cs").read_text(encoding="utf-8")
@@ -90,6 +90,31 @@ def test_hierarchy_keeps_every_control_the_scripts_use(script):
     used = set(re.findall(r"\bel\('([a-z0-9-]+)'\)", src))
     missing = {i for i in used if i not in _ids(html)}
     assert not missing, missing
+
+
+def test_library_script_controls_exist():
+    """app.js addresses its elements with $('id'): the empty-state title and hint among them."""
+    html = (UI / "index.html").read_text(encoding="utf-8")
+    used = set(re.findall(r"\$\('([a-z0-9-]+)'\)", (UI / "app.js").read_text(encoding="utf-8")))
+    assert {"empty-title", "empty-hint"} <= used
+    assert not used - _ids(html), used - _ids(html)
+
+
+def test_environment_page_checks_numbers_and_can_undo_forgetting():
+    """Usability review (Nielsen E3, E5, E9): a typed number outside its field's limits is named by its label in
+    the page instead of coming back as the engine's parameter name; forgetting kept cases can be undone, and
+    Forget all is off when there is nothing to forget; the status line is never blank."""
+    html = (UI / "index.html").read_text(encoding="utf-8")
+    src = (UI / "environment.js").read_text(encoding="utf-8")
+    for action in ("define_room", "run", "shadows", "setpoints"):
+        start = src.index(f"a==='{action}'")
+        branch = src[start:src.index("request(", start)]
+        assert "badNumber(" in branch, f"{action} sends numbers without checking them"
+    assert 'id="env-cases-undo"' in html and "data-env-undo" in html
+    assert "forget(" in src and "disabled=!state.cases.length" in src
+    assert "state.cases=[]" not in src, "forgetting all cases must keep a copy for Undo"
+    tail = src[src.rindex("if(native)"):]
+    assert tail.count("message(") >= 2, "the status line needs a first sentence in and outside Rhino"
 
 
 def _collapsed_ids(html: str) -> tuple[set[str], int]:

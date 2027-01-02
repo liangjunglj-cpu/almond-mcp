@@ -10,6 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -32,7 +33,12 @@ def _read(path: Path) -> str:
 def test_the_pattern_thumbnails_are_current_and_cover_every_pattern():
     sys.path.insert(0, str(ROOT / "tools"))
     import build_infill_thumbnails as thumbs
-    assert _read(UI / "print-infill.svg").replace("\r\n", "\n") == thumbs.build(), "run tools/build_infill_thumbnails.py"
+    # the same lines, to the last digit's rounding: GEOS and NumPy round the odd point differently on macOS
+    saved, built = _read(UI / "print-infill.svg").replace("\r\n", "\n"), thumbs.build()
+    number = r"-?\d+(?:\.\d+)?"
+    assert re.sub(number, "#", saved) == re.sub(number, "#", built), "run tools/build_infill_thumbnails.py"
+    a, b = (np.array([float(x) for x in re.findall(number, s)]) for s in (saved, built))
+    assert np.abs(a - b).max() <= 0.011, "run tools/build_infill_thumbnails.py"
     symbols = set(re.findall(r'<symbol id="pat-([a-z0-9_]+)"', _read(UI / "print-infill.svg")))
     assert symbols == set(infill.PATTERNS)
     # the page's options are the bridge's names; the picker turns each into its symbol the way print-viewer.js does

@@ -630,7 +630,7 @@
       "verification": {
         "closed_form": "arch",
         "methods": [
-          "funicular statics: thrust to 0.1 % (rib shortening ~0.06 %), bending below 1e-3 M0"
+          "funicular statics with the rib's shortening (force method): thrust and largest bending moment"
         ],
         "opensees": "in-plane alpha_cr within 1 %; near-buckling P-Delta amplification within 1 %"
       },
@@ -640,7 +640,7 @@
       },
       "teaching": [
         "Under its funicular load the arch carries pure compression: the checks show bending below a thousandth of the equivalent beam moment.",
-        "Raise w: at 12 kN/m alpha_cr passes below 1 under ULS 6.10 and the verdict is an instability; at the default 5 kN/m alpha_cr is about 1.65 and the solver runs second-order (P-Delta) on its own.",
+        "Raise w: at the default 5 kN/m alpha_cr is about 5.8 under ULS 6.10, so the solver runs second-order (P-Delta) on its own; near 29 kN/m it falls to 1 and the verdict is an instability, although the rib is then used to only about a quarter of its strength.",
         "Flatten the rise: thrust grows as 1/rise and the rib's utilization with it."
       ]
     },

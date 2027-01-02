@@ -72,6 +72,12 @@ def test_routes_sent_allowed_and_handled_are_the_same():
     assert sent == allowed == handled
 
 
+def test_the_page_asks_rhino_only_once_it_takes_requests():
+    script = _read(UI / "wind.js")
+    assert "rhinoReady&&!greeted" in script and "addEventListener('almond-rhino-ready'" in script
+    assert script.count("request('hello')") == 1 and "addEventListener('load'" not in script
+
+
 def test_choices_and_start_values_are_the_engines():
     controls = _page().controls
     lists = {"terrain": ("Terrains", abl.TERRAIN), "resolution": ("Resolutions", ("preview", "standard", "fine")),

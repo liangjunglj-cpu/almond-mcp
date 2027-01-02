@@ -26,6 +26,9 @@ does not change installed packages, the package version or client configuration.
 - Existence (including hidden and locked objects), geometry type and world bounds.
 - All `almond:*` and `Almond.*` object user text, including section, asset,
   construction and material records. Added, removed and changed keys are explicit.
+  The scene ledger's own tags (`docs/scene-sync.md`) are not: `almond:instance_guid`
+  and `almond:pose_ref` never count, and scene, instance, room and locked tags only
+  when the baseline object already was in a scene.
 - Curve length and Brep surface area / closed-solid volume. Unsupported quantities
   are not invented. Block quantities are not aggregated in this pilot.
 - Block instance transforms separately from the definition geometry checksum.

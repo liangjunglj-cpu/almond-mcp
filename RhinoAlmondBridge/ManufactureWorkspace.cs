@@ -60,6 +60,7 @@ namespace RhinoAlmondBridge
                         catch (Exception ex) { Send("error", ex.Message); }
                         finally { Busy = false; }
                     };
+                    PanelWebView.FocusRhino();
                     RhinoApp.RunScript("_AlmondManufactureAction", false);
                     if (_pending != null) { _pending = null; Busy = false; Send("error", "Rhino was busy. Try again."); }
                 }
@@ -198,7 +199,7 @@ namespace RhinoAlmondBridge
                 Send("error", "The folder of that run is not known any more. Run it again to write the files.");
                 return;
             }
-            System.Diagnostics.Process.Start("explorer.exe", "\"" + folder + "\"");
+            AlmondPlatform.OpenFolder(folder);
             Send("notice", "Opened " + folder);
         }
     }

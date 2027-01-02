@@ -95,7 +95,7 @@ namespace RhinoAlmondBridge
         {
             Application.Instance.AsyncInvoke(() => {
                 if (_disposed || !_ready || _view == null) return;
-                _view.ExecuteScript("window.almondResultsReceive && window.almondResultsReceive(" +
+                _view.RunScript("window.almondResultsReceive && window.almondResultsReceive(" +
                     (report == null ? "null" : JsonConvert.SerializeObject(report, new JsonSerializerSettings { StringEscapeHandling = StringEscapeHandling.EscapeHtml })) + ");");
             });
         }
@@ -104,7 +104,7 @@ namespace RhinoAlmondBridge
         {
             Application.Instance.AsyncInvoke(() => {
                 if (_disposed || !_ready || _view == null) return;
-                _view.ExecuteScript("window.almondThemeReceive && window.almondThemeReceive(" + AlmondLibraryPanel.HostPalette(out var bg) + ");");
+                _view.RunScript("window.almondThemeReceive && window.almondThemeReceive(" + AlmondLibraryPanel.HostPalette(out var bg) + ");");
                 BackgroundColor = _body.BackgroundColor = bg;
             });
         }
@@ -143,7 +143,7 @@ namespace RhinoAlmondBridge
         }
 
         private void Notice(string text) =>
-            _view?.ExecuteScript("window.almondResultsNotice && window.almondResultsNotice(" + JsonConvert.SerializeObject(text) + ");");
+            _view?.RunScript("window.almondResultsNotice && window.almondResultsNotice(" + JsonConvert.SerializeObject(text) + ");");
 
         private void Act(string action, string query)
         {

@@ -257,7 +257,7 @@ namespace RhinoAlmondBridge
             Ask(new JObject { ["action"] = "run_dir", ["run_id"] = WindPanel.RunId(input) }, "Opening the folder…", reply => {
                 string dir = (string)reply["run_dir"] ?? "";
                 if (!Directory.Exists(dir)) { Send("error", "The folder of that run is gone."); return; }
-                System.Diagnostics.Process.Start("explorer.exe", "\"" + dir + "\"");
+                AlmondPlatform.OpenFolder(dir);
                 Send("notice", "Opened the folder with the images and the numbers of this run.");
             });
         }

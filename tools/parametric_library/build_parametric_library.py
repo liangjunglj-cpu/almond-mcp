@@ -146,7 +146,9 @@ def build(library: Path, out: Path) -> tuple[dict, dict, list[str]]:
 
 
 def write_json(path: Path, data: dict) -> None:
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    # LF on every OS: source-register.json hashes the capsule manifest byte for byte, and a text-mode write
+    # (CRLF on Windows, LF on macOS) made the register depend on the machine that built it.
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
 
 
 def main() -> int:

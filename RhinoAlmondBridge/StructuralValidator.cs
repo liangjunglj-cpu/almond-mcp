@@ -43,7 +43,7 @@ namespace RhinoAlmondBridge
                 directory = Path.GetDirectoryName(directory);
             }
             return Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                AlmondPlatform.DocumentsDir,
                 "Almond", "mcp-rhino-plugin", "capsules");
         }
 
@@ -97,6 +97,11 @@ namespace RhinoAlmondBridge
                         Diameter=request.BeamDiameterMM.Value*toDoc, WallThickness=request.BeamWallMM.Value*toDoc };
             }
             result.Warnings.AddRange(conditioned.Warnings);
+            int loaded = request.Guids.Count(g => Guid.TryParse(g, out Guid id) &&
+                doc.Objects.FindId(id) is Rhino.DocObjects.RhinoObject o && o.Geometry is Curve && StructureModelExport.DrawnLoad(o) != null);
+            if (loaded > 0)
+                result.Warnings.Add($"{loaded} member(s) carry loads drawn on them (almond:load), which this engine ignores: " +
+                    "the verdict is without them. Use Almond's native engine.");
 
             if (conditioned.Beams.Count == 0 && conditioned.Shells.Count == 0)
             {

@@ -1289,7 +1289,7 @@ def _label(factors: dict) -> str:
 
 
 PHI_0 = 1 / 200            # EN 1993-1-1 5.3.2(3) basic sway imperfection
-STABILITY_SUBDIVISION = 4   # elements per member for geometric stiffness (alpha_cr error ~0.05 %; 1 element: +22 %)
+STABILITY_SUBDIVISION = 4   # elements per member for geometric stiffness (alpha_cr error +0.05 % pinned, +0.75 % fixed ends; 1 element: +22 %)
 ALPHA_CR_FIRST_ORDER = 10.0  # 5.2.1(3): first-order analysis suffices at or above this (elastic)
 
 
@@ -1600,7 +1600,7 @@ def _solve_design(frame, design_basis, uls, plastic=False, stations=11, stabilit
         asm = fs.prepare(frame)
         if parts < STABILITY_SUBDIVISION:
             notes.append(f"Compressed members were refined into {parts} elements each for alpha_cr (not "
-                         f"{STABILITY_SUBDIVISION}) to fit the dense solver's budget: alpha_cr may be ~1 % high.")
+                         f"{STABILITY_SUBDIVISION}) to fit the dense solver's budget: alpha_cr may be ~2 % high.")
     members = ec3.groups(frame)
     sls_res = fs.solve_linear(asm, sls[1], stations=stations, plastic=plastic)
     ec3.apply(frame, sls_res, members, plastic, fabrication, lateral_restraint)

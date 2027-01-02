@@ -29,7 +29,8 @@ def symbol(pattern: str) -> str:
     lines = []
     for path in paths:
         points = np.round((path - 100.0) * 24.0 / SIDE, 2)
-        lines.append(" ".join(f"{x:g},{24 - y:g}" for x, y in points))
+        # x or 0.0: no "-0" (platforms differ in the sign of a rounded zero)
+        lines.append(" ".join(f"{x or 0.0:g},{(24 - y) or 0.0:g}" for x, y in points))
     body = "".join(f'<polyline points="{p}"/>' for p in lines)
     return f'<symbol id="pat-{pattern}" viewBox="0 0 24 24"><title>{infill.LABELS[pattern]}</title>{body}</symbol>'
 

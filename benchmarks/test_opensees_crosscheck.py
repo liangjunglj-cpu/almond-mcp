@@ -9,6 +9,7 @@ import numpy as np  # noqa: E402
 
 from almond_mcp import frame_solver as fs  # noqa: E402
 from benchmarks import opensees_ref as ref  # noqa: E402
+from tests import exact_buckling  # noqa: E402
 from tests import structural_typologies as T  # noqa: E402
 
 # (case id, builder, kwargs, combination, tolerance). Models with member end releases use penalty links
@@ -65,8 +66,20 @@ def test_critical_load_factor_matches_opensees(cid, build, kw, combo, n_alm, n_o
     assert a == pytest.approx(o, rel=0.01)
 
 
+def test_gridshell_difference_is_the_reference_mesh():
+    """The shell-roof difference (docs/research-2026-10-gh-stress-test.md): a brace buckles between stiff
+    joints. OpenSees' string-only element gives the same +21 % with 2 and with 4 elements per member, which
+    looks converged and is not; from 8 on it falls to the exact factor, which Almond reaches with 4."""
+    f, k = exact_buckling.gridshell(), {"Q": 1.0}
+    exact = exact_buckling.critical_load_factor(f, k)
+    o2, o4, o8 = (ref.alpha_cr(T.refined(f, n), k) / exact for n in (2, 4, 8))
+    assert o2 == pytest.approx(1.2146, abs=2e-3) and o4 == pytest.approx(o2, rel=1e-3)
+    assert o8 == pytest.approx(1.0521, abs=2e-3)
+    assert fs.critical_load_factor(T.refined(f, 4), k)[0] / exact == pytest.approx(1.0, abs=0.008)
+
+
 @pytest.mark.xfail(strict=True, reason="known: the torsional (Wagner) geometric stiffness has no warping term, so "
-                   "open I-sections show a spurious low torsional mode; the Rhino bridge exports hollow/solid sections only")
+                   "open I-sections show a spurious low torsional mode; only model JSON can carry them, not the Rhino bridge")
 def test_open_section_frame_buckling_matches_opensees():
     c = T.moment_frame(bx=2, by=1, storeys=2, open_sections=True)
     f, k = c["frame"], c["combos"]["ULS wind"]

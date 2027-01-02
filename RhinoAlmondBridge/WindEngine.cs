@@ -143,7 +143,7 @@ namespace RhinoAlmondBridge
         private void End()
         {
             try { lock (_write) _process.StandardInput.Close(); } catch (Exception) { }
-            try { if (!_process.WaitForExit(5000)) _process.Kill(); } catch (Exception) { }
+            try { if (!_process.WaitForExit(5000)) AlmondPlatform.Kill(_process); } catch (Exception) { }
             _process.Dispose();
         }
 

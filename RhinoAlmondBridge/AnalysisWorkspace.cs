@@ -46,6 +46,7 @@ namespace RhinoAlmondBridge
             Eto.Forms.Application.Instance.AsyncInvoke(() => {
                 try {
                     _pending = target => Execute(target,action,settings,support);
+                    PanelWebView.FocusRhino();
                     RhinoApp.RunScript("_AlmondAnalysisAction",false);
                     // the command never ran (Rhino was running a script or command): answer, so the panel never waits forever
                     if(_pending!=null) SendError("Rhino was busy. Try again.");
@@ -95,7 +96,7 @@ namespace RhinoAlmondBridge
                         LoadKN=settings.LoadKN,RequireKaramba=true,IncludeSelfWeight=settings.SelfWeight,FixedRotations=settings.FixedRotations,
                         ExplicitSupports=settings.ExplicitSupports,BeamDiameterMM=settings.DiameterMM,BeamWallMM=settings.WallMM};
                     var snapshot=Snapshot(doc);
-                    var validator=new StructuralValidator(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Almond","Grasshopperfiles"));
+                    var validator=new StructuralValidator(Path.Combine(AlmondPlatform.UserDataDir,"Grasshopperfiles"));
                     var result=validator.Validate(request);
                     _report=new JObject {["schema_version"]=1,["kind"]="result",["created_at"]=DateTime.UtcNow.ToString("o"),
                         ["document_serial"]=_document,["geometry_fingerprint"]=_fingerprint,["object_ids"]=new JArray(_ids),
@@ -182,6 +183,8 @@ namespace RhinoAlmondBridge
                     ["drawn"]=false,["message"]=reply["message"],["buckling"]=reply["buckling"]};
                 if(reply["draw"] is JObject draw)
                 {
+                    // the viewport numbers the support points as the panel's Supports table does
+                    draw["support_rows_m"]=new JArray(((snapshot["supports"] as JArray) ?? new JArray()).Select(s=>s["point"]?.DeepClone() ?? new JArray()));
                     var shown=JObject.Parse(StructureView.HandleDraw(draw));
                     if((string)shown["status"]=="error") native["draw_error"]=(string)shown["message"];
                     else native["drawn"]=true;
@@ -198,6 +201,10 @@ namespace RhinoAlmondBridge
             catch(Exception ex) { SendError(ex.Message); }
         }
 
+        /// <summary>Objects one panel study takes. The solver's own memory budget is the real size limit and
+        /// refuses a larger model with its size; this only keeps a stray Select All from exporting a whole site.</summary>
+        internal const int MaxObjects=1000;
+
         private void Capture(RhinoDoc doc,AnalysisSettings settings)
         {
             var selected=doc.Objects.GetSelectedObjects(false,false).ToList();
@@ -207,11 +214,13 @@ namespace RhinoAlmondBridge
                     get.SetCommandPrompt("Select structural curves, shell surfaces/meshes, and optional support points");
                     get.GeometryFilter=ObjectType.Curve|ObjectType.Surface|ObjectType.Brep|ObjectType.Mesh|ObjectType.Point;
                     get.SubObjectSelect=false;
-                    if(get.GetMultiple(1,200)!=GetResult.Object) {_send(new JObject{["kind"]="notice",["message"]="Selection cancelled."});return;}
+                    // no maximum: Rhino would stop picking at it without a word
+                    if(get.GetMultiple(1,0)!=GetResult.Object) {_send(new JObject{["kind"]="notice",["message"]="Selection cancelled."});return;}
                     selected=get.Objects().Select(r=>r.Object()).ToList();
                 }
             }
-            if(selected.Count>200) throw new InvalidOperationException("Select at most 200 structural objects per study.");
+            if(selected.Count>MaxObjects) throw new InvalidOperationException(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "{0:N0} objects selected: select at most {1:N0} structural objects per study.",selected.Count,MaxObjects));
             foreach(var obj in selected) {
                 if(obj.Geometry is InstanceReferenceGeometry) throw new InvalidOperationException("Select structural curves or shell geometry. Library blocks are visual models.");
                 if(obj.Geometry is Mesh mesh && mesh.Faces.Count>10000) throw new InvalidOperationException("Use a structural shell mesh with at most 10,000 faces.");
@@ -223,11 +232,11 @@ namespace RhinoAlmondBridge
             _report=null;_reportFingerprint=null;
             _send(new JObject {["kind"]="capture",["model"]=Snapshot(doc),["settings"]=settings.ToJson()});
         }
-        // a support point's almond:support text is part of the model: editing it in Rhino makes the results stale
+        // a support point's almond:support and a curve's almond:load are part of the model: editing one makes the results stale
         private string Fingerprint(RhinoDoc doc) => doc.ModelUnitSystem + ":" + doc.ModelAbsoluteTolerance.ToString("R",System.Globalization.CultureInfo.InvariantCulture) + ":" +
             string.Join("|",_ids.Select(id => {
                 var obj=doc.Objects.FindId(Guid.Parse(id));
-                return obj==null ? id+":missing" : id+":"+obj.Geometry.DataCRC(0)+(obj.Geometry is Point ? ":"+SupportSpec.Read(obj) : "");
+                return obj==null ? id+":missing" : id+":"+obj.Geometry.DataCRC(0)+(obj.Geometry is Point ? ":"+SupportSpec.Read(obj) : obj.Geometry is Curve ? ":"+StructureModelExport.DrawnLoad(obj) : "");
             }));
 
         /// <summary>The panel's support-type picker: write (or clear) almond:support on one captured support point,
@@ -270,6 +279,7 @@ namespace RhinoAlmondBridge
                     ["anchors"]=new JArray(model.AnchorPoints.Select(p=>(JToken)Point(p,model.UnitScaleToMeters))),
                     ["supports"]=new JArray(model.Supports.Select(sp=>(JToken)new JObject {["point"]=Point(sp.Location,model.UnitScaleToMeters),
                         ["spec"]=sp.Spec,["guid"]=sp.SourceGuid})),
+                    ["drawn_loads"]=_ids.Count(id=>doc.Objects.FindId(Guid.Parse(id)) is RhinoObject o && o.Geometry is Curve && StructureModelExport.DrawnLoad(o)!=null),
                     ["default_sections"]=model.Beams.Count(b=>b.Section?.Source=="default"),
                     ["warnings"]=new JArray(model.Warnings),["geometry_fingerprint"]=_fingerprint};
             }
