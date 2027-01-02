@@ -112,6 +112,8 @@ namespace RhinoAlmondBridge
                 {
                     _process.WaitForExit(2000);
                     string tail = stderr.Wait(2000) ? Tail(stderr.Result) : "";
+                    if (tail.Contains("invalid choice: 'wind'"))
+                        return Error("The installed Almond solver is too old for the wind study (" + _label + "). Update almondbridge and almond-mcp together.");
                     return Error("The wind engine returned no result (" + _label + ", exit " +
                                  (_process.HasExited ? _process.ExitCode.ToString() : "?") + ")." + (tail.Length > 0 ? " " + tail : ""));
                 }

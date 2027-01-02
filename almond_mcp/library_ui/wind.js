@@ -97,7 +97,7 @@ function showResult(p){
 function ground(n){text('wd-ground',n?`${n} object${n===1?'':'s'} marked as ground.`:'Objects on a layer named terrain or ground count as ground. Nothing else is marked.');}
 
 window.almondWindReceive=p=>{
-  if(p.kind==='progress'){message(p.message,'busy');return;}
+  if(p.kind==='progress'){if(!busy)setBusy(true);message(p.message,'busy');return;}
   if(p.kind==='frame'){setBusy(true,true);el('wd-bar').value=Number(p.progress)||0;message(progressText(p)+'. Watch it in the Rhino viewport.','busy');return;}
   if(p.kind==='hello'){
     ground(p.ground);if(p.result)showResult(p.result);setBusy(!!p.busy,!!p.running);
@@ -107,7 +107,7 @@ window.almondWindReceive=p=>{
   try{
     if(p.kind==='error')message(p.message,'error');
     else if(p.kind==='notice')message(p.message,'ok');
-    else if(p.kind==='ground'){ground(p.count);forgetPlan();message(p.message,'ok');}
+    else if(p.kind==='ground'){ground(p.count);forgetPlan();if(p.message)message(p.message,'ok');}
     else if(p.kind==='weather')showWeather(p);
     else if(p.kind==='plan')showPlan(p);
     else if(p.kind==='result'){showResult(p);message(headline(p),p.performance?.state==='converged'?'ok':'warn');el('wd-result').scrollIntoView({block:'start'});}

@@ -35,8 +35,9 @@ def pick_backend(prefer: str = "auto") -> tuple[str, dict | None]:
         if prefer in ("opencl", "gpu"):
             raise RuntimeError("No OpenCL device: install the GPU driver, or pip install 'almond-mcp[wind]' for pyopencl")
     if not backend_numba.available():
-        raise RuntimeError("The wind study needs a compiled backend: pip install 'almond-mcp[wind]' "
-                           "(pyopencl for the GPU, numba for the CPU)")
+        raise RuntimeError("The wind study needs Almond's optional wind packages. In the settings of your AI app, start "
+                           'Almond with the command uvx and the arguments --from "almond-mcp[wind]" almond-mcp, then restart '
+                           "the app. In another Python: pip install \"almond-mcp[wind]\".")
     return "numba", None
 
 

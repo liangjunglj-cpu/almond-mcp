@@ -28,12 +28,21 @@ namespace RhinoAlmondBridge
         private string _epw = "";
         private bool _busy, _disposed;
 
-        internal WindWorkspace(Action<JObject> send) { _send = reply => { if (!_disposed) send(reply); }; }
+        internal WindWorkspace(Action<JObject> send)
+        {
+            _send = reply => { if (!_disposed) send(reply); };
+            RhinoDoc.ActiveDocumentChanged += OnDocument;
+        }
+
+        // the marked ground belongs to one model: the page must not go on counting it in another
+        private void OnDocument(object sender, DocumentEventArgs e) =>
+            Eto.Forms.Application.Instance.AsyncInvoke(() => { if (!_disposed && !_busy) Ground(""); });
 
         /// <summary>A closed panel has nobody to show a result to: end the run. The view stays until it is cleared.</summary>
         public void Dispose()
         {
             _disposed = true;
+            RhinoDoc.ActiveDocumentChanged -= OnDocument;
             _run?.Stop();
         }
 
@@ -252,7 +261,8 @@ namespace RhinoAlmondBridge
         private void Bake(RhinoDoc doc, JObject input)
         {
             string path = Temp(".txt");
-            Ask(new JObject { ["action"] = "bake", ["run_id"] = WindPanel.RunId(input), ["metric"] = WindPanel.Metric(input), ["draw_path"] = path },
+            Ask(new JObject { ["action"] = "bake", ["run_id"] = WindPanel.RunId(input), ["metric"] = WindPanel.Metric(input), ["draw_path"] = path,
+                                ["units_to_m"] = RhinoMath.UnitScale(doc.ModelUnitSystem, UnitSystem.Meters) },
                 "Adding the result to the model…", reply => {
                     if (RhinoDoc.ActiveDoc?.RuntimeSerialNumber != doc.RuntimeSerialNumber) { Send("error", "Another model is open now. Nothing was added."); return; }
                     var drawn = new ScriptExecutor().Execute((string)reply["script"]);

@@ -51,7 +51,8 @@ Run `AlmondWind` in Rhino, or open **Wind (BETA)** from the panel's home or Envi
    wind from it, or set direction and speed by hand. The weather file is shared with the Environment workspace.
 2. **The buildings.** Everything visible, or only the selection. Objects on a layer named terrain or ground, or
    marked with *Use selection as ground*, are ground. *Check the site* shows the building count, cell size, graphics
-   card and run time without running anything.
+   card and run time without running anything. The layer "Ground Floor" is part of a building, not ground; every result
+   lists what counted as ground.
 3. **Run.** The flow is drawn in the viewport while it is solved. *Stop* keeps the average so far and marks it
    provisional. The result can be added to the model as one undoable step; until then the model is not changed.
 
@@ -168,7 +169,7 @@ A preview run of a three-block site (2.5 M cells, 2.45 m cells) converged in 34 
 
 - **One case**: a single wind direction and speed, so this is not wind comfort. Lawson, NEN 8100 and
   similar criteria weight every direction by how often it blows. Run the main directions from
-  `wind_rose` and compare.
+  `wind_rose` and compare. Studies started together run one after the other.
 - **Mean flow only**: turbulence is modelled with an algebraic closure. Peak gusts, vortex shedding and
   the intermittent wake are not predicted. Mean speeds in the separated zones behind buildings and on
   the roof are the least reliable (in the AIJ comparison the misses sit in the wake and at the side
@@ -180,7 +181,12 @@ A preview run of a three-block site (2.5 M cells, 2.45 m cells) converged in 34 
 - **Domain**: compact margins keep runs fast but can push blockage over 3 %, which is warned about. Use
   `margins="guideline"` for a final check.
 - **Geometry**: buildings become blocks of cells (stair-stepped on curves and slopes) and smooth walls.
-  Trees, hedges, porous screens and canopies thinner than about two cells are not modelled.
+  Trees, hedges and porous screens are not modelled as porous: what is in the study is solid. A single surface
+  with nothing under it (a canopy drawn as one face, a flat tree) is filled down to the ground, so give canopies a
+  thickness and leave trees out.
+- **Wind rose**: most stations report whole tens of degrees, so each value is shared between the sectors around it.
+  Hours without a wind record are left out, not guessed. The strongest wind is taken from directions that blow at
+  least 1 % of the time.
 - **Weather**: EPW wind is a 10 m station reading. Its exposure is assumed to be open terrain
   (z0 = 0.03 m).
 

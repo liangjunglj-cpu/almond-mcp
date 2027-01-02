@@ -13,6 +13,7 @@ from pydantic import Field
 from almond_mcp.tool_params import EpwPath, NorthDeg, RunLabel, one_of
 
 STOPS: dict[str, threading.Event] = {}
+SOLVING = threading.Lock()
 
 
 def blocks_to_bodies(blocks: list[dict]):
@@ -113,6 +114,9 @@ def register(mcp, send) -> dict:
                 return ET._err("resolution must be preview, standard or fine")
             if display not in ("ratio", "speed"):
                 return ET._err("display must be ratio or speed")
+            if not 1.5 <= float(max_flow_throughs) <= 20:
+                return ET._err("max_flow_throughs must be between 1.5 and 20: the first pass only builds the wind up")
+            study.R.pick_backend()                      # a missing package is said now, not by a job that fails later
             units = 1.0
             data = None
             frames_dir = None
@@ -131,7 +135,14 @@ def register(mcp, send) -> dict:
                     from . import frames as F
                     F.write_context(frames_dir, np.concatenate([b.vertices[b.faces] for b in bodies]) / units)
             else:
-                data = ET._export(send, list(geometry_guids or []))
+                wanted = list(geometry_guids or [])
+                if wanted:
+                    wanted = list(dict.fromkeys(wanted + list(terrain_guids or [])))
+                data = ET._export(send, wanted)
+                found = {str(o.get("guid", "")).lower() for o in data.get("objects", [])}
+                lost = [g for g in terrain_guids or [] if str(g).lower() not in found]
+                if lost:
+                    return ET._err(f"terrain_guids not found among the studied objects: {', '.join(map(str, lost[:5]))}")
                 bodies = D.bodies_from_export(data, terrain_guids)
                 units = float(data.get("units_to_m", 1.0))
             nd = ET._north(data, north_deg)
@@ -139,7 +150,7 @@ def register(mcp, send) -> dict:
             if speed is None or direction is None:
                 if not epw_path:
                     return ET._err("Give speed and direction, or epw_path (with wind_mode) to take them from the weather file.")
-                case = WX.case_from_weather(ET._weather(epw_path), wind_mode)
+                case = WX.case_from_weather(ET._weather(epw_path), wind_mode, direction if speed is None else None)
                 speed = case["speed"] if speed is None else speed
                 direction = case["direction"] if direction is None else direction
                 case.pop("rose", None)
@@ -150,6 +161,15 @@ def register(mcp, send) -> dict:
             stop = threading.Event()
 
             def work() -> dict:
+                while not SOLVING.acquire(timeout=0.5):           # one study at a time: two would share the card's memory
+                    if stop.is_set():
+                        raise ValueError("Stopped while waiting for another wind study to finish. Nothing was calculated.")
+                try:
+                    return solve()
+                finally:
+                    SOLVING.release()
+
+            def solve() -> dict:
                 nonlocal view
                 if frames_dir is not None:
                     try:
@@ -160,6 +180,7 @@ def register(mcp, send) -> dict:
                                       margins=margins, label=label, units_to_m=units,
                                       frames_dir=str(frames_dir) if frames_dir else None,
                                       stop=stop.is_set, display=display, max_flow_throughs=float(max_flow_throughs),
+                                      source="blocks" if blocks else "model",
                                       on_frame=progress)
                 if case:
                     res["weather_case"] = case
@@ -178,11 +199,11 @@ def register(mcp, send) -> dict:
                                          "flow_throughs": fr["flow_throughs"]}
 
             if not background:
-                STOPS["__fg__"] = stop
+                STOPS[job_id] = stop
                 try:
                     return work()
                 finally:
-                    STOPS.pop("__fg__", None)
+                    STOPS.pop(job_id, None)
             STOPS[job_id] = stop
             with ET._JOBS_LOCK:
                 ET.JOBS[job_id] = {"state": "running", "kind": "wind", "started": time.time()}

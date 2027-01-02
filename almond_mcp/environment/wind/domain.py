@@ -24,7 +24,10 @@ MARGINS = {   # upstream, downstream, lateral, lid height - in building heights 
 MIN_MARGIN_M = 20.0
 U_LATTICE_TOP = 0.1          # inlet speed at the lid in lattice units (Mach ~0.17)
 NU_AIR = 1.5e-5              # m2/s
-TERRAIN_NAMES = re.compile(r"terrain|ground|topo|landscape|gelaende|gelände|contour|dtm|dem|site[ _-]?surface", re.I)
+# Whole words: "Academy", "Demolition" and "Background" are not ground, and neither is the ground floor of a building.
+TERRAIN_NAMES = re.compile(r"(?<![^\W\d_])(?:\w*terrain\w*|ground(?:[ _-]?(?:plane|surface|mesh))?"
+                           r"(?![ _-]*(?:floors?|levels?|beams?|store?ys?|stories)(?![^\W\d_]))"
+                           r"|topo(?:graph\w*)?|landscape|gelaende|gelände|contours?|dtm|dem|site[ _-]?surface)(?![^\W\d_])", re.I)
 
 
 @dataclass
@@ -37,8 +40,10 @@ class Body:
 
 
 def bodies_from_export(data: dict, terrain_guids: list[str] | None = None) -> list[Body]:
-    """Bodies from the environment export JSON (rhino.export_script). Terrain is what terrain_guids names,
-    else objects whose layer or name says terrain / ground / topo / landscape."""
+    """Bodies from the environment export JSON (rhino.export_script). Terrain is what terrain_guids names and
+    every object whose layer or name says terrain / ground / topo / landscape. What the other environment studies
+    leave out (annotation, "ignore") and the volumes of open-air rooms are left out here too."""
+    from ..scene import classify
     scale = float(data.get("units_to_m", 1.0))
     tset = {str(g).lower() for g in (terrain_guids or [])}
     out = []
@@ -47,9 +52,12 @@ def bodies_from_export(data: dict, terrain_guids: list[str] | None = None) -> li
         f = np.asarray(o.get("faces", []), dtype=np.int64).reshape(-1, 3)
         if len(f) == 0:
             continue
+        if (str(o.get("room_enclosure") or "").strip().lower() == "open"
+                or classify([str(o.get("layer") or ""), str(o.get("name") or "")], str(o.get("env_material") or ""))[0] == "ignore"):
+            continue
         guid = str(o.get("guid", ""))
         text = f"{o.get('layer', '')} {o.get('name', '')}"
-        kind = "terrain" if (guid.lower() in tset or (not tset and TERRAIN_NAMES.search(text))) else "building"
+        kind = "terrain" if (guid.lower() in tset or TERRAIN_NAMES.search(text)) else "building"
         out.append(Body(v, f, kind, str(o.get("name") or o.get("layer") or ""), guid))
     return out
 
@@ -146,13 +154,18 @@ def plan(bodies: list[Body], wind: Wind, cells: int = 4_000_000, dx: float | Non
     lx = float(rx.max() - rx.min()) + up + down
     ly = float(ry.max() - ry.min()) + 2 * side
     lz = lid
-    if dx is None:
+    given = dx is not None
+    if not given:
         dx = (lx * ly * lz / max(int(cells), 1000)) ** (1.0 / 3.0)
         dx = max(float(min_dx), math.ceil(dx * 100) / 100)
     dx = float(dx)
     if not 0.05 <= dx <= 50.0:
         raise ValueError("Cell size must be between 0.05 and 50 m")
-    nx, ny, nz = (max(8, int(math.ceil(v / dx))) for v in (lx, ly, lz))
+    shape = lambda: [max(8, int(math.ceil(v / dx))) for v in (lx, ly, lz)]
+    nx, ny, nz = shape()
+    while not given and nx * ny * nz > max(int(cells), 1000) and dx < 50.0:       # rounding up must not pass the budget:
+        dx = round(dx + 0.01, 2)                                    # it can be the largest buffer the card allows
+        nx, ny, nz = shape()
     return {"dx": dx, "shape": (nz, ny, nx), "cells": nx * ny * nz, "floor": floor, "height": height,
             "origin": (float(rx.min()) - up, float(ry.min()) - side), "flow": flow, "lateral": lat,
             "margins_m": {"upstream": up, "downstream": down, "lateral": side, "top": lz},

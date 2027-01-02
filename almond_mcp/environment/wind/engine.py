@@ -53,7 +53,7 @@ def _wind(req: dict, data: dict | None = None):
     case = None
     if req.get("epw_path") and ("speed" not in w or "direction" not in w):
         from .. import epw
-        case = WX.case_from_weather(epw.load(req["epw_path"]), req.get("wind_mode", "prevailing"))
+        case = WX.case_from_weather(epw.load(req["epw_path"]), req.get("wind_mode", "prevailing"), w.get("direction"))
         w.setdefault("speed", case["speed"])
         w.setdefault("direction", case["direction"])
         w.setdefault("reference", "station")
@@ -127,7 +127,8 @@ def bake(req: dict) -> dict:
     values = arrays[metric].astype(float)
     lo, hi = render.nice_range(values, lo, hi)
     quads, labels = render.legend_geometry(arrays["cells"], lo, hi, unit, title, ramp)
-    units = float(result.get("inputs", {}).get("units_to_m") or 1.0)
+    # the units of the model it is drawn into: the panel knows them, and a study without Rhino had none
+    units = float(req.get("units_to_m") or result.get("inputs", {}).get("units_to_m") or 1.0)
     Path(req["draw_path"]).write_text(
         rhino.draw_file(arrays["cells"], render.colorize(values, lo, hi, ramp), units, labels, quads), encoding="utf-8")
     label = f"{result.get('label', req['run_id'])} {metric}"

@@ -30,6 +30,7 @@ namespace RhinoAlmondBridge
         };
 
         private readonly string _dir;
+        private uint _doc;                       // the model it was started over: it is drawn over no other one
         private Timer _timer;
         private int _busy;
         private int _grid = -1, _index = -1, _rows, _cols;
@@ -56,6 +57,7 @@ namespace RhinoAlmondBridge
         private volatile string _title = "Wind", _unit = "", _label = "", _state = "starting", _message = "";
         private double _vmin, _vmax = 2, _progress, _flowThroughs;
         private volatile bool _done;
+        private bool _silent;
         public bool ShowArrows = true;
         public string Folder => _dir;
         public bool Done => _done;
@@ -68,6 +70,7 @@ namespace RhinoAlmondBridge
 
         public void Start()
         {
+            _doc = RhinoDoc.ActiveDoc?.RuntimeSerialNumber ?? 0;
             Enabled = true;
             _timer = new Timer(_ => Poll(), null, 0, 150);
         }
@@ -139,6 +142,11 @@ namespace RhinoAlmondBridge
                 _flowThroughs = Num(json, "flow_throughs", _flowThroughs);
                 bool done = Field(json, "done") == "true";
                 bool changed = done != _done;
+                // the solver writes several times a second; building the site can take it a minute or two
+                bool silent = !done && DateTime.UtcNow - File.GetLastWriteTimeUtc(statusPath) > TimeSpan.FromMinutes(3);
+                if (silent) _state = "no news from the solver, it has probably ended";
+                changed |= silent != _silent;
+                _silent = silent;
                 _done = done;
                 if (grid != _grid && grid >= 0 && LoadGrid()) { _grid = grid; _index = -1; changed = true; }
                 if (index != _index && index > 0 && _points != null && LoadFrame()) { _index = index; changed = true; }
@@ -277,13 +285,22 @@ namespace RhinoAlmondBridge
 
         // --- drawing -------------------------------------------------------------------------------------
 
+        private bool Elsewhere(RhinoDoc doc) => _doc != 0 && doc != null && doc.RuntimeSerialNumber != _doc;
+
         protected override void CalculateBoundingBox(CalculateBoundingBoxEventArgs e)
         {
-            if (_box.IsValid) e.IncludeBoundingBox(_box);
+            if (_box.IsValid && !Elsewhere(e.RhinoDoc)) e.IncludeBoundingBox(_box);
+        }
+
+        // Zoom Extents asks here: a study of blocks has nothing in the model to zoom to
+        protected override void CalculateBoundingBoxZoomExtents(CalculateBoundingBoxEventArgs e)
+        {
+            if (_box.IsValid && !Elsewhere(e.RhinoDoc)) e.IncludeBoundingBox(_box);
         }
 
         protected override void PostDrawObjects(DrawEventArgs e)
         {
+            if (Elsewhere(e.RhinoDoc)) return;
             var ctx = _context;
             if (ctx != null)
             {
@@ -300,6 +317,7 @@ namespace RhinoAlmondBridge
 
         protected override void DrawForeground(DrawEventArgs e)
         {
+            if (Elsewhere(e.RhinoDoc)) return;
             var vp = e.Viewport.Bounds;
             int x = 18, y = 36, w = 16, h = Math.Min(220, Math.Max(90, vp.Height / 3));
             const int steps = 32;

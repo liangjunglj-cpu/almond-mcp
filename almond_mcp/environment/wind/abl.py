@@ -44,6 +44,11 @@ def terrain_z0(category: str | float) -> float:
     else:
         key = str(category).strip().upper()
         if key not in TERRAIN:
+            try:                                            # a roughness length, as text from a tool call or a form
+                return terrain_z0(float(key))
+            except ValueError as exc:
+                if "Roughness" in str(exc):
+                    raise
             raise ValueError(f"Unknown terrain category {category!r}; use one of {list(TERRAIN)} or a roughness length in m")
         z0 = TERRAIN[key]["z0"]
     if not 1e-4 <= z0 <= 3.0:

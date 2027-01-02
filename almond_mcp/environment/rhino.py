@@ -477,13 +477,13 @@ def draw_file(cells_m, colors, units_to_m: float, legend: list[tuple[tuple[float
     lines = []
     cells = np.asarray(cells_m, dtype=float) * s
     for quad, col in zip(cells, colors):
-        lines.append("Q," + ",".join(f"{v:.6g}" for v in quad.reshape(-1)) + "," + ",".join(str(int(c)) for c in col[:3]))
+        lines.append("Q," + ",".join(f"{v:.10g}" for v in quad.reshape(-1)) + "," + ",".join(str(int(c)) for c in col[:3]))
     for quad, col in (legend_cells or []):
         q = np.asarray(quad, dtype=float) * s
-        lines.append("Q," + ",".join(f"{v:.6g}" for v in q.reshape(-1)) + "," + ",".join(str(int(c)) for c in col[:3]))
+        lines.append("Q," + ",".join(f"{v:.10g}" for v in q.reshape(-1)) + "," + ",".join(str(int(c)) for c in col[:3]))
     for (x, y, z), text in legend:
         clean = str(text).replace("\n", " ").replace("\r", " ")
-        lines.append(f"T,{x * s:.6g},{y * s:.6g},{z * s:.6g},{clean}")
+        lines.append(f"T,{x * s:.10g},{y * s:.10g},{z * s:.10g},{clean}")
     return "\n".join(lines) + "\n"
 
 

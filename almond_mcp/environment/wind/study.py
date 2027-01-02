@@ -85,31 +85,65 @@ def run_study(bodies: list[D.Body], wind: D.Wind, resolution: str = "preview", b
               pedestrian_height: float = 1.5, margins: str = "compact", dx: float | None = None, label: str = "",
               units_to_m: float = 1.0, frames_dir: str | None = None, on_frame: Callable[[dict], None] | None = None,
               stop: Callable[[], bool] | None = None, max_flow_throughs: float = 4.0, display: str = "ratio",
-              max_seconds: float | None = None, run_id: str | None = None) -> dict:
+              max_seconds: float | None = None, run_id: str | None = None, source: str = "model") -> dict:
+    if not 0.1 <= float(pedestrian_height) <= 200.0:
+        raise ValueError("pedestrian_height must be between 0.1 and 200 m above the ground")
+    if not any(b.kind == "building" for b in bodies):
+        raise ValueError("No buildings to study" + (": every object counts as ground. Name layers other than 'terrain' or "
+                                                    "'ground' for the buildings." if bodies else "."))
     kind, device = R.pick_backend(backend)
-    cells = R.budget(resolution, kind, device)
+    notes = []
     t0 = time.perf_counter()
-    dom = D.build(bodies, wind, cells=cells, dx=dx, margins=margins)
+    dom = D.build(bodies, wind, cells=R.budget(resolution, kind, device), dx=dx, margins=margins)
+    if pedestrian_height > dom.shape[0] * dom.dx / 2:
+        raise ValueError(f"pedestrian_height {pedestrian_height:g} m is too close to the top of the studied air "
+                         f"({dom.shape[0] * dom.dx:.0f} m)")
+    try:
+        run = R.WindRun(dom, backend=kind if kind == "numba" else backend, pedestrian_height=pedestrian_height)
+    except Exception as exc:  # noqa: BLE001 - whatever the driver says: the processor still gives an answer
+        if kind != "opencl" or backend != "auto" or not R.backend_numba.available():
+            raise
+        kind = "numba"
+        notes.append("The graphics card could not run the study, so the processor did, with larger cells "
+                     f"({type(exc).__name__}: {str(exc)[:160]}).")
+        dom = D.build(bodies, wind, cells=R.budget(resolution, kind), dx=dx, margins=margins)
+        run = R.WindRun(dom, backend=kind, pedestrian_height=pedestrian_height)
     t_build = time.perf_counter() - t0
-    run = R.WindRun(dom, backend=kind if kind == "numba" else backend, pedestrian_height=pedestrian_height)
     run_id = run_id or f"wind-{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
-    label = label or f"Wind {wind.speed:g} m/s from {wind.direction:g} deg"
+    label = label or f"Wind {wind.speed:g} m/s from {wind.direction:g} deg, {time.strftime('%H.%M.%S')}"   # the time: each
+    # drawing replaces the one with the same label, and two designs are compared under the same wind
     ref = run.plane.ref_speed
     writer = None
     vmax = 2.0 if display == "ratio" else max(2.0, math.ceil(2.0 * ref))      # the live view's colour range
+
+    def live(action: Callable[[], object]) -> object:
+        """The live picture is an extra: a full disk or a cleaned temp folder must not sink the study."""
+        nonlocal writer
+        try:
+            return action()
+        except OSError as exc:
+            writer = None
+            notes.append(f"The live view stopped ({exc.strerror or exc}). The result is not affected.")
+            return None
+
     if frames_dir:
-        writer = F.FrameWriter(frames_dir, run.plane.points / units_to_m, run.plane.valid,
-                               metric=display, vmin=0.0, vmax=vmax, ref_speed=ref, label=label, run_id=run_id)
+        writer = live(lambda: F.FrameWriter(frames_dir, run.plane.points / units_to_m, run.plane.valid,
+                                            metric=display, vmin=0.0, vmax=vmax, ref_speed=ref, label=label, run_id=run_id))
 
     def frame(fr: dict) -> None:
         if writer is not None:
-            writer.write(fr)
+            live(lambda: writer.write(fr))
         if on_frame is not None:
             on_frame(fr)
 
     try:
         stats = run.run(on_frame=frame, stop=stop, max_flow_throughs=max_flow_throughs, max_seconds=max_seconds)
-        m = run.mean() or run.instantaneous()
+        m = run.mean()
+        if m is None:
+            if stats["state"] == "stopped":
+                raise ValueError("Stopped before the wind had crossed the site, so there is no average yet and nothing was "
+                                 "saved. Let it run until the average starts.")
+            m = run.instantaneous()
         speed = m["speed"]
         ratio = speed / ref
         valid = run.plane.valid & np.isfinite(speed)
@@ -134,7 +168,7 @@ def run_study(bodies: list[D.Body], wind: D.Wind, resolution: str = "preview", b
             "inputs": {"speed_ms": wind.speed, "direction_deg": wind.direction, "reference": wind.reference,
                        "reference_height_m": wind.reference_height, "terrain": wind.terrain, "north_deg": wind.north_deg,
                        "resolution": resolution, "margins": margins, "pedestrian_height_m": pedestrian_height,
-                       "units_to_m": units_to_m},
+                       "units_to_m": units_to_m, "source": source},
             "domain": {"cell_m": round(dom.dx, 3), "shape_zyx": list(dom.shape), "building_height_m": round(dom.height, 2),
                        **dom.info},
             "approach_speed_at_plane_ms": round(ref, 3),
@@ -148,7 +182,12 @@ def run_study(bodies: list[D.Body], wind: D.Wind, resolution: str = "preview", b
             "performance": {"backend": run.be.label, "setup_s": round(t_build, 2), **stats},
             "confidence": confidence(dom, run, stats),
         }
-        result["warnings"] = list(result["confidence"]["warnings"])
+        ground = [b.name or "unnamed" for b in bodies if b.kind == "terrain"]
+        if ground:                                  # a name decides this, so the reader must be able to see it
+            shown = ", ".join(dict.fromkeys(ground[:6])) + (" and more" if len(ground) > 6 else "")
+            result["confidence"]["limits"].append(f"{len(ground)} object{'s' if len(ground) != 1 else ''} counted as ground, "
+                                                  f"not as buildings: {shown}.")
+        result["warnings"] = notes + list(result["confidence"]["warnings"])
         if run.be.kind == "opencl" and stats.get("seconds", 0) > 20 and stats.get("mlups", 1e9) < 100:
             result["warnings"].append(
                 f"The GPU ran at {stats['mlups']} million cell updates per second, far below its usual speed: other "
@@ -159,7 +198,11 @@ def run_study(bodies: list[D.Body], wind: D.Wind, resolution: str = "preview", b
         (run_dir / "result.json").write_text(json.dumps(studies._jsonable(result), indent=1), encoding="utf-8")
         result["run_dir"] = str(run_dir)
         if writer is not None:
-            writer.finish(result)
+            live(lambda: writer.finish(result))
         return result
+    except Exception as exc:
+        if writer is not None:
+            live(lambda: writer.fail(str(exc)))
+        raise
     finally:
         run.close()

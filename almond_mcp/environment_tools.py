@@ -158,6 +158,9 @@ def _draw(send: Sender, run_id: str, metric: str = "", vmin=None, vmax=None, uni
     colors = render.colorize(vals, lo, hi, ramp)
     quads, labels = render.legend_geometry(arrays["cells"], lo, hi, unit, title, ramp, normals=arrays.get("normals"))
     scale = units_to_m or float(result.get("inputs", {}).get("units_to_m") or 1.0)
+    if result.get("inputs", {}).get("source") == "blocks":      # studied without a model: draw in the open one's units
+        from .environment.wind import rhino_view
+        scale = float(rhino_view.doc_info(send, rhino_view.live_root().parent)["units_to_m"])
     text = rhino.draw_file(arrays["cells"], colors, scale, labels, quads)
     # Python writes, Rhino reads: the temp folder, never user_data_dir (see paths.exchange_dir)
     f = paths.exchange_dir() / f"draw-{uuid.uuid4().hex}.txt"

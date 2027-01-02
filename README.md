@@ -618,6 +618,7 @@ implementation of the published methods, not a copy of any plugin.
 * `thermal_comfort`: PMV/PPD, adaptive limits and psychrometrics for one condition.
 * `wind_rose` / `analyze_wind`: wind around buildings for one direction, simulated on the graphics card and
   drawn live in the viewport (`docs/wind-analysis.md`). In Rhino, **AlmondWind** opens it as a panel page.
+  For the AI tools, start the server with the wind packages: `uvx --from "almond-mcp[wind]" almond-mcp`.
 
 Each tool takes Rhino geometry (classified by layer names, and every result lists the material
 assignment so you can check it) or a parametric `shoebox` room for studies without Rhino. Results are

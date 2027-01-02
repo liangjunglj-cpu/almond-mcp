@@ -196,9 +196,9 @@ def test_engine_runs_and_ends_while_the_caller_keeps_stdin_open(tmp_path):
 
 @needs_host
 def test_panel_stops_a_run_and_keeps_the_result(tmp_path):
-    """WindEngine (the bridge's own code) with the real engine: stop after two frames, one answer, a result."""
+    """WindEngine (the bridge's own code) with the real engine: stop once it averages, one answer, a result."""
     (tmp_path / "in.json").write_text(json.dumps(_run_request(tmp_path, 50.0)), encoding="utf-8")
-    run = subprocess.run([HOST, "--wind", str(tmp_path / "in.json"), "2"], capture_output=True, timeout=110,
+    run = subprocess.run([HOST, "--wind", str(tmp_path / "in.json"), "averaging"], capture_output=True, timeout=110,
                          env={**os.environ, "ALMOND_ENV_RUNS_DIR": str(tmp_path / "runs"),
                               "ALMOND_SOLVER_COMMAND": f'"{sys.executable}" -m almond_mcp'})
     assert run.returncode == 0, run.stdout.decode("utf-8", "replace")[-600:]          # 0: exactly one answer
@@ -237,6 +237,50 @@ def test_stop_returns_at_once_while_the_solver_downloads(tmp_path, objects):
     assert run.returncode == 0 and len(answers) == 1 and answers[0]["status"] == "error"
 
 
+@needs_host
+def test_an_old_solver_is_named_as_such(tmp_path):
+    (tmp_path / "in.json").write_text(json.dumps({"action": "plan"}), encoding="utf-8")
+    (tmp_path / "old.py").write_text("import sys\nsys.exit(\"error: argument command: invalid choice: 'wind' (choose from serve)\")\n")
+    run = subprocess.run([HOST, "--wind", str(tmp_path / "in.json")], capture_output=True, timeout=60, stdin=subprocess.DEVNULL,
+                         env={**os.environ, "ALMOND_SOLVER_COMMAND": f'"{sys.executable}" "{tmp_path / "old.py"}"'})
+    assert "too old for the wind study" in json.loads(run.stdout.decode("utf-8").splitlines()[-1])["message"]
+
+
+@needs_host
+@pytest.mark.skipif(os.name != "nt", reason="only .NET Framework hands its sockets to child processes")
+def test_a_solver_that_outlives_rhino_does_not_hold_the_bridge_port(tmp_path):
+    import socket
+
+    def port_free(*as_before) -> bool:
+        alive = tmp_path / "alive"
+        alive.unlink(missing_ok=True)
+        (tmp_path / "slow.py").write_text(f"import pathlib, time\nfor _ in range(25):\n    pathlib.Path(r'{alive}').write_text(str(time.time()))\n"
+                                          "    time.sleep(0.2)\n")
+        with (tmp_path / "told").open("wb") as told:                   # a file: a pipe would stay open until the child ends
+            subprocess.run([HOST, "--port-probe", sys.executable, f'"{tmp_path / "slow.py"}"', *as_before], stdout=told, timeout=30)
+        port = int((tmp_path / "told").read_text().split()[0])
+        time.sleep(2)                                                  # the host has ended; its child has started
+        with socket.socket() as s:
+            try:
+                s.bind(("127.0.0.1", port))
+                free = True
+            except OSError:
+                free = False
+        assert time.time() - float(alive.read_text()) < 1.5            # and was running all the while
+        time.sleep(4)                                                  # let it end
+        return free
+    assert port_free()
+    assert not port_free("inherited")
+
+
+def test_the_live_view_can_always_be_cleared_and_stays_with_its_model():
+    html, view = _read(UI / "index.html"), _read(ROOT / "RhinoAlmondBridge" / "WindView.cs")
+    assert html.count('data-wind="clear_view"') == 1
+    assert html.index('data-wind="clear_view"') < html.index('<section id="wd-result"')
+    for draws in ("PostDrawObjects(DrawEventArgs e)", "DrawForeground(DrawEventArgs e)", "CalculateBoundingBoxZoomExtents("):
+        assert "Elsewhere(e.RhinoDoc)" in view[view.index(draws):][:160]
+
+
 # --- what the engine tells the panel ---------------------------------------------------------------------
 
 def _ask(req: dict) -> dict:
@@ -270,7 +314,7 @@ def test_plan_describes_the_site_and_refuses_one_without_buildings():
 def test_result_picture_and_drawing(tmp_path, monkeypatch):
     from almond_mcp.environment import studies
     monkeypatch.setenv(studies.RUNS_ENV, str(tmp_path / "runs"))
-    done = _ask({**_run_request(tmp_path, 0.2), "image": True, "display": "speed"})["result"]
+    done = _ask({**_run_request(tmp_path, 1.5), "stop_on_eof": False, "image": True, "display": "speed"})["result"]
     assert done["image"].startswith("data:image/png;base64,") and done["display"] == "speed" and done["vmax"] > 0
     told = _ask({"action": "bake", "run_id": done["run_id"], "metric": "wind_speed", "draw_path": str(tmp_path / "d.txt")})
     assert told["status"] == "success" and told["layer"].startswith("Almond::Environment::") and (tmp_path / "d.txt").stat().st_size > 100

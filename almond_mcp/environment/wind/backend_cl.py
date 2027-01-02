@@ -23,12 +23,12 @@ def source() -> str:
 #define GROUND 2
 #define IDX(x, y, z) ((x) + nx * ((y) + ny * (z)))
 
-inline float feqd(int q, float rho, float ux, float uy, float uz, float usq) {
+static inline float feqd(int q, float rho, float ux, float uy, float uz, float usq) {
     float cu = CX[q] * ux + CY[q] * uy + CZ[q] * uz;
     return WQ[q] * ((rho - 1.0f) + rho * (3.0f * cu + 4.5f * cu * cu - 1.5f * usq));
 }
 
-inline void moments(__global const float* f, int m, int N, float* rho, float* ux, float* uy, float* uz) {
+static inline void moments(__global const float* f, int m, int N, float* rho, float* ux, float* uy, float* uz) {
     float r = 1.0f, jx = 0.0f, jy = 0.0f, jz = 0.0f;
     for (int q = 0; q < 19; q++) { float v = f[q * N + m]; r += v; jx += v * CX[q]; jy += v * CY[q]; jz += v * CZ[q]; }
     *rho = r; *ux = jx / r; *uy = jy / r; *uz = jz / r;
@@ -44,7 +44,7 @@ __kernel void init_eq(__global float* f, __global const uchar* flags, __global c
     for (int q = 0; q < 19; q++) f[q * N + n] = feqd(q, 1.0f, ux, uy, uz, usq);
 }
 
-__kernel void step(__global const float* fa, __global float* fb, __global const uchar* flags,
+__kernel void lbm_step(__global const float* fa, __global float* fb, __global const uchar* flags,
                    __global const float* lmix, __global const float* cwall, __global const float* uin,
                    const int nx, const int ny, const int nz, const float tau0, const float fx,
                    const int xmode, const int ymode, const int zbot, const int ztop, const float umax) {
@@ -205,7 +205,7 @@ class OpenCLBackend:
             warnings.simplefilter("ignore")
             self.prg = cl.Program(self.ctx, source()).build(options=["-cl-fast-relaxed-math"])
         self.k_init, self.k_step, self.k_sample, self.k_acc = (cl.Kernel(self.prg, n) for n in
-                                                               ("init_eq", "step", "sample", "accumulate"))
+                                                               ("init_eq", "lbm_step", "sample", "accumulate"))
         mf = cl.mem_flags
         nz, ny, nx = setup.shape
         self.N = setup.cells

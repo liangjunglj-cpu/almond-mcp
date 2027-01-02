@@ -128,6 +128,7 @@ namespace RhinoAlmondBridge
             try
             {
                 listener.Start();
+                AlmondPlatform.KeepFromChildren(listener.Server);
             }
             catch (Exception ex)
             {

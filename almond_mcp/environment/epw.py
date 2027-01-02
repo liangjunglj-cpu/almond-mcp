@@ -110,6 +110,7 @@ class Weather:
     sha256: str = ""
     report: dict = field(default_factory=dict)
     start_weekday: int = 1              # weekday of 1 January, 0 = Monday (DATA PERIODS)
+    gaps: dict[str, np.ndarray] = field(default_factory=dict)   # column -> hours that were filled from monthly means
 
     def __getitem__(self, name: str) -> np.ndarray:
         return self.data[name]
@@ -323,6 +324,13 @@ def parse_epw_text(text: str, max_gap_hours: int = 6) -> Weather:
     present[idx] = True
     with np.errstate(invalid="ignore", divide="ignore"):
         hourly = sums / counts
+    if report.get("sub_hourly"):                      # 350 and 10 degrees average to north, not to south
+        col = next(c for n, c, *_ in FIELDS if n == "wind_direction")
+        ok = finite[:, col] & (table[:, col] <= 360.0)
+        rad = np.radians(table[ok, col])
+        sin, cos = np.bincount(idx[ok], np.sin(rad), HOURS), np.bincount(idx[ok], np.cos(rad), HOURS)
+        seen = np.bincount(idx[ok], minlength=HOURS) > 0
+        hourly[seen, col] = np.degrees(np.arctan2(sin, cos))[seen] % 360.0
     missing_rows = int((~present).sum())
     if missing_rows > HOURS * 0.5:
         raise EPWError(f"Only {HOURS - missing_rows} of 8760 hours are present: not a full weather year.")
@@ -432,6 +440,20 @@ def _fill_gaps(v: np.ndarray, month: np.ndarray, hour: np.ndarray, max_gap: int,
     return v, n_interp, n_clim
 
 
+def _long_gaps(v: np.ndarray, max_gap: int) -> np.ndarray:
+    """Hours in runs of more than ``max_gap`` missing values (the year wraps round), as _fill_gaps counts them."""
+    nan = np.isnan(v)
+    if nan.all() or not nan.any():
+        return nan
+    start = int(np.argmin(nan))                       # begin at a measured hour, so that no run is cut in two
+    rolled = np.roll(nan, -start)
+    edges = np.flatnonzero(np.diff(np.concatenate([[False], rolled, [False]]).astype(int)))
+    out = np.zeros(len(v), bool)
+    for a, b in zip(edges[::2], edges[1::2]):
+        out[a:b] = b - a > max_gap
+    return np.roll(out, start)
+
+
 def _repair(w: Weather, invalid: dict[str, int], max_gap: int) -> None:
     from . import comfort, solar   # local: comfort/solar import nothing from here at module level
 
@@ -460,6 +482,8 @@ def _repair(w: Weather, invalid: dict[str, int], max_gap: int) -> None:
         new, n_i, n_c = _fill_gaps(v, w.month, w.hour, max_gap, circular=name == "wind_direction")
         if n_i or n_c:
             entry = filled.setdefault(name, {})
+            if n_c:
+                w.gaps[name] = _long_gaps(v, max_gap)
             if n_i:
                 entry["interpolated"] = n_i
             if n_c:

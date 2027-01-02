@@ -262,7 +262,7 @@ def test_engine_plan_and_errors():
     out = io.StringIO()
     assert engine.main(io.StringIO(json.dumps({"action": "run", "export": {"objects": []}, "wind": {"speed": 5, "direction": 0}}) + "\n"), out) == 1
     last = json.loads(out.getvalue().splitlines()[-1])
-    assert last["step"] == "done" and last["status"] == "error" and "geometry" in last["message"]
+    assert last["step"] == "done" and last["status"] == "error" and "No buildings" in last["message"]
     out = io.StringIO()
     assert engine.main(io.StringIO('{"protocol": 99}\n'), out) == 1
 
@@ -331,14 +331,17 @@ def test_analyze_wind_job_can_be_stopped(tmp_path, monkeypatch):
     from almond_mcp.environment import studies
     from almond_mcp.environment.wind import tools
     monkeypatch.setenv(studies.RUNS_ENV, str(tmp_path / "runs"))
+    monkeypatch.setattr(R, "pick_backend", lambda prefer="auto": ("numba", None))
+    monkeypatch.setattr(R, "budget", lambda *a: 60_000)
     t = tools.register(_StubMCP(), send=None)
     job = t["analyze_wind"](blocks=[{"x": 0, "y": 0, "width": 16, "depth": 16, "height": 24}], speed=5, direction=270,
                             live=False, resolution="preview")
     assert job["status"] == "running" and job["job_id"].startswith("job-wind-")
     deadline = time.time() + 120
     while ET._job_status(job["job_id"])["status"] == "running" and time.time() < deadline:
-        t["stop_wind"](job["job_id"])
-        time.sleep(0.2)
+        if (ET.JOBS[job["job_id"]].get("progress") or {}).get("state") == "averaging":
+            t["stop_wind"](job["job_id"])
+        time.sleep(0.05)
     res = ET._job_status(job["job_id"])
     assert res["status"] == "success", res
     assert res["performance"]["state"] == "stopped"
